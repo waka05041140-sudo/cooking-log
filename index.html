@@ -464,6 +464,18 @@
       padding: 10px 12px;
     }
 
+    .batch-row {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 11px;
+      margin-bottom: 8px;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
     nav.bottom-nav {
       position: fixed;
       left: 0;
@@ -643,9 +655,11 @@
     const MAX_SERVINGS = 10;
     const PHOTO_MAX_EDGE = 1000;
     const PHOTO_JPEG_QUALITY = 0.78;
+    const DEFAULT_PHOTO_BATCH_SIZE = 50;
 
     const photoUrlCache = {};
     let idbInstance = null;
+    let backupPhotoBatchSize = DEFAULT_PHOTO_BATCH_SIZE;
 
     function openPhotoDB() {
       if (idbInstance) return Promise.resolve(idbInstance);
@@ -728,24 +742,27 @@
       return id;
     }
 
-    async function loadAllPhotosToCache() {
+    async function getAllPhotoRowsFromIDB() {
       try {
         const db = await openPhotoDB();
-        await new Promise((resolve, reject) => {
+        return await new Promise((resolve, reject) => {
           const tx = db.transaction(IDB_STORE, "readonly");
           const req = tx.objectStore(IDB_STORE).getAll();
-          req.onsuccess = () => {
-            const rows = req.result || [];
-            for (const row of rows) {
-              if (row && row.id && row.blob && !photoUrlCache[row.id]) {
-                photoUrlCache[row.id] = URL.createObjectURL(row.blob);
-              }
-            }
-            resolve();
-          };
+          req.onsuccess = () => resolve(req.result || []);
           req.onerror = () => reject(req.error);
         });
-      } catch (e) {}
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function loadAllPhotosToCache() {
+      const rows = await getAllPhotoRowsFromIDB();
+      for (const row of rows) {
+        if (row && row.id && row.blob && !photoUrlCache[row.id]) {
+          photoUrlCache[row.id] = URL.createObjectURL(row.blob);
+        }
+      }
     }
 
     async function deletePhotoFromIDB(photoId) {
@@ -766,27 +783,167 @@
     }
 
     async function getPhotoStatsFromIDB() {
-      try {
-        const db = await openPhotoDB();
-        return await new Promise((resolve, reject) => {
-          const tx = db.transaction(IDB_STORE, "readonly");
-          const req = tx.objectStore(IDB_STORE).getAll();
-          req.onsuccess = () => {
-            const rows = req.result || [];
-            let totalBytes = 0;
-            for (const r of rows) {
-              totalBytes += Number(r.size || (r.blob ? r.blob.size : 0) || 0);
-            }
-            resolve({
-              count: rows.length,
-              bytes: totalBytes,
-              kb: Math.round(totalBytes / 1024)
-            });
-          };
-          req.onerror = () => reject(req.error);
+      const rows = await getAllPhotoRowsFromIDB();
+      let totalBytes = 0;
+      for (const r of rows) {
+        totalBytes += Number(r.size || (r.blob ? r.blob.size : 0) || 0);
+      }
+      return {
+        count: rows.length,
+        bytes: totalBytes,
+        kb: Math.round(totalBytes / 1024)
+      };
+    }
+
+    async function blobToDataUrl(blob) {
+      return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function dataUrlToBlob(dataUrl, fallbackType = "image/jpeg") {
+      const res = await fetch(dataUrl);
+      const b = await res.blob();
+      return b.type ? b : new Blob([b], { type: fallbackType });
+    }
+
+    function downloadJsonFile(filename, obj) {
+      const jsonText = JSON.stringify(obj, null, 2);
+      const blob = new Blob([jsonText], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    async function exportPhotoBatch(partIndex, batchSize) {
+      const size = Math.max(1, Number(batchSize) || DEFAULT_PHOTO_BATCH_SIZE);
+      const rows = await getAllPhotoRowsFromIDB();
+      rows.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+      const start = partIndex * size;
+      const slice = rows.slice(start, start + size);
+      if (!slice.length) {
+        showToast("書き出す写真がありません");
+        return;
+      }
+
+      showToast(`第${partIndex + 1}弾（${slice.length}枚）を作成中...`);
+      const items = [];
+      let totalBytes = 0;
+      for (const r of slice) {
+        const blob = r.blob;
+        if (!blob) continue;
+        totalBytes += Number(r.size || blob.size || 0);
+        const dataUrl = await blobToDataUrl(blob);
+        items.push({
+          id: r.id,
+          type: blob.type || "image/jpeg",
+          size: Number(r.size || blob.size || 0),
+          updatedAt: r.updatedAt || Date.now(),
+          dataUrl
         });
+      }
+
+      const totalParts = Math.max(1, Math.ceil(rows.length / size));
+      const payload = {
+        app: "ouchi_gohan_log",
+        kind: "photo_batch",
+        part: partIndex + 1,
+        totalParts,
+        rangeStart: start + 1,
+        rangeEnd: start + items.length,
+        totalPhotos: rows.length,
+        exportedAt: new Date().toISOString(),
+        photos: items
+      };
+
+      const stamp = todayStr();
+      const partLabel = `part${String(partIndex + 1).padStart(2, "0")}-of-${String(totalParts).padStart(2, "0")}`;
+      downloadJsonFile(`gohan-photos-${stamp}-${partLabel}.json`, payload);
+      showToast(`第${partIndex + 1}/${totalParts}弾（${items.length}枚・${formatBytesReadable(totalBytes)}）を保存しました`);
+    }
+
+    async function importPhotosFromJsonObject(parsed) {
+      const list = Array.isArray(parsed)
+        ? parsed
+        : (Array.isArray(parsed?.photos) ? parsed.photos : null);
+
+      if (!list) {
+        throw new Error("写真バックアップJSONの形式が合いません");
+      }
+
+      const db = await openPhotoDB();
+      let importedCount = 0;
+      let skippedCount = 0;
+
+      for (const entry of list) {
+        if (!entry || !entry.id || !entry.dataUrl) {
+          skippedCount++;
+          continue;
+        }
+        const blob = await dataUrlToBlob(entry.dataUrl, entry.type || "image/jpeg");
+        const size = Number(entry.size || blob.size || 0);
+        const updatedAt = Number(entry.updatedAt || Date.now());
+
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).put({
+            id: entry.id,
+            blob,
+            size,
+            updatedAt
+          });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+
+        if (photoUrlCache[entry.id]) {
+          URL.revokeObjectURL(photoUrlCache[entry.id]);
+        }
+        photoUrlCache[entry.id] = URL.createObjectURL(blob);
+        importedCount++;
+      }
+
+      return { importedCount, skippedCount };
+    }
+
+    async function onPhotoBatchFileSelected(file) {
+      if (!file) return;
+      try {
+        showToast("写真データを読み込み中...");
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const res = await importPhotosFromJsonObject(parsed);
+        render();
+        await openBackupModal();
+        showToast(`${res.importedCount}枚の写真を読み込みました`);
       } catch (e) {
-        return { count: 0, bytes: 0, kb: 0 };
+        showToast("写真JSONの読み込みに失敗しました");
+      }
+    }
+
+    async function restorePhotoBatchFromTextarea() {
+      const ta = document.getElementById("photo-batch-area");
+      if (!ta || !(ta.value || "").trim()) {
+        showToast("写真バックアップJSONを貼り付けるかファイルを選んでね");
+        return;
+      }
+      try {
+        showToast("写真データを復元中...");
+        const parsed = JSON.parse(ta.value);
+        const res = await importPhotosFromJsonObject(parsed);
+        render();
+        await openBackupModal();
+        showToast(`${res.importedCount}枚の写真を復元しました`);
+      } catch (e) {
+        showToast("写真JSONの形式が正しくありません");
       }
     }
 
@@ -3765,10 +3922,20 @@
       );
     }
 
+    function changePhotoBatchSize(newSize) {
+      backupPhotoBatchSize = Math.max(1, Number(newSize) || DEFAULT_PHOTO_BATCH_SIZE);
+      openBackupModal();
+    }
+
     async function openBackupModal() {
       const jsonStr = JSON.stringify(sanitizeStateForLocalStorage(state), null, 2);
       const textKB = estimateTextStorageKB();
-      const photoStats = await getPhotoStatsFromIDB();
+      const photoRows = await getAllPhotoRowsFromIDB();
+      photoRows.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+      let totalPhotoBytes = 0;
+      for (const r of photoRows) {
+        totalPhotoBytes += Number(r.size || (r.blob ? r.blob.size : 0) || 0);
+      }
       const est = await getStorageEstimateInfo();
 
       const estHtml = est.supported && est.quota !== null && est.usage !== null
@@ -3784,12 +3951,31 @@
             </div>
           </div>
         `
-        : `
-          <div class="stat-box" style="margin-bottom:12px; background:#fff;">
-            <div class="muted" style="font-size:0.78rem; font-weight:700;">📊 ブラウザの推定容量</div>
-            <div class="muted" style="font-size:0.78rem; margin-top:2px;">この環境では推定枠を取得できませんでした。</div>
-          </div>
-        `;
+        : "";
+
+      const batchSize = Math.max(1, Number(backupPhotoBatchSize) || DEFAULT_PHOTO_BATCH_SIZE);
+      const totalParts = Math.max(1, Math.ceil(photoRows.length / batchSize));
+
+      const batchListHtml = photoRows.length === 0
+        ? `<p class="muted" style="margin:0;">書き出せる写真はまだありません。</p>`
+        : Array.from({ length: totalParts }, (_, idx) => {
+          const start = idx * batchSize;
+          const slice = photoRows.slice(start, start + batchSize);
+          let partBytes = 0;
+          for (const item of slice) {
+            partBytes += Number(item.size || (item.blob ? item.blob.size : 0) || 0);
+          }
+          return `
+            <div class="batch-row">
+              <div>
+                <strong>第${idx + 1}弾</strong>
+                <span class="pill" style="margin-left:4px;">${start + 1}〜${start + slice.length}枚目（${slice.length}枚）</span>
+                <div class="muted" style="font-size:0.76rem; margin-top:2px;">目安サイズ: 約 ${formatBytesReadable(partBytes)}</div>
+              </div>
+              <button type="button" class="sm soft" onclick="exportPhotoBatch(${idx}, ${batchSize})">保存</button>
+            </div>
+          `;
+        }).join("");
 
       document.getElementById("modal-sheet").innerHTML = `
         <div class="modal-head">
@@ -3805,24 +3991,60 @@
           </div>
           <div class="stat-box">
             <div class="muted" style="font-size:0.78rem; font-weight:700;">🖼️ 写真データ（IndexedDB・縮小済）</div>
-            <div style="font-size:1.05rem; font-weight:800; margin-top:2px;">${formatBytesReadable(photoStats.bytes)}</div>
-            <div class="muted" style="font-size:0.74rem;">保存枚数: ${photoStats.count}枚（長辺${PHOTO_MAX_EDGE}px）</div>
+            <div style="font-size:1.05rem; font-weight:800; margin-top:2px;">${formatBytesReadable(totalPhotoBytes)}</div>
+            <div class="muted" style="font-size:0.74rem;">保存枚数: ${photoRows.length}枚（長辺${PHOTO_MAX_EDGE}px）</div>
           </div>
         </div>
 
         ${estHtml}
 
-        <p class="muted" style="margin-top:0; font-size:0.8rem;">
-          写真は自動で縮小してブラウザ内（IndexedDB）に保存されるため、端末の元写真を消してもアプリ側に残ります。
-        </p>
-
-        <textarea id="backup-area" rows="8" style="font-family:monospace; font-size:0.76rem; margin-bottom:10px;">${escapeHtml(jsonStr)}</textarea>
-        <div class="row" style="justify-content:space-between;">
-          <button class="sm soft" onclick="copyBackup()">JSONをコピー</button>
-          <div class="row" style="gap:6px;">
-            <button class="sm" onclick="restoreBackup()">テキストから復元</button>
-            <button class="sm primary" onclick="closeModal()">閉じる</button>
+        <div class="card" style="padding:12px; margin-bottom:12px;">
+          <div class="card-header" style="margin-bottom:8px;">
+            <span class="card-title">① 文字データのバックアップ・復元</span>
+            <button type="button" class="sm" onclick="downloadJsonFile('gohan-text-' + todayStr() + '.json', sanitizeStateForLocalStorage(state))">JSON保存</button>
           </div>
+          <textarea id="backup-area" rows="6" style="font-family:monospace; font-size:0.76rem; margin-bottom:8px;">${escapeHtml(jsonStr)}</textarea>
+          <div class="row" style="justify-content:space-between;">
+            <button type="button" class="sm soft" onclick="copyBackup()">JSONをコピー</button>
+            <button type="button" class="sm primary" onclick="restoreBackup()">テキストから文字復元</button>
+          </div>
+        </div>
+
+        <div class="card" style="padding:12px; margin-bottom:12px;">
+          <div class="card-header" style="margin-bottom:8px;">
+            <span class="card-title">② 写真の分割書き出し（${photoRows.length}枚）</span>
+            <div class="row" style="gap:4px;">
+              ${[30, 50, 100].map((n) => `
+                <button type="button" class="sm ${batchSize === n ? "primary" : ""}" onclick="changePhotoBatchSize(${n})">${n}枚ずつ</button>
+              `).join("")}
+            </div>
+          </div>
+          <p class="muted" style="margin:0 0 10px; font-size:0.78rem;">
+            まとめて書き出すと重くなるため、${batchSize}枚ずつのJSONファイルに分けて保存します。
+          </p>
+          <div style="max-height:220px; overflow-y:auto;">
+            ${batchListHtml}
+          </div>
+        </div>
+
+        <div class="card" style="padding:12px; margin-bottom:12px;">
+          <div class="card-header" style="margin-bottom:6px;">
+            <span class="card-title">③ 分割写真の読み込み・復元</span>
+          </div>
+          <p class="muted" style="margin:0 0 8px; font-size:0.78rem;">
+            書き出した写真JSONファイルを順番に選ぶか、下に貼り付けて読み込むと写真DBに追加されます。
+          </p>
+          <input type="file" accept=".json,application/json" style="margin-bottom:8px;"
+            onchange="onPhotoBatchFileSelected(this.files[0])" />
+          <textarea id="photo-batch-area" rows="3" placeholder="写真バックアップJSONを貼り付ける場合もここから復元できます"
+            style="font-family:monospace; font-size:0.74rem; margin-bottom:8px;"></textarea>
+          <div class="row" style="justify-content:flex-end;">
+            <button type="button" class="sm soft" onclick="restorePhotoBatchFromTextarea()">貼り付けから写真復元</button>
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:flex-end;">
+          <button type="button" class="sm primary" onclick="closeModal()">閉じる</button>
         </div>
       `;
       openModal();
@@ -3850,7 +4072,7 @@
         saveState();
         closeModal();
         render();
-        showToast("データを復元しました");
+        showToast("文字データを復元しました");
       } catch (e) {
         showToast("JSONの形式が正しくありません");
       }
