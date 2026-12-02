@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="おうちごはん">
+<title>おうちごはんログ</title>
+<style>
+  :root {
+    --primary: #e86f3a;
+    --primary-light: #fff0e8;
+    --bg: #f7f6f2;
+    --card: #ffffff;
+    --text: #2c2c2c;
+    --sub: #7a7a7a;
+    --border: #e6e4de;
+    --green: #2e8b57;
+    --green-light: #e8f5ee;
+    --blue: #3b82f6;
+    --blue-light: #eff6ff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 0 0 80px 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+    background: var(--bg); color: var(--text);
+  }
+  header {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(255,255,255,0.95); backdrop-filter: blur(8px);
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  header h1 { margin: 0; font-size: 18px; color: var(--primary); font-weight: 800; }
+  .icon-btn {
+    background: none; border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 10px; font-size: 12px; color: var(--sub); cursor: pointer;
+  }
+  .container { padding: 14px; max-width: 600px; margin: 0 auto; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* Bottom Nav */
+  nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+    background: #fff; border-top: 1px solid var(--border);
+    display: flex; justify-content: space-around; padding: 6px 0 18px 0;
+  }
+  nav button {
+    background: none; border: none; flex: 1;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    color: var(--sub); font-size: 10px; font-weight: 600; cursor: pointer;
+  }
+  nav button.active { color: var(--primary); }
+  nav button span.emoji { font-size: 20px; }
+
+  /* FAB */
+  .fab {
+    position: fixed; right: 18px; bottom: 82px; z-index: 45;
+    width: 54px; height: 54px; border-radius: 50%;
+    background: var(--primary); color: #fff; border: none;
+    font-size: 28px; box-shadow: 0 4px 12px rgba(232,111,58,0.4);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+
+  /* Cards & Common */
+  .card {
+    background: var(--card); border-radius: 14px; padding: 14px;
+    margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    border: 1px solid var(--border);
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px 14px; border-radius: 10px; border: none;
+    font-size: 14px; font-weight: 700; cursor: pointer; width: 100%;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-green { background: var(--green); color: #fff; }
+  .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  .btn-sm { padding: 6px 10px; font-size: 12px; width: auto; border-radius: 8px; }
+
+  .tag {
+    display: inline-block; background: var(--primary-light); color: var(--primary);
+    font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 20px;
+    margin: 2px 4px 2px 0; cursor: pointer;
+  }
+  .tag.active-filter { background: var(--primary); color: #fff; }
+  .meal-badge {
+    display: inline-block; font-size: 11px; font-weight: 700;
+    padding: 2px 8px; border-radius: 6px; background: #f0eee9; color: #555;
+  }
+
+  /* Calendar */
+  .cal-header {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+  }
+  .cal-header h2 { margin: 0; font-size: 16px; }
+  .cal-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center;
+  }
+  .cal-dow { font-size: 11px; color: var(--sub); padding-bottom: 4px; font-weight: 700; }
+  .cal-day {
+    min-height: 54px; background: #fff; border-radius: 8px; padding: 4px 2px;
+    border: 1px solid var(--border); font-size: 12px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; overflow: hidden;
+  }
+  .cal-day.empty { background: transparent; border: none; cursor: default; }
+  .cal-day.selected { border: 2px solid var(--primary); background: var(--primary-light); }
+  .cal-day.today .day-num {
+    background: var(--primary); color: #fff; border-radius: 50%;
+    width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .cal-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: 3px; }
+  .cal-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+  .cal-mini-title {
+    font-size: 9px; line-height: 1.1; color: var(--text); margin-top: 2px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+
+  /* Recipe List */
+  .search-box {
+    width: 100%; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--border); font-size: 14px; background: #fff; margin-bottom: 8px;
+  }
+  .recipe-item { display: flex; gap: 12px; align-items: center; cursor: pointer; }
+  .recipe-thumb {
+    width: 72px; height: 72px; border-radius: 10px; object-fit: cover;
+    background: #eee; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 28px;
+  }
+  .recipe-info { flex: 1; min-width: 0; }
+  .recipe-title { font-weight: 700; font-size: 15px; margin: 0 0 4px 0; }
+  .recipe-meta { font-size: 12px; color: var(--sub); margin-bottom: 4px; }
+
+  /* Lists (Stock & Shopping) */
+  .list-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 12px; background: #fff; border-radius: 10px;
+    border: 1px solid var(--border); margin-bottom: 8px;
+  }
+  .stock-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #fff; border: 1px solid var(--border); border-radius: 20px;
+    padding: 8px 12px; margin: 4px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .stock-chip .del-x { color: #aaa; font-size: 15px; padding-left: 4px; }
+
+  /* Modal */
+  .modal-bg {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.45); overflow-y: auto; padding: 16px;
+  }
+  .modal-bg.open { display: block; }
+  .modal-box {
+    background: #fff; border-radius: 16px; padding: 18px;
+    max-width: 540px; margin: 10px auto 40px auto;
+  }
+  .modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 10px;
+  }
+  .modal-header h3 { margin: 0; font-size: 17px; }
+  .close-btn { background: none; border: none; font-size: 22px; color: var(--sub); cursor: pointer; }
+
+  label { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin: 10px 0 4px 0; }
+  input[type="text"], input[type="date"], select, textarea {
+    width: 100%; padding: 9px 10px; border: 1px solid var(--border);
+    border-radius: 8px; font-size: 14px; font-family: inherit;
+  }
+  .ing-row { display: flex; gap: 6px; margin-bottom: 6px; }
+  .ing-row input:first-child { flex: 2; }
+  .ing-row input:nth-child(2) { flex: 1; }
+  .photo-preview-grid { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .photo-preview-grid img { width: 70px; height: 70px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+
+  .filter-banner {
+    background: var(--blue-light); color: var(--blue); padding: 8px 12px;
+    border-radius: 10px; font-size: 13px; font-weight: 700;
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+  }
+  .stock-badge {
+    font-size: 11px; padding: 2px 6px; border-radius: 6px; font-weight: 700;
+  }
+  .in-stock { background: var(--green-light); color: var(--green); }
+  .no-stock { background: #fee2e2; color: #dc2626; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🍳 おうちごはんログ</h1>
+  <button class="icon-btn" onclick="openBackupModal()">データ管理</button>
+</header>
+
+<div class="container">
+  <!-- TAB 1: CALENDAR -->
+  <div id="tab-calendar" class="tab-content active">
+    <div class="card">
+      <div class="cal-header">
+        <button class="btn btn-outline btn-sm" onclick="changeMonth(-1)">◀ 前月</button>
+        <h2 id="cal-month-label"></h2>
+        <button class="btn btn-outline btn-sm" onclick="changeMonth(1)">次月 ▶</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin: 12px 2px 8px;">
+      <strong id="selected-date-label" style="font-size:15px;"></strong>
+      <button class="btn btn-primary btn-sm" onclick="openLogModal()">＋ この日の記録を追加</button>
+    </div>
+    <div id="day-logs-list"></div>
+  </div>
+
+  <!-- TAB 2: RECIPES -->
+  <div id="tab-recipes" class="tab-content">
+    <input type="text" id="recipe-search" class="search-box" placeholder="料理名・材料・カテゴリーで検索（例：カレー、玉ねぎ）" oninput="renderRecipes()">
+    <div id="active-filter-area"></div>
+    <div id="tag-filter-bar" style="margin-bottom:10px;"></div>
+    <div id="recipe-list"></div>
+  </div>
+
+  <!-- TAB 3: SHOPPING -->
+  <div id="tab-shopping" class="tab-content">
+    <div class="card">
+      <div style="font-size:13px; color:var(--sub); margin-bottom:8px;">
+        チェックを入れると購入完了になり、自動で<strong>在庫リスト</strong>へ移動します。
+      </div>
+      <div style="display:flex; gap:6px;">
+        <input type="text" id="manual-shop-name" placeholder="買うものを追加（例：牛乳）" style="flex:2;">
+        <input type="text" id="manual-shop-amount" placeholder="数量" style="flex:1;">
+        <button class="btn btn-primary btn-sm" onclick="addManualShop()">追加</button>
+      </div>
+    </div>
+    <div id="shopping-list"></div>
+  </div>
+
+  <!-- TAB 4: STOCK -->
+  <div id="tab-stock" class="tab-content">
+    <div class="card">
+      <div style="font-size:13px; color:var(--sub); margin-bottom:8px;">
+        食材をタップすると、その食材を使ったレシピを検索できます。
+      </div>
+      <div style="display:flex; gap:6px;">
+        <input type="text" id="manual-stock-name" placeholder="家にある食材を追加（例：玉ねぎ）">
+        <button class="btn btn-green btn-sm" onclick="addManualStock()">追加</button>
+      </div>
+    </div>
+    <div id="stock-list" style="margin-top:8px;"></div>
+  </div>
+</div>
+
+<button class="fab" onclick="openRecipeForm()" title="レシピ登録">＋</button>
+
+<nav>
+  <button class="active" onclick="switchTab('calendar', this)"><span class="emoji">📅</span>カレンダー</button>
+  <button onclick="switchTab('recipes', this)"><span class="emoji">📖</span>レシピ</button>
+  <button onclick="switchTab('shopping', this)"><span class="emoji">🛒</span>買い物</button>
+  <button onclick="switchTab('stock', this)"><span class="emoji">🧊</span>在庫</button>
+</nav>
+
+<!-- MODAL: RECIPE DETAIL -->
+<div id="modal-detail" class="modal-bg">
+  <div class="modal-box" id="detail-content"></div>
+</div>
+
+<!-- MODAL: RECIPE FORM -->
+<div id="modal-form" class="modal-bg">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="form-title">レシピを登録</h3>
+      <button class="close-btn" onclick="closeModal('modal-form')">×</button>
+    </div>
+    <input type="hidden" id="edit-recipe-id">
+    <label>料理名 *</label>
+    <input type="text" id="f-title" placeholder="例：バターチキンカレー">
+
+    <label>写真（複数選択OK）</label>
+    <input type="file" id="f-photos" accept="image/*" multiple onchange="handlePhotoUpload(event)">
+    <div id="f-photo-previews" class="photo-preview-grid"></div>
+
+    <div style="display:flex; gap:8px;">
+      <div style="flex:1;">
+        <label>何人分</label>
+        <input type="text" id="f-servings" placeholder="例：2人分">
+      </div>
+      <div style="flex:1;">
+        <label>カテゴリー（カンマやスペース区切りで複数可）</label>
+        <input type="text" id="f-tags" placeholder="例：カレー, 鶏肉, 定番">
+      </div>
+    </div>
+
+    <label>材料と分量</label>
+    <div id="f-ingredients"></div>
+    <button type="button" class="btn btn-outline btn-sm" onclick="addIngRow()">＋ 材料を追加</button>
+
+    <label>作り方・メモ</label>
+    <textarea id="f-steps" rows="4" placeholder="手順や味の感想メモなど"></textarea>
+
+    <div style="margin-top:14px; padding-top:12px; border-top:1px dashed var(--border);">
+      <label style="color:var(--primary);">
+        <input type="checkbox" id="f-also-log" checked> カレンダーにも「作った記録」として登録する
+      </label>
+      <div id="f-log-options" style="display:flex; gap:8px; margin-top:6px;">
+        <input type="date" id="f-log-date">
+        <select id="f-log-meal">
+          <option value="夜ごはん">夜ごはん</option>
+          <option value="昼ごはん">昼ごはん</option>
+          <option value="朝ごはん">朝ごはん</option>
+          <option value="間食">間食</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-top:16px; display:flex; gap:8px;">
+      <button class="btn btn-primary" onclick="saveRecipe()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ADD LOG -->
+<div id="modal-log" class="modal-bg">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>作った料理を記録</h3>
+      <button class="close-btn" onclick="closeModal('modal-log')">×</button>
+    </div>
+    <label>日付</label>
+    <input type="date" id="log-date-input">
+    <label>時間帯</label>
+    <select id="log-meal-input">
+      <option value="夜ごはん">夜ごはん</option>
+      <option value="昼ごはん">昼ごはん</option>
+      <option value="朝ごはん">朝ごはん</option>
+      <option value="間食">間食</option>
+    </select>
+    <label>レシピから選ぶ</label>
+    <select id="log-recipe-select"></select>
+    <label style="margin-top:12px;">
+      <input type="checkbox" id="log-deduct-stock" checked> 使った材料を在庫リストから引き算（削除）する
+    </label>
+    <button class="btn btn-primary" style="margin-top:14px;" onclick="saveLog()">記録する</button>
+  </div>
+</div>
+
+<!-- MODAL: BACKUP -->
+<div id="modal-backup" class="modal-bg">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>データのバックアップ・復元</h3>
+      <button class="close-btn" onclick="closeModal('modal-backup')">×</button>
+    </div>
+    <p style="font-size:13px; color:var(--sub);">データはiPhoneの中に保存されています。機種変更時や念のための保存に使えます。</p>
+    <button class="btn btn-outline" onclick="exportData()">バックアップデータをコピーする</button>
+    <label style="margin-top:14px;">バックアップデータを貼り付けて復元</label>
+    <textarea id="import-area" rows="3" placeholder="ここにコピーしたデータを貼り付け"></textarea>
+    <button class="btn btn-primary" style="margin-top:8px;" onclick="importData()">復元する</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'ouchi_gohan_v2';
+const todayStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
+
+let state = {
+  recipes: [],
+  logs: [],
+  stock: ['玉ねぎ', 'じゃがいも', 'にんにく', '牛乳', '卵'],
+  shopping: []
+};
+
+let currentCal = new Date();
+let selectedDate = todayStr();
+let activeTagFilter = '';
+let tempPhotos = [];
+
+function loadState() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    state = JSON.parse(saved);
+  } else {
+    // 初回サンプルデータ
+    state.recipes = [
+      {
+        id: 'r1',
+        title: 'バターチキンカレー',
+        servings: '2人分',
+        tags: ['カレー', '鶏肉', 'スパイス'],
+        ingredients: [
+          { name: '鶏もも肉', amount: '300g' },
+          { name: '玉ねぎ', amount: '1個' },
+          { name: 'トマト缶', amount: '1/2缶' },
+          { name: 'バター', amount: '20g' },
+          { name: 'にんにく', amount: '1片' }
+        ],
+        steps: '1. 鶏肉と玉ねぎを炒める。\n2. トマト缶とカレー粉・スパイスを入れて煮込む。\n3. 仕上げにバターと生クリーム（または牛乳）を加える。',
+        photos: []
+      },
+      {
+        id: 'r2',
+        title: '基本の肉じゃが',
+        servings: '3人分',
+        tags: ['和食', '煮物', '定番'],
+        ingredients: [
+          { name: '牛こま切れ肉', amount: '200g' },
+          { name: 'じゃがいも', amount: '3個' },
+          { name: '玉ねぎ', amount: '1個' },
+          { name: 'にんじん', amount: '1本' },
+          { name: 'しらたき', amount: '1袋' }
+        ],
+        steps: '1. 具材を一口大に切る。\n2. 鍋で軽く炒めてからだし汁と調味料を入れ、落し蓋をして15分煮る。',
+        photos: []
+      }
+    ];
+    state.logs = [
+      { id: 'l1', date: todayStr(), meal: '夜ごはん', recipeId: 'r1' }
+    ];
+    saveState();
+  }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function switchTab(tabName, btn) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + tabName).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderAll();
+}
+
+function renderAll() {
+  renderCalendar();
+  renderDayLogs();
+  renderRecipes();
+  renderShopping();
+  renderStock();
+}
+
+// --- CALENDAR ---
+function changeMonth(diff) {
+  currentCal.setMonth(currentCal.getMonth() + diff);
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const y = currentCal.getFullYear();
+  const m = currentCal.getMonth();
+  document.getElementById('cal-month-label').textContent = `${y}年 ${m+1}月`;
+
+  const firstDay = new Date(y, m, 1).getDay();
+  const lastDate = new Date(y, m + 1, 0).getDate();
+  const dows = ['日', '月', '火', '水', '木', '金', '土'];
+
+  let html = dows.map(d => `<div class="cal-dow">${d}</div>`).join('');
+  for (let i = 0; i < firstDay; i++) html += `<div class="cal-day empty"></div>`;
+
+  const tStr = todayStr();
+  for (let d = 1; d <= lastDate; d++) {
+    const dateKey = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const dayLogs = state.logs.filter(l => l.date === dateKey);
+    const isSel = dateKey === selectedDate ? 'selected' : '';
+    const isToday = dateKey === tStr ? 'today' : '';
+    const firstRecipe = dayLogs.length ? state.recipes.find(r => r.id === dayLogs[0].recipeId) : null;
+
+    html += `
+      <div class="cal-day ${isSel} ${isToday}" onclick="selectDate('${dateKey}')">
+        <span class="day-num">${d}</span>
+        ${dayLogs.length ? `<div class="cal-dots">${dayLogs.map(()=>'<span class="cal-dot"></span>').join('')}</div>` : ''}
+        ${firstRecipe ? `<div class="cal-mini-title">${firstRecipe.title}</div>` : ''}
+      </div>
+    `;
+  }
+  document.getElementById('cal-grid').innerHTML = html;
+}
+
+function selectDate(dateKey) {
+  selectedDate = dateKey;
+  renderCalendar();
+  renderDayLogs();
+}
+
+function renderDayLogs() {
+  document.getElementById('selected-date-label').textContent = `${selectedDate} のごはん`;
+  const mealOrder = { '朝ごはん': 1, '昼ごはん': 2, '夜ごはん': 3, '間食': 4 };
+  const logs = state.logs
+    .filter(l => l.date === selectedDate)
+    .sort((a, b) => (mealOrder[a.meal] || 9) - (mealOrder[b.meal] || 9));
+
+  const container = document.getElementById('day-logs-list');
+  if (!logs.length) {
+    container.innerHTML = `<div class="card" style="text-align:center; color:var(--sub); font-size:13px;">この日の記録はまだありません</div>`;
+    return;
+  }
+
+  container.innerHTML = logs.map(log => {
+    const r = state.recipes.find(x => x.id === log.recipeId);
+    if (!r) return '';
+    const thumb = r.photos && r.photos.length
+      ? `<img src="${r.photos[0]}" class="recipe-thumb">`
+      : `<div class="recipe-thumb">🍽️</div>`;
+    return `
+      <div class="card recipe-item" onclick="openRecipeDetail('${r.id}')">
+        ${thumb}
+        <div class="recipe-info">
+          <div style="margin-bottom:4px;"><span class="meal-badge">${log.meal}</span></div>
+          <div class="recipe-title">${r.title}</div>
+          <div class="recipe-meta">${r.servings || ''}</div>
+        </div>
+        <button class="icon-btn" onclick="event.stopPropagation(); deleteLog('${log.id}')">削除</button>
+      </div>
+    `;
+  }).join('');
+}
+
+function deleteLog(logId) {
+  if (!confirm('この記録を削除しますか？')) return;
+  state.logs = state.logs.filter(l => l.id !== logId);
+  saveState();
+  renderAll();
+}
+
+// --- RECIPES ---
+function renderRecipes() {
+  const kw = document.getElementById('recipe-search').value.trim().toLowerCase();
+  const allTags = [...new Set(state.recipes.flatMap(r => r.tags || []))];
+
+  document.getElementById('tag-filter-bar').innerHTML = allTags.map(t => `
+    <span class="tag ${activeTagFilter === t ? 'active-filter' : ''}" onclick="toggleTagFilter('${t}')">#${t}</span>
+  `).join('');
+
+  const banner = document.getElementById('active-filter-area');
+  if (activeTagFilter || kw) {
+    banner.innerHTML = `
+      <div class="filter-banner">
+        <span>絞り込み中: ${activeTagFilter ? '#'+activeTagFilter : ''} ${kw ? '「'+kw+'」' : ''}</span>
+        <span style="cursor:pointer;" onclick="clearRecipeFilter()">× 解除</span>
+      </div>`;
+  } else {
+    banner.innerHTML = '';
+  }
+
+  const filtered = state.recipes.filter(r => {
+    if (activeTagFilter && !(r.tags || []).includes(activeTagFilter)) return false;
+    if (!kw) return true;
+    const inTitle = r.title.toLowerCase().includes(kw);
+    const inTags = (r.tags || []).some(t => t.toLowerCase().includes(kw));
+    const inIngs = (r.ingredients || []).some(i => i.name.toLowerCase().includes(kw));
+    return inTitle || inTags || inIngs;
+  });
+
+  const list = document.getElementById('recipe-list');
+  if (!filtered.length) {
+    list.innerHTML = `<div class="card" style="text-align:center; color:var(--sub);">該当するレシピがありません</div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(r => {
+    const thumb = r.photos && r.photos.length
+      ? `<img src="${r.photos[0]}" class="recipe-thumb">`
+      : `<div class="recipe-thumb">🍳</div>`;
+    const tagsHtml = (r.tags || []).map(t => `<span class="tag">#${t}</span>`).join('');
+    const count = state.logs.filter(l => l.recipeId === r.id).length;
+    return `
+      <div class="card recipe-item" onclick="openRecipeDetail('${r.id}')">
+        ${thumb}
+        <div class="recipe-info">
+          <div class="recipe-title">${r.title}</div>
+          <div class="recipe-meta">${r.servings || '分量未設定'} ・ 作った回数: ${count}回</div>
+          <div>${tagsHtml}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleTagFilter(tag) {
+  activeTagFilter = activeTagFilter === tag ? '' : tag;
+  renderRecipes();
+}
+
+function clearRecipeFilter() {
+  activeTagFilter = '';
+  document.getElementById('recipe-search').value = '';
+  renderRecipes();
+}
+
+function openRecipeDetail(id) {
+  const r = state.recipes.find(x => x.id === id);
+  if (!r) return;
+
+  const photosHtml = (r.photos && r.photos.length)
+    ? `<div style="display:flex; gap:8px; overflow-x:auto; margin-bottom:12px;">
+        ${r.photos.map(p => `<img src="${p}" style="height:160px; border-radius:10px; object-fit:cover;">`).join('')}
+       </div>`
+    : '';
+
+  const ingsHtml = (r.ingredients || []).map(i => {
+    const hasStock = state.stock.some(s => s.includes(i.name) || i.name.includes(s));
+    return `
+      <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f0f0f0; font-size:14px;">
+        <span>${i.name} <span class="stock-badge ${hasStock ? 'in-stock' : 'no-stock'}">${hasStock ? '在庫あり' : 'なし'}</span></span>
+        <strong>${i.amount}</strong>
+      </div>
+    `;
+  }).join('');
+
+  const history = state.logs.filter(l => l.recipeId === r.id).map(l => `${l.date}(${l.meal})`).join('、');
+
+  document.getElementById('detail-content').innerHTML = `
+    <div class="modal-header">
+      <h3>${r.title}</h3>
+      <button class="close-btn" onclick="closeModal('modal-detail')">×</button>
+    </div>
+    ${photosHtml}
+    <div style="margin-bottom:8px;">
+      ${(r.tags || []).map(t => `<span class="tag">#${t}</span>`).join('')}
+      <span style="font-size:12px; color:var(--sub); margin-left:6px;">${r.servings || ''}</span>
+    </div>
+    <div style="font-size:12px; color:var(--sub); margin-bottom:12px;">作った日: ${history || 'まだ記録なし'}</div>
+
+    <div style="display:flex; gap:8px; margin-bottom:14px;">
+      <button class="btn btn-primary btn-sm" style="flex:1;" onclick="closeModal('modal-detail'); openLogModal('${r.id}')">📅 作った記録をつける</button>
+      <button class="btn btn-green btn-sm" style="flex:1;" onclick="sendToShopping('${r.id}')">🛒 足りない材料を買い物へ</button>
+    </div>
+
+    <h4 style="margin:10px 0 6px; font-size:14px;">材料</h4>
+    <div style="margin-bottom:14px;">${ingsHtml || '登録なし'}</div>
+
+    <h4 style="margin:10px 0 6px; font-size:14px;">作り方・メモ</h4>
+    <div style="white-space:pre-wrap; font-size:14px; background:var(--bg); padding:10px; border-radius:8px; margin-bottom:16px;">${r.steps || 'メモなし'}</div>
+
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('modal-detail'); openRecipeForm('${r.id}')">編集</button>
+      <button class="btn btn-outline btn-sm" style="color:#dc2626;" onclick="deleteRecipe('${r.id}')">削除</button>
+    </div>
+  `;
+  document.getElementById('modal-detail').classList.add('open');
+}
+
+function sendToShopping(recipeId) {
+  const r = state.recipes.find(x => x.id === recipeId);
+  if (!r) return;
+  let added = 0;
+  let skipped = [];
+
+  (r.ingredients || []).forEach(ing => {
+    const inStock = state.stock.some(s => s.includes(ing.name) || ing.name.includes(s));
+    if (inStock) {
+      skipped.push(ing.name);
+    } else {
+      state.shopping.push({ id: 's' + Date.now() + Math.random(), name: ing.name, amount: ing.amount, from: r.title });
+      added++;
+    }
+  });
+
+  saveState();
+  closeModal('modal-detail');
+  alert(`買い物リストに ${added}件 追加しました！\n${skipped.length ? '（在庫にある「' + skipped.join('・') + '」は自動で省きました）' : ''}`);
+  switchTab('shopping', document.querySelectorAll('nav button')[2]);
+}
+
+// --- RECIPE FORM ---
+function openRecipeForm(recipeId = '') {
+  document.getElementById('edit-recipe-id').value = recipeId;
+  document.getElementById('f-log-date').value = selectedDate || todayStr();
+  tempPhotos = [];
+
+  if (recipeId) {
+    const r = state.recipes.find(x => x.id === recipeId);
+    document.getElementById('form-title').textContent = 'レシピを編集';
+    document.getElementById('f-title').value = r.title;
+    document.getElementById('f-servings').value = r.servings || '';
+    document.getElementById('f-tags').value = (r.tags || []).join(', ');
+    document.getElementById('f-steps').value = r.steps || '';
+    document.getElementById('f-also-log').checked = false;
+    tempPhotos = [...(r.photos || [])];
+    renderIngInputs(r.ingredients || []);
+  } else {
+    document.getElementById('form-title').textContent = '新しいレシピを登録';
+    document.getElementById('f-title').value = '';
+    document.getElementById('f-servings').value = '';
+    document.getElementById('f-tags').value = '';
+    document.getElementById('f-steps').value = '';
+    document.getElementById('f-also-log').checked = true;
+    renderIngInputs([{ name: '', amount: '' }, { name: '', amount: '' }]);
+  }
+  renderPhotoPreviews();
+  document.getElementById('modal-form').classList.add('open');
+}
+
+function renderIngInputs(ings) {
+  const box = document.getElementById('f-ingredients');
+  box.innerHTML = ings.map(i => `
+    <div class="ing-row">
+      <input type="text" placeholder="材料名（例：玉ねぎ）" value="${i.name}">
+      <input type="text" placeholder="分量（例：1個）" value="${i.amount}">
+    </div>
+  `).join('');
+}
+
+function addIngRow() {
+  const div = document.createElement('div');
+  div.className = 'ing-row';
+  div.innerHTML = `<input type="text" placeholder="材料名"><input type="text" placeholder="分量">`;
+  document.getElementById('f-ingredients').appendChild(div);
+}
+
+function handlePhotoUpload(e) {
+  const files = Array.from(e.target.files);
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxW = 600;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        tempPhotos.push(canvas.toDataURL('image/jpeg', 0.7));
+        renderPhotoPreviews();
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderPhotoPreviews() {
+  document.getElementById('f-photo-previews').innerHTML = tempPhotos.map((src, idx) => `
+    <div style="position:relative;">
+      <img src="${src}">
+      <button onclick="tempPhotos.splice(${idx},1); renderPhotoPreviews();" style="position:absolute;top:0;right:0;background:rgba(0,0,0,0.6);color:#fff;border:none;border-radius:50%;width:20px;height:20px;">×</button>
+    </div>
+  `).join('');
+}
+
+function saveRecipe() {
+  const title = document.getElementById('f-title').value.trim();
+  if (!title) return alert('料理名を入力してください');
+
+  const id = document.getElementById('edit-recipe-id').value || ('r' + Date.now());
+  const servings = document.getElementById('f-servings').value.trim();
+  const tags = document.getElementById('f-tags').value.split(/[,、\s]+/).map(t => t.trim()).filter(Boolean);
+  const steps = document.getElementById('f-steps').value;
+
+  const ingredients = [];
+  document.querySelectorAll('#f-ingredients .ing-row').forEach(row => {
+    const inputs = row.querySelectorAll('input');
+    const name = inputs[0].value.trim();
+    const amount = inputs[1].value.trim();
+    if (name) ingredients.push({ name, amount });
+  });
+
+  const recipeObj = { id, title, servings, tags, ingredients, steps, photos: tempPhotos };
+  const idx = state.recipes.findIndex(r => r.id === id);
+  if (idx >= 0) state.recipes[idx] = recipeObj;
+  else state.recipes.unshift(recipeObj);
+
+  if (document.getElementById('f-also-log').checked) {
+    const logDate = document.getElementById('f-log-date').value || todayStr();
+    const logMeal = document.getElementById('f-log-meal').value;
+    state.logs.push({ id: 'l' + Date.now(), date: logDate, meal: logMeal, recipeId: id });
+    selectedDate = logDate;
+  }
+
+  saveState();
+  closeModal('modal-form');
+  renderAll();
+}
+
+function deleteRecipe(id) {
+  if (!confirm('このレシピを削除しますか？')) return;
+  state.recipes = state.recipes.filter(r => r.id !== id);
+  state.logs = state.logs.filter(l => l.recipeId !== id);
+  saveState();
+  closeModal('modal-detail');
+  renderAll();
+}
+
+// --- LOG MODAL ---
+function openLogModal(preselectRecipeId = '') {
+  document.getElementById('log-date-input').value = selectedDate || todayStr();
+  const sel = document.getElementById('log-recipe-select');
+  sel.innerHTML = state.recipes.map(r => `<option value="${r.id}" ${r.id === preselectRecipeId ? 'selected' : ''}>${r.title}</option>`).join('');
+  document.getElementById('modal-log').classList.add('open');
+}
+
+function saveLog() {
+  const date = document.getElementById('log-date-input').value;
+  const meal = document.getElementById('log-meal-input').value;
+  const recipeId = document.getElementById('log-recipe-select').value;
+  if (!recipeId) return;
+
+  state.logs.push({ id: 'l' + Date.now(), date, meal, recipeId });
+
+  if (document.getElementById('log-deduct-stock').checked) {
+    const r = state.recipes.find(x => x.id === recipeId);
+    if (r && r.ingredients) {
+      const usedNames = r.ingredients.map(i => i.name);
+      state.stock = state.stock.filter(s => !usedNames.some(u => s.includes(u) || u.includes(s)));
+    }
+  }
+
+  selectedDate = date;
+  saveState();
+  closeModal('modal-log');
+  renderAll();
+}
+
+// --- SHOPPING & STOCK ---
+function renderShopping() {
+  const list = document.getElementById('shopping-list');
+  if (!state.shopping.length) {
+    list.innerHTML = `<div class="card" style="text-align:center; color:var(--sub); font-size:13px;">買い物リストは空です</div>`;
+    return;
+  }
+  list.innerHTML = state.shopping.map(item => `
+    <div class="list-row">
+      <label style="display:flex; align-items:center; gap:10px; margin:0; font-size:15px; color:var(--text); cursor:pointer; flex:1;">
+        <input type="checkbox" style="width:20px; height:20px;" onchange="completeShopItem('${item.id}')">
+        <span>
+          <strong>${item.name}</strong> ${item.amount ? `<span style="color:var(--sub); font-size:13px;">(${item.amount})</span>` : ''}
+          ${item.from ? `<div style="font-size:11px; color:var(--primary);">レシピ: ${item.from}</div>` : ''}
+        </span>
+      </label>
+      <button class="icon-btn" onclick="deleteShopItem('${item.id}')">削除</button>
+    </div>
+  `).join('');
+}
+
+function addManualShop() {
+  const name = document.getElementById('manual-shop-name').value.trim();
+  const amount = document.getElementById('manual-shop-amount').value.trim();
+  if (!name) return;
+  state.shopping.push({ id: 's' + Date.now(), name, amount, from: '' });
+  document.getElementById('manual-shop-name').value = '';
+  document.getElementById('manual-shop-amount').value = '';
+  saveState();
+  renderShopping();
+}
+
+function completeShopItem(id) {
+  const item = state.shopping.find(x => x.id === id);
+  if (!item) return;
+  state.shopping = state.shopping.filter(x => x.id !== id);
+  if (!state.stock.includes(item.name)) {
+    state.stock.unshift(item.name);
+  }
+  saveState();
+  renderAll();
+}
+
+function deleteShopItem(id) {
+  state.shopping = state.shopping.filter(x => x.id !== id);
+  saveState();
+  renderShopping();
+}
+
+function renderStock() {
+  const list = document.getElementById('stock-list');
+  if (!state.stock.length) {
+    list.innerHTML = `<div class="card" style="text-align:center; color:var(--sub); font-size:13px;">在庫リストは空です</div>`;
+    return;
+  }
+  list.innerHTML = state.stock.map((item, idx) => `
+    <span class="stock-chip" onclick="searchByStock('${item}')">
+      🧊 ${item}
+      <span class="del-x" onclick="event.stopPropagation(); deleteStock(${idx})">×</span>
+    </span>
+  `).join('');
+}
+
+function addManualStock() {
+  const name = document.getElementById('manual-stock-name').value.trim();
+  if (!name) return;
+  if (!state.stock.includes(name)) state.stock.unshift(name);
+  document.getElementById('manual-stock-name').value = '';
+  saveState();
+  renderStock();
+}
+
+function deleteStock(idx) {
+  state.stock.splice(idx, 1);
+  saveState();
+  renderStock();
+}
+
+function searchByStock(ingName) {
+  activeTagFilter = '';
+  document.getElementById('recipe-search').value = ingName;
+  switchTab('recipes', document.querySelectorAll('nav button')[1]);
+}
+
+// --- BACKUP & MODAL ---
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function openBackupModal() {
+  document.getElementById('modal-backup').classList.add('open');
+}
+
+function exportData() {
+  const str = JSON.stringify(state);
+  navigator.clipboard.writeText(str).then(() => {
+    alert('バックアップデータをコピーしました！メモ帳などに貼り付けて保管してください。');
+  });
+}
+
+function importData() {
+  try {
+    const data = JSON.parse(document.getElementById('import-area').value);
+    if (data && data.recipes) {
+      state = data;
+      saveState();
+      closeModal('modal-backup');
+      renderAll();
+      alert('データを復元しました！');
+    }
+  } catch (e) {
+    alert('データの形式が正しくありません');
+  }
+}
+
+loadState();
+renderAll();
+</script>
+</body>
+</html>
