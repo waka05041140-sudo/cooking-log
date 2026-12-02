@@ -458,6 +458,13 @@
       background: #fffaf5;
     }
 
+    .stat-box {
+      background: var(--surface-2);
+      border: 1px solid #fed7aa;
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
     /* Bottom 5-tab bar */
     nav.bottom-nav {
       position: fixed;
@@ -633,30 +640,162 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const STORAGE_KEY = "ouchi_gohan_log_v10";
+    const STORAGE_KEY = "ouchi_gohan_log_v11";
+    const IDB_NAME = "ouchi_gohan_photos_db_v1";
+    const IDB_STORE = "photos";
     const MAX_SERVINGS = 10;
+    const PHOTO_MAX_EDGE = 1000;
+    const PHOTO_JPEG_QUALITY = 0.78;
 
-    // 端末に保存した画像ファイルを現在のセッション中だけ表示するためのURLキャッシュ（localStorageには保存しない）
-    const sessionMediaUrls = {};
+    const photoUrlCache = {};
+    let idbInstance = null;
 
-    function registerSessionPhoto(file) {
-      if (!file) return "";
-      const key = uid("media");
-      sessionMediaUrls[key] = URL.createObjectURL(file);
-      return key;
+    function openPhotoDB() {
+      if (idbInstance) return Promise.resolve(idbInstance);
+      return new Promise((resolve, reject) => {
+        if (!("indexedDB" in window)) {
+          reject(new Error("IndexedDB not supported"));
+          return;
+        }
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE, { keyPath: "id" });
+          }
+        };
+        req.onsuccess = (e) => {
+          idbInstance = e.target.result;
+          resolve(idbInstance);
+        };
+        req.onerror = () => reject(req.error);
+      });
     }
 
-    function releaseSessionPhoto(key) {
-      if (!key) return;
-      if (sessionMediaUrls[key]) {
-        URL.revokeObjectURL(sessionMediaUrls[key]);
-        delete sessionMediaUrls[key];
+    async function compressImageFile(file) {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+
+      const img = await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = dataUrl;
+      });
+
+      let width = img.width || PHOTO_MAX_EDGE;
+      let height = img.height || PHOTO_MAX_EDGE;
+      const longest = Math.max(width, height);
+      if (longest > PHOTO_MAX_EDGE) {
+        const scale = PHOTO_MAX_EDGE / longest;
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const blob = await new Promise((resolve) => {
+        canvas.toBlob((b) => resolve(b), "image/jpeg", PHOTO_JPEG_QUALITY);
+      });
+      return blob || file;
+    }
+
+    async function savePhotoToIDB(file) {
+      if (!file) return "";
+      const blob = await compressImageFile(file);
+      const id = uid("photo");
+      const db = await openPhotoDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put({
+          id,
+          blob,
+          size: blob.size || 0,
+          updatedAt: Date.now()
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      if (photoUrlCache[id]) {
+        URL.revokeObjectURL(photoUrlCache[id]);
+      }
+      photoUrlCache[id] = URL.createObjectURL(blob);
+      return id;
+    }
+
+    async function loadAllPhotosToCache() {
+      try {
+        const db = await openPhotoDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).getAll();
+          req.onsuccess = () => {
+            const rows = req.result || [];
+            for (const row of rows) {
+              if (row && row.id && row.blob && !photoUrlCache[row.id]) {
+                photoUrlCache[row.id] = URL.createObjectURL(row.blob);
+              }
+            }
+            resolve();
+          };
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {}
+    }
+
+    async function deletePhotoFromIDB(photoId) {
+      if (!photoId) return;
+      if (photoUrlCache[photoId]) {
+        URL.revokeObjectURL(photoUrlCache[photoId]);
+        delete photoUrlCache[photoId];
+      }
+      try {
+        const db = await openPhotoDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).delete(photoId);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {}
+    }
+
+    async function getPhotoStatsFromIDB() {
+      try {
+        const db = await openPhotoDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).getAll();
+          req.onsuccess = () => {
+            const rows = req.result || [];
+            let totalBytes = 0;
+            for (const r of rows) {
+              totalBytes += Number(r.size || (r.blob ? r.blob.size : 0) || 0);
+            }
+            resolve({
+              count: rows.length,
+              bytes: totalBytes,
+              kb: Math.round(totalBytes / 1024)
+            });
+          };
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        return { count: 0, bytes: 0, kb: 0 };
       }
     }
 
-    function getPhotoSrc(key) {
-      if (!key) return "";
-      return sessionMediaUrls[key] || "";
+    function getPhotoSrc(photoId) {
+      if (!photoId) return "";
+      return photoUrlCache[photoId] || "";
     }
 
     const DEFAULT_CATEGORIES = ["Vegetable", "Seasoning", "Seafood", "Meat", "Dairy", "Other"];
@@ -876,15 +1015,15 @@
       }
     }
 
-    function stripPhotoDataForStorage(obj) {
+    function sanitizeStateForLocalStorage(obj) {
       const copy = JSON.parse(JSON.stringify(obj || {}));
       if (Array.isArray(copy.recipes)) {
         copy.recipes = copy.recipes.map((r) => ({
           ...r,
           photo: "",
-          photoKey: "",
+          photoKey: r.photoKey || "",
           steps: Array.isArray(r.steps)
-            ? r.steps.map((st) => ({ ...st, photo: "", photoKey: "" }))
+            ? r.steps.map((st) => ({ ...st, photo: "", photoKey: st.photoKey || "" }))
             : []
         }));
       }
@@ -892,7 +1031,7 @@
         copy.logs = copy.logs.map((l) => ({
           ...l,
           photo: "",
-          photoKey: ""
+          photoKey: l.photoKey || ""
         }));
       }
       return copy;
@@ -901,10 +1040,11 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY)
+          || localStorage.getItem("ouchi_gohan_log_v10")
           || localStorage.getItem("ouchi_gohan_log_v9")
           || localStorage.getItem("ouchi_gohan_log_v8");
         if (!raw) return defaultState();
-        const parsed = stripPhotoDataForStorage(JSON.parse(raw));
+        const parsed = sanitizeStateForLocalStorage(JSON.parse(raw));
         const def = defaultState();
 
         const normalizedRecipes = Array.isArray(parsed.recipes)
@@ -916,15 +1056,15 @@
                 : (r.subTag ? [r.subTag] : ["和食"]),
               memo: r.memo || "",
               linkUrl: r.linkUrl || "",
-              photoKey: "",
+              photoKey: r.photoKey || "",
               steps: Array.isArray(r.steps)
-                ? r.steps.map((st) => ({ ...st, photoKey: "" }))
+                ? r.steps.map((st) => ({ ...st, photoKey: st.photoKey || "" }))
                 : []
             }))
           : def.recipes;
 
         const normalizedLogs = Array.isArray(parsed.logs)
-          ? parsed.logs.map((l) => ({ ...l, photoKey: "" }))
+          ? parsed.logs.map((l) => ({ ...l, photoKey: l.photoKey || "" }))
           : [];
 
         const mergedUnits = Array.isArray(parsed.customUnits) && parsed.customUnits.length
@@ -977,20 +1117,28 @@
 
     function saveState() {
       try {
-        const cleanData = stripPhotoDataForStorage(state);
+        const cleanData = sanitizeStateForLocalStorage(state);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanData));
       } catch (e) {
         showToast("⚠️ 保存容量の上限に達しています");
       }
     }
 
-    function estimateStorageUsageKB() {
+    function estimateTextStorageKB() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY) || "";
         return Math.round((raw.length * 2) / 1024);
       } catch (e) {
         return 0;
       }
+    }
+
+    function formatBytesReadable(bytes) {
+      const b = Number(bytes) || 0;
+      if (b < 1024) return `${b} B`;
+      const kb = b / 1024;
+      if (kb < 1024) return `${Math.round(kb)} KB`;
+      return `${(kb / 1024).toFixed(2)} MB`;
     }
 
     function showToast(msg) {
@@ -1496,7 +1644,7 @@
 
         ${photoSrc
           ? `<img src="${photoSrc}" alt="${escapeHtml(log.recipeName)}" class="large-photo" style="margin-bottom:10px;" />`
-          : `<p class="muted">端末から読み込んだ写真はありません。</p>`
+          : `<p class="muted">登録された写真はありません。</p>`
         }
 
         ${log.memo ? `
@@ -1523,14 +1671,16 @@
       openConfirmModal(
         "カレンダー記録を削除",
         `「${recipeName}」の記録を削除しますか？`,
-        () => {
+        async () => {
           pushUndo("カレンダー記録の削除");
           const target = state.logs.find((l) => l.id === logId);
-          if (target && target.photoKey) releaseSessionPhoto(target.photoKey);
+          if (target && target.photoKey) {
+            await deletePhotoFromIDB(target.photoKey);
+          }
           state.logs = state.logs.filter((l) => l.id !== logId);
           saveState();
           render();
-          showToast("記録を削除しました（↩ 戻す で復元可）");
+          showToast("記録を削除しました");
         }
       );
     }
@@ -1729,11 +1879,15 @@
       if (est && catEl) catEl.value = est.category;
     }
 
-    function onDraftRecordPhotoChange(file) {
+    async function onDraftRecordPhotoChange(file) {
       if (!file) return;
-      if (draftRecord.photoKey) releaseSessionPhoto(draftRecord.photoKey);
-      draftRecord.photoKey = registerSessionPhoto(file);
+      showToast("写真を縮小して保存中...");
+      if (draftRecord.photoKey) {
+        await deletePhotoFromIDB(draftRecord.photoKey);
+      }
+      draftRecord.photoKey = await savePhotoToIDB(file);
       renderRecordModal();
+      showToast("写真を保存しました");
     }
 
     function renderRecordModal() {
@@ -1831,11 +1985,10 @@
 
         <div class="card" style="padding:10px; margin-bottom:10px;">
           <div class="card-header" style="margin-bottom:6px;">
-            <label class="field-label" style="margin:0;">端末の写真を選ぶ（保存容量は使いません）</label>
-            ${d.photoKey ? `<button type="button" class="sm" onclick="releaseSessionPhoto(draftRecord.photoKey); draftRecord.photoKey = ''; renderRecordModal();">選択を解除</button>` : ""}
+            <label class="field-label" style="margin:0;">写真を追加（自動縮小して保存・元写真削除後も残ります）</label>
+            ${d.photoKey ? `<button type="button" class="sm" onclick="deletePhotoFromIDB(draftRecord.photoKey).then(() => { draftRecord.photoKey = ''; renderRecordModal(); });">写真を削除</button>` : ""}
           </div>
           <input type="file" accept="image/*" onchange="onDraftRecordPhotoChange(this.files[0])" />
-          <div class="muted" style="font-size:0.75rem; margin-top:4px;">端末内の画像を選択するとこの画面・カレンダーに表示されます（再読み込み時は再選択が必要です）。</div>
           ${previewPhoto ? `<img src="${previewPhoto}" alt="記録プレビュー" class="thumb-img" style="margin-top:8px;" />` : ""}
         </div>
 
@@ -2187,8 +2340,8 @@
 
               <div class="card" style="padding:10px; margin-bottom:10px;">
                 <div class="card-header" style="margin-bottom:6px;">
-                  <label class="field-label" style="margin:0;">端末のレシピ写真を選ぶ（保存容量は使いません）</label>
-                  ${draftRecipePhotoKey ? `<button type="button" class="sm" onclick="syncRecipeFormInputsToDraft(); releaseSessionPhoto(draftRecipePhotoKey); draftRecipePhotoKey = ''; render();">選択を解除</button>` : ""}
+                  <label class="field-label" style="margin:0;">レシピ写真（自動縮小して保存・元写真削除後も残ります）</label>
+                  ${draftRecipePhotoKey ? `<button type="button" class="sm" onclick="removeDraftRecipePhoto()">写真を削除</button>` : ""}
                 </div>
                 <input type="file" accept="image/*" onchange="onRecipePhotoUpload(this.files[0])" />
                 ${recipePreviewSrc ? `<img src="${recipePreviewSrc}" alt="レシピ写真" class="thumb-img" style="margin-top:8px;" />` : ""}
@@ -2303,11 +2456,24 @@
       `;
     }
 
-    function onRecipePhotoUpload(file) {
+    async function onRecipePhotoUpload(file) {
       if (!file) return;
       syncRecipeFormInputsToDraft();
-      if (draftRecipePhotoKey) releaseSessionPhoto(draftRecipePhotoKey);
-      draftRecipePhotoKey = registerSessionPhoto(file);
+      showToast("写真を縮小して保存中...");
+      if (draftRecipePhotoKey) {
+        await deletePhotoFromIDB(draftRecipePhotoKey);
+      }
+      draftRecipePhotoKey = await savePhotoToIDB(file);
+      render();
+      showToast("レシピ写真を保存しました");
+    }
+
+    async function removeDraftRecipePhoto() {
+      syncRecipeFormInputsToDraft();
+      if (draftRecipePhotoKey) {
+        await deletePhotoFromIDB(draftRecipePhotoKey);
+      }
+      draftRecipePhotoKey = "";
       render();
     }
 
@@ -2364,7 +2530,7 @@
       document.getElementById("rec-draft-ings").innerHTML = renderRecipeDraftIngs();
     }
 
-    function addRecipeDraftStep() {
+    async function addRecipeDraftStep() {
       const textEl = document.getElementById("rec-step-text");
       const fileEl = document.getElementById("rec-step-file");
       const text = (textEl.value || "").trim();
@@ -2375,7 +2541,11 @@
         return;
       }
 
-      const photoKey = file ? registerSessionPhoto(file) : "";
+      let photoKey = "";
+      if (file) {
+        showToast("手順写真を縮小保存中...");
+        photoKey = await savePhotoToIDB(file);
+      }
       draftRecipeSteps.push({
         id: uid("step"),
         text: text || "（写真のみの手順）",
@@ -2384,6 +2554,7 @@
       textEl.value = "";
       if (fileEl) fileEl.value = "";
       document.getElementById("rec-draft-steps").innerHTML = renderRecipeDraftSteps();
+      if (file) showToast("手順を追加しました");
     }
 
     function startEditDraftStep(idx) {
@@ -2396,7 +2567,7 @@
       document.getElementById("rec-draft-steps").innerHTML = renderRecipeDraftSteps();
     }
 
-    function saveEditDraftStep(idx) {
+    async function saveEditDraftStep(idx) {
       const st = draftRecipeSteps[idx];
       if (!st) return;
       const textEl = document.getElementById(`edit-step-text-${idx}`);
@@ -2406,8 +2577,8 @@
 
       let nextKey = st.photoKey || "";
       if (file) {
-        if (nextKey) releaseSessionPhoto(nextKey);
-        nextKey = registerSessionPhoto(file);
+        if (nextKey) await deletePhotoFromIDB(nextKey);
+        nextKey = await savePhotoToIDB(file);
       }
 
       draftRecipeSteps[idx] = {
@@ -2433,7 +2604,7 @@
               <input id="edit-step-text-${idx}" type="text" value="${escapeHtml(st.text)}" style="margin-bottom:6px;" />
               <div class="row" style="justify-content:space-between; margin-bottom:8px;">
                 <input id="edit-step-file-${idx}" type="file" accept="image/*" style="flex:1; min-width:150px; padding:4px; font-size:0.78rem;" />
-                ${st.photoKey ? `<button type="button" class="sm" onclick="releaseSessionPhoto(draftRecipeSteps[${idx}].photoKey); draftRecipeSteps[${idx}].photoKey = ''; document.getElementById('rec-draft-steps').innerHTML = renderRecipeDraftSteps();">選択解除</button>` : ""}
+                ${st.photoKey ? `<button type="button" class="sm" onclick="deletePhotoFromIDB(draftRecipeSteps[${idx}].photoKey).then(() => { draftRecipeSteps[${idx}].photoKey = ''; document.getElementById('rec-draft-steps').innerHTML = renderRecipeDraftSteps(); });">写真削除</button>` : ""}
               </div>
               <div class="row" style="justify-content:flex-end; gap:6px;">
                 <button type="button" class="sm" onclick="cancelEditDraftStep()">やめる</button>
@@ -2470,9 +2641,11 @@
       document.getElementById("rec-draft-steps").innerHTML = renderRecipeDraftSteps();
     }
 
-    function removeRecipeDraftStep(idx) {
+    async function removeRecipeDraftStep(idx) {
       const removed = draftRecipeSteps[idx];
-      if (removed && removed.photoKey) releaseSessionPhoto(removed.photoKey);
+      if (removed && removed.photoKey) {
+        await deletePhotoFromIDB(removed.photoKey);
+      }
       draftRecipeSteps.splice(idx, 1);
       editingStepIndex = null;
       document.getElementById("rec-draft-steps").innerHTML = renderRecipeDraftSteps();
@@ -2575,17 +2748,21 @@
       openConfirmModal(
         "レシピを削除",
         `「${name}」を削除しますか？`,
-        () => {
+        async () => {
           pushUndo("レシピの削除");
           const target = getRecipeById(id);
-          if (target && target.photoKey) releaseSessionPhoto(target.photoKey);
-          if (target && Array.isArray(target.steps)) {
-            target.steps.forEach((st) => st.photoKey && releaseSessionPhoto(st.photoKey));
+          if (target) {
+            if (target.photoKey) await deletePhotoFromIDB(target.photoKey);
+            if (Array.isArray(target.steps)) {
+              for (const st of target.steps) {
+                if (st.photoKey) await deletePhotoFromIDB(st.photoKey);
+              }
+            }
           }
           state.recipes = state.recipes.filter((r) => r.id !== id);
           saveState();
           render();
-          showToast("レシピを削除しました（↩ 戻す で復元可）");
+          showToast("レシピを削除しました");
         }
       );
     }
@@ -2759,7 +2936,7 @@
       }
     }
 
-    // ==================== CATEGORY TAB (5択入口) ====================
+    // ==================== CATEGORY TAB ====================
     function setCategorySection(sec) {
       state.categorySection = sec;
       state.selectedStockIngredientForMenu = null;
@@ -3099,7 +3276,6 @@
         `;
       }
 
-      // all recipes section
       const sortedAll = sortRecipeList(state.recipes, state.menuSortMode);
       return `
         ${backBar}
@@ -3578,23 +3754,40 @@
           state.stock = state.stock.filter((x) => x.id !== id);
           saveState();
           render();
-          showToast("在庫を削除しました（↩ 戻す で復元可）");
+          showToast("在庫を削除しました");
         }
       );
     }
 
     // ==================== BACKUP / RESTORE / CAPACITY ====================
-    function openBackupModal() {
-      const jsonStr = JSON.stringify(stripPhotoDataForStorage(state), null, 2);
-      const usedKB = estimateStorageUsageKB();
+    async function openBackupModal() {
+      const jsonStr = JSON.stringify(sanitizeStateForLocalStorage(state), null, 2);
+      const textKB = estimateTextStorageKB();
+      const photoStats = await getPhotoStatsFromIDB();
+
       document.getElementById("modal-sheet").innerHTML = `
         <div class="modal-head">
           <strong>データバックアップ・保存容量</strong>
           <button class="sm" onclick="closeModal()">✕</button>
         </div>
-        <p class="muted" style="margin-top:0;">
-          写真はアプリ内保存せず端末側から読み込む仕様のため、保存使用量は<strong>約 ${usedKB} KB</strong>（目安枠 約5,000 KB前後）で抑えられます。
+
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div class="stat-box">
+            <div class="muted" style="font-size:0.78rem; font-weight:700;">📝 文字データ（localStorage）</div>
+            <div style="font-size:1.05rem; font-weight:800; margin-top:2px;">約 ${textKB} KB</div>
+            <div class="muted" style="font-size:0.74rem;">目安枠 約5,000 KB前後</div>
+          </div>
+          <div class="stat-box">
+            <div class="muted" style="font-size:0.78rem; font-weight:700;">🖼️ 写真データ（IndexedDB・縮小済）</div>
+            <div style="font-size:1.05rem; font-weight:800; margin-top:2px;">${formatBytesReadable(photoStats.bytes)}</div>
+            <div class="muted" style="font-size:0.74rem;">保存枚数: ${photoStats.count}枚（長辺${PHOTO_MAX_EDGE}px）</div>
+          </div>
+        </div>
+
+        <p class="muted" style="margin-top:0; font-size:0.8rem;">
+          写真は自動で縮小してブラウザ内（IndexedDB）に保存されるため、端末の元写真を消してもアプリ側に残ります。
         </p>
+
         <textarea id="backup-area" rows="8" style="font-family:monospace; font-size:0.76rem; margin-bottom:10px;">${escapeHtml(jsonStr)}</textarea>
         <div class="row" style="justify-content:space-between;">
           <button class="sm soft" onclick="copyBackup()">JSONをコピー</button>
@@ -3624,7 +3817,7 @@
       const ta = document.getElementById("backup-area");
       if (!ta) return;
       try {
-        const parsed = stripPhotoDataForStorage(JSON.parse(ta.value));
+        const parsed = sanitizeStateForLocalStorage(JSON.parse(ta.value));
         state = { ...defaultState(), ...parsed };
         saveState();
         closeModal();
@@ -3673,7 +3866,11 @@
       return String(str ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
     }
 
-    render();
+    (async function initApp() {
+      render();
+      await loadAllPhotosToCache();
+      render();
+    })();
   </script>
 </body>
 </html>
