@@ -64,7 +64,7 @@
     <div class="max-w-3xl mx-auto px-3 h-14 flex items-center justify-between gap-2">
       <button type="button" onclick="app.switchTab('categories')" class="flex items-center gap-2 min-w-0 text-left">
         <span class="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center text-base font-bold shadow-xs shrink-0">🍳</span>
-        <span class="font-extrabold text-sm sm:text-base text-slate-800 truncate">おうちレシピ＆在庫管理</span>
+        <span id="header-view-title" class="font-extrabold text-sm sm:text-base text-slate-800 truncate">カテゴリー</span>
       </button>
 
       <div class="flex items-center gap-1.5 shrink-0">
@@ -82,7 +82,7 @@
 
   <!-- ==================== 2. メインコンテンツ領域 ==================== -->
   <main id="main-container" class="max-w-3xl mx-auto px-3 pt-3 pb-28 min-h-screen">
-    <!-- アプリ描画領域 -->
+    <!-- 動的描画領域 -->
   </main>
 
   <!-- ==================== 3. 下部ナビゲーションバー（6タブ） ==================== -->
@@ -135,17 +135,22 @@
     </div>
   </div>
 
-  <!-- ==================== 5. 暗証番号（パスコード）解除モーダル ==================== -->
+  <!-- ==================== 5. ロック解除モーダル（自由文字列＆4桁パスコード対応） ==================== -->
   <div id="passcode-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-pop text-center my-auto">
       <div class="w-14 h-14 mx-auto mb-3 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl">🔒</div>
       <h3 id="passcode-modal-title" class="text-lg font-extrabold text-slate-800 mb-3">ロック解除</h3>
       <form onsubmit="app.submitPasscode(event)" class="space-y-4">
         <input type="text" name="username" value="ouchi-recipe-lock" autocomplete="username" class="hidden" readonly />
-        <input id="passcode-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4"
-          autocomplete="current-password" placeholder="••••"
-          class="w-full text-center text-2xl tracking-[0.6em] font-extrabold py-3 px-4 rounded-2xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none bg-slate-50" />
-        <p id="passcode-error" class="hidden text-xs font-bold text-rose-600">暗証番号が違います</p>
+        <div class="relative">
+          <input id="passcode-input" type="password" autocomplete="current-password" placeholder="パスワードを入力"
+            class="w-full text-center text-lg font-bold py-3 px-10 rounded-2xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none bg-slate-50" />
+          <button type="button" onclick="app.togglePasscodeModalVisibility()" title="表示切替"
+            class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-sm font-bold px-1">
+            👁
+          </button>
+        </div>
+        <p id="passcode-error" class="hidden text-xs font-bold text-rose-600">パスワードが違います</p>
         <div class="grid grid-cols-2 gap-3 pt-1">
           <button type="button" onclick="app.closePasscodeModal()" class="py-3 rounded-2xl bg-slate-100 text-slate-700 font-bold text-sm">キャンセル</button>
           <button type="submit" class="py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md">解除する</button>
@@ -218,7 +223,7 @@
   <div id="cooked-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl animate-pop my-auto space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-slate-800">✅ 作った日を記録</h3>
+        <h3 class="text-base font-extrabold text-slate-800">✅ 作った！</h3>
         <button type="button" onclick="app.closeCookedModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold text-xs">✕</button>
       </div>
 
@@ -235,12 +240,10 @@
       <div class="space-y-2">
         <label class="text-xs font-bold text-slate-500 block">時間帯</label>
         <div id="cooked-mealtime-group" class="grid grid-cols-4 gap-1.5">
-          ${['朝', '昼', '夜', '間食'].map(t => `
-            <button type="button" data-meal="${t}" onclick="app.selectCookedMealTime('${t}')"
-              class="cooked-meal-btn py-2 rounded-xl font-bold text-xs border transition ${t === '夜' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-slate-600 border-slate-200'}">
-              ${t}
-            </button>
-          `).join('')}
+          <button type="button" data-meal="朝" onclick="app.selectCookedMealTime('朝')" class="cooked-meal-btn py-2 rounded-xl font-bold text-xs border transition bg-slate-50 text-slate-600 border-slate-200">朝</button>
+          <button type="button" data-meal="昼" onclick="app.selectCookedMealTime('昼')" class="cooked-meal-btn py-2 rounded-xl font-bold text-xs border transition bg-slate-50 text-slate-600 border-slate-200">昼</button>
+          <button type="button" data-meal="夜" onclick="app.selectCookedMealTime('夜')" class="cooked-meal-btn py-2 rounded-xl font-bold text-xs border transition bg-emerald-600 text-white border-emerald-600">夜</button>
+          <button type="button" data-meal="間食" onclick="app.selectCookedMealTime('間食')" class="cooked-meal-btn py-2 rounded-xl font-bold text-xs border transition bg-slate-50 text-slate-600 border-slate-200">間食</button>
         </div>
       </div>
 
@@ -267,7 +270,7 @@
      * IndexedDB 画像ストア（レシピ工程写真・カレンダー当日写真を安全に保存）
      */
     const ImageDB = {
-      dbName: 'OuchiRecipeImageDB_v1',
+      dbName: 'OuchiRecipeImageDB_v2',
       storeName: 'images',
       db: null,
 
@@ -391,13 +394,13 @@
      * メインアプリケーションコントローラー
      */
     const app = {
-      STORAGE_KEY: 'ouchi_recipe_manager_state_v3',
+      STORAGE_KEY: 'ouchi_recipe_manager_state_v4',
       activeTab: 'categories',
       subView: null,
 
       TIME_OPTIONS: [
-        '10分以内', '20分以内', '30分以内', '40分以内',
-        '50分以内', '60分以内', '90分以内', '120分以内', 'じっくり'
+        '10分', '20分', '30分', '40分',
+        '50分', '60分', '90分', '120分', 'じっくり'
       ],
 
       filters: {
@@ -498,12 +501,12 @@
           ],
           appliances: [
             '火を使わない', 'レンジ', '炊飯器', 'フライパン1つ', 'フライパン2つ',
-            'グリル', 'オーブン', 'ホットプレート', 'たこ焼き器', '鍋・煮込み'
+            'グリル', 'オーブン', 'ホットプレート', 'たこ焼き器'
           ],
           customCategories: ['週末のごちそう', '子ども人気'],
           personCategories: ['夫・彼氏', '自分専用', '家族みんな'],
           personPasscode: '0000',
-          settingsPasscode: '1234',
+          settingsPassword: '',
           hidePersonCategory: false,
           annivQuestion: '記念日の愛言葉は？',
           annivSecretWord: 'はぴば'
@@ -548,7 +551,7 @@
       },
 
       /**
-       * 日本語表記整形（大さじは「大さじ1」、小さじは「小さじ2」など）
+       * 数量・単位の整形表記
        */
       formatQuantityLabel(amount, unit) {
         const num = parseFloat(amount);
@@ -600,9 +603,9 @@
               settings: {
                 ...this.data.settings,
                 ...(parsed.settings || {}),
-                settingsPasscode: (parsed.settings && parsed.settings.settingsPasscode)
-                  ? parsed.settings.settingsPasscode
-                  : ((parsed.settings && parsed.settings.personPasscode) || '1234'),
+                settingsPassword: (parsed.settings && typeof parsed.settings.settingsPassword === 'string')
+                  ? parsed.settings.settingsPassword
+                  : '',
                 units: (parsed.settings && Array.isArray(parsed.settings.units) && parsed.settings.units.length > 0)
                   ? parsed.settings.units
                   : this.data.settings.units,
@@ -640,7 +643,7 @@
             id: 'rec_1',
             title: '鶏むね肉のしっとり照り焼きチキン',
             dishCategory: '主菜',
-            time: '20分以内',
+            time: '20分',
             scene: '夜',
             methods: ['フライパン1つ'],
             season: '通年',
@@ -649,7 +652,7 @@
             customCategories: ['子ども人気'],
             ingredients: [
               { name: '鶏むね肉', amount: '300', unit: 'g' },
-              { name: '大さじ醤油', amount: '2', unit: '大さじ' },
+              { name: '醤油', amount: '2', unit: '大さじ' },
               { name: 'みりん', amount: '2', unit: '大さじ' }
             ],
             steps: [
@@ -663,7 +666,7 @@
             id: 'rec_2',
             title: 'レンジで5分！無限ピーマンとツナ和え',
             dishCategory: '副菜',
-            time: '10分以内',
+            time: '10分',
             scene: '夜',
             methods: ['レンジ'],
             season: '夏',
@@ -685,7 +688,7 @@
             id: 'rec_3',
             title: '半熟卵の特製ローストビーフ丼',
             dishCategory: '主食',
-            time: '40分以内',
+            time: '40分',
             scene: '夜',
             methods: ['フライパン1つ', 'オーブン'],
             season: '冬',
@@ -707,7 +710,7 @@
             id: 'rec_4',
             title: '豆腐とわかめのお味噌汁',
             dishCategory: '汁物',
-            time: '10分以内',
+            time: '10分',
             scene: '朝',
             methods: ['火を使わない'],
             season: '通年',
@@ -819,6 +822,23 @@
         if (btnUndo) btnUndo.disabled = this.shoppingMode || this.historyStack.length === 0;
         if (btnRedo) btnRedo.disabled = this.shoppingMode || this.redoStack.length === 0;
 
+        const titleEl = document.getElementById('header-view-title');
+        if (titleEl) {
+          if (this.subView && this.subView.title) {
+            titleEl.textContent = this.subView.title;
+          } else {
+            const tabNames = {
+              calendar: 'カレンダー',
+              recipes: 'レシピ',
+              categories: 'カテゴリー',
+              shopping: this.shoppingMode ? '買い物中' : '買い物',
+              inventory: '在庫',
+              settings: '設定'
+            };
+            titleEl.textContent = tabNames[this.activeTab] || 'カテゴリー';
+          }
+        }
+
         const badge = document.getElementById('nav-shopping-badge');
         const unbought = this.data.shoppingList.filter(i => !i.checked).length;
         if (badge) {
@@ -860,6 +880,7 @@
           }
         });
         if (tab === 'recipes') this.resetFilters();
+        this.updateHeaderBadges();
         this.render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       },
@@ -910,7 +931,7 @@
       },
 
       /**
-       * ロック解除モーダル群
+       * ロック解除モーダル群（人別＝4桁パスコード / 設定ロック＝自由パスワード）
        */
       requirePersonUnlock(callback, title = 'ロック解除') {
         if (this.personUnlocked) {
@@ -920,14 +941,22 @@
         this._passcodeMode = 'person';
         this._passcodeCallback = callback;
         document.getElementById('passcode-modal-title').textContent = title;
-        document.getElementById('passcode-input').value = '';
+        const inp = document.getElementById('passcode-input');
+        inp.type = 'password';
+        inp.value = '';
         document.getElementById('passcode-error').classList.add('hidden');
         document.getElementById('passcode-modal').classList.remove('hidden');
-        setTimeout(() => document.getElementById('passcode-input').focus(), 80);
+        setTimeout(() => inp.focus(), 80);
       },
 
       requireSettingsSecretUnlock(callback) {
         if (this.settingsSecretUnlocked) {
+          callback();
+          return;
+        }
+        const configured = this.data.settings.settingsPassword || '';
+        if (!configured) {
+          this.settingsSecretUnlocked = true;
           callback();
           return;
         }
@@ -937,10 +966,24 @@
           callback();
         };
         document.getElementById('passcode-modal-title').textContent = 'ロック解除';
-        document.getElementById('passcode-input').value = '';
+        const inp = document.getElementById('passcode-input');
+        inp.type = 'password';
+        inp.value = '';
         document.getElementById('passcode-error').classList.add('hidden');
         document.getElementById('passcode-modal').classList.remove('hidden');
-        setTimeout(() => document.getElementById('passcode-input').focus(), 80);
+        setTimeout(() => inp.focus(), 80);
+      },
+
+      togglePasscodeModalVisibility() {
+        const inp = document.getElementById('passcode-input');
+        if (!inp) return;
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+      },
+
+      toggleInputVisibilityById(inputId) {
+        const inp = document.getElementById(inputId);
+        if (!inp) return;
+        inp.type = inp.type === 'password' ? 'text' : 'password';
       },
 
       closePasscodeModal() {
@@ -950,9 +993,9 @@
 
       submitPasscode(e) {
         e.preventDefault();
-        const val = document.getElementById('passcode-input').value.trim();
+        const val = document.getElementById('passcode-input').value;
         const expected = this._passcodeMode === 'settings'
-          ? (this.data.settings.settingsPasscode || this.data.settings.personPasscode)
+          ? (this.data.settings.settingsPassword || '')
           : this.data.settings.personPasscode;
 
         if (val === expected) {
@@ -1011,7 +1054,7 @@
           : cfg.defaultAmount;
         const parsed = parseFloat(resolved);
         const safeNum = isNaN(parsed) ? parseFloat(cfg.defaultAmount) : parsed;
-        const intPart = Math.max(0, Math.min(999, Math.floor(safeNum)));
+        const intPart = Math.max(0, Math.min(500, Math.floor(safeNum)));
         const decPart = cfg.stepDec && Math.abs((safeNum - intPart) - 0.5) < 0.25 ? '5' : '0';
 
         this._drumState = {
@@ -1118,6 +1161,7 @@
        * メイン描画
        */
       render() {
+        this.updateHeaderBadges();
         const container = document.getElementById('main-container');
         if (!container) return;
 
@@ -1126,7 +1170,7 @@
         } else if (this.activeTab === 'categories') {
           container.innerHTML = this.renderCategoriesTab();
         } else if (this.activeTab === 'recipes') {
-          container.innerHTML = this.renderFilteredRecipesView('📖 レシピ一覧', 'dishCategory', false);
+          container.innerHTML = this.renderFilteredRecipesView('料理カテゴリー別レシピ', 'dishCategory', false);
         } else if (this.activeTab === 'calendar') {
           container.innerHTML = this.renderCalendarTab();
         } else if (this.activeTab === 'shopping') {
@@ -1182,55 +1226,55 @@
         this.resetFilters();
 
         if (key === 'all_categories') {
-          this.subView = { type: 'recipes_filtered', title: '🍽️ 料理カテゴリー別レシピ', presetSelector: 'dishCategory' };
+          this.subView = { type: 'recipes_filtered', title: '料理カテゴリー別レシピ', presetSelector: 'dishCategory' };
         } else if (key === 'inventory') {
-          this.subView = { type: 'inventory', title: '🧊 在庫一覧' };
+          this.subView = { type: 'inventory', title: '在庫一覧' };
         } else if (key === 'materials') {
-          this.subView = { type: 'materials', title: '🥕 材料レシピ' };
+          this.subView = { type: 'materials', title: '材料レシピ' };
         } else if (key === 'ranking') {
-          this.subView = { type: 'ranking', title: '🏆 人気ランキング' };
+          this.subView = { type: 'ranking', title: '人気ランキング' };
         } else if (key === 'wantToTry') {
           this.filters.tagWantToTry = true;
-          this.subView = { type: 'recipes_filtered', title: '📌 作ってみたい', presetSelector: 'dishCategory' };
+          this.subView = { type: 'recipes_filtered', title: '作ってみたい', presetSelector: 'dishCategory' };
         } else if (key === 'planned') {
           this.filters.tagPlanned = true;
-          this.subView = { type: 'recipes_filtered', title: '📅 作る予定', presetSelector: 'dishCategory' };
+          this.subView = { type: 'recipes_filtered', title: '作る予定', presetSelector: 'dishCategory' };
         } else if (key === 'repeat') {
           this.filters.tagRepeat = true;
-          this.subView = { type: 'recipes_filtered', title: '❤️ リピしたい', presetSelector: 'dishCategory' };
+          this.subView = { type: 'recipes_filtered', title: 'リピしたい', presetSelector: 'dishCategory' };
         } else if (key === 'standard') {
           this.filters.tagStandard = true;
-          this.subView = { type: 'recipes_filtered', title: '⭐ 定番', presetSelector: 'dishCategory' };
+          this.subView = { type: 'recipes_filtered', title: '定番', presetSelector: 'dishCategory' };
         } else if (key === 'time') {
-          this.subView = { type: 'recipes_filtered', title: '⏱️ 調理時間別レシピ', presetSelector: 'time' };
+          this.subView = { type: 'recipes_filtered', title: '調理時間別レシピ', presetSelector: 'time' };
         } else if (key === 'scene') {
-          this.subView = { type: 'recipes_filtered', title: '🕒 食事シーン・時間帯別レシピ', presetSelector: 'scene' };
+          this.subView = { type: 'recipes_filtered', title: '食事シーン・時間帯別レシピ', presetSelector: 'scene' };
         } else if (key === 'bento') {
           this.filters.tagBento = true;
-          this.subView = { type: 'recipes_filtered', title: '🍱 冷めてもOK・お弁当向き', presetSelector: 'dishCategory' };
+          this.subView = { type: 'recipes_filtered', title: '冷めてもOK・お弁当向き', presetSelector: 'dishCategory' };
         } else if (key === 'mealPrep') {
           this.filters.tagMealPrep = true;
-          this.subView = { type: 'recipes_filtered', title: '🧊 作り置き・冷凍OK', presetSelector: 'dishCategory' };
+          this.subView = { type: 'recipes_filtered', title: '作り置き・冷凍OK', presetSelector: 'dishCategory' };
         } else if (key === 'method') {
-          this.subView = { type: 'recipes_filtered', title: '🍳 調理法・器具別レシピ', presetSelector: 'method' };
+          this.subView = { type: 'recipes_filtered', title: '調理法・器具別レシピ', presetSelector: 'method' };
         } else if (key === 'budget') {
           this.filters.tagBudget = true;
-          this.subView = { type: 'recipes_filtered', title: '💰 コスパ・節約レシピ', presetSelector: 'dishCategory' };
+          this.subView = { type: 'recipes_filtered', title: 'コスパ・節約レシピ', presetSelector: 'dishCategory' };
         } else if (key === 'season') {
-          this.subView = { type: 'recipes_filtered', title: '🌸 季節・旬別レシピ', presetSelector: 'season' };
+          this.subView = { type: 'recipes_filtered', title: '季節・旬別レシピ', presetSelector: 'season' };
         } else if (key === 'anniversary') {
           this.requireAnnivUnlock(() => {
             this.filters.tagAnniversary = true;
-            this.subView = { type: 'recipes_filtered', title: '🎉 記念日・イベントレシピ', presetSelector: 'dishCategory' };
+            this.subView = { type: 'recipes_filtered', title: '記念日・イベントレシピ', presetSelector: 'dishCategory' };
             this.render();
           });
           return;
         } else if (key === 'custom' && extraParam) {
           this.filters.customCategory = extraParam;
-          this.subView = { type: 'recipes_filtered', title: `🏷️ ${extraParam}`, presetSelector: 'dishCategory' };
+          this.subView = { type: 'recipes_filtered', title: extraParam, presetSelector: 'dishCategory' };
         } else if (key === 'person') {
           this.requirePersonUnlock(() => {
-            this.subView = { type: 'person', title: '🔓 人別カテゴリー' };
+            this.subView = { type: 'person', title: '人別カテゴリー' };
             this.render();
           });
           return;
@@ -1344,15 +1388,6 @@
                   <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full shrink-0">${countWant}</span>
                 </button>
 
-                <button type="button" onclick="app.openCategoryCard('planned')"
-                  class="flex items-center justify-between p-3.5 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:border-teal-400 active:scale-[0.98] transition text-left">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-9 h-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-lg shrink-0">📅</span>
-                    <span class="font-bold text-sm text-slate-800 truncate">作る予定</span>
-                  </div>
-                  <span class="text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full shrink-0">${countPlanned}</span>
-                </button>
-
                 <button type="button" onclick="app.openCategoryCard('repeat')"
                   class="flex items-center justify-between p-3.5 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:border-rose-400 active:scale-[0.98] transition text-left">
                   <div class="flex items-center gap-2.5 min-w-0">
@@ -1369,6 +1404,15 @@
                     <span class="font-bold text-sm text-slate-800 truncate">定番</span>
                   </div>
                   <span class="text-xs font-bold text-yellow-700 bg-yellow-50 px-2 py-0.5 rounded-full shrink-0">${countStandard}</span>
+                </button>
+
+                <button type="button" onclick="app.openCategoryCard('planned')"
+                  class="flex items-center justify-between p-3.5 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:border-teal-400 active:scale-[0.98] transition text-left">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-9 h-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-lg shrink-0">📅</span>
+                    <span class="font-bold text-sm text-slate-800 truncate">作る予定</span>
+                  </div>
+                  <span class="text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full shrink-0">${countPlanned}</span>
                 </button>
 
                 <button type="button" onclick="app.openCategoryCard('time')"
@@ -1435,7 +1479,7 @@
                 </button>
 
                 <button type="button" onclick="app.openCategoryCard('anniversary')"
-                  class="col-span-2 sm:col-span-1 flex items-center justify-between p-3.5 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:border-rose-400 active:scale-[0.98] transition text-left">
+                  class="flex items-center justify-between p-3.5 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:border-rose-400 active:scale-[0.98] transition text-left">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center text-lg shrink-0">🎉</span>
                     <span class="font-bold text-sm text-slate-800 truncate">記念日・イベント</span>
@@ -1452,7 +1496,7 @@
       },
 
       /**
-       * レシピ絞り込み（検索ボタン確定＋材料AND検索＋ニアピン）
+       * レシピ絞り込み（検索ボタン/Enter確定＋材料AND検索＋ニアピン）
        */
       getFilteredRecipesAndNearMiss() {
         const f = this.filters;
@@ -1580,7 +1624,7 @@
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
                 ${showBack ? `<button type="button" onclick="app.subView=null; app.render();" class="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs active:scale-95">← 戻る</button>` : ''}
-                <h2 class="font-bold text-base text-slate-800 truncate">${title}</h2>
+                <h2 class="font-bold text-base text-slate-800 truncate">${this.escapeHtml(title)}</h2>
               </div>
               <button type="button" onclick="app.openRecipeFormModal()" class="px-3 py-2 rounded-xl bg-amber-500 text-white font-bold text-xs shadow-2xs active:scale-95 shrink-0">
                 ＋ 新規作成
@@ -1636,7 +1680,7 @@
 
                 <div class="pt-1 border-t border-slate-100">
                   <div class="flex items-center justify-between mb-1.5">
-                    <label class="text-[10px] font-bold text-emerald-700">🥕 材料から絞り込む（複数選択で全該当）</label>
+                    <label class="text-[10px] font-bold text-emerald-700">🥕 材料から絞り込む</label>
                     ${f.selectedIngredients.length > 0 ? `<button type="button" onclick="app.filters.selectedIngredients=[]; app.render();" class="text-[10px] font-bold text-slate-500 underline">解除</button>` : ''}
                   </div>
                   <div class="flex flex-wrap gap-1 max-h-28 overflow-y-auto">
@@ -1661,9 +1705,9 @@
 
                 <div class="flex flex-wrap gap-1.5 pt-1">
                   ${this.renderFilterChip('tagWantToTry', '📌 作ってみたい')}
-                  ${this.renderFilterChip('tagPlanned', '📅 作る予定')}
                   ${this.renderFilterChip('tagRepeat', '❤️ リピしたい')}
                   ${this.renderFilterChip('tagStandard', '⭐ 定番')}
+                  ${this.renderFilterChip('tagPlanned', '📅 作る予定')}
                   ${this.renderFilterChip('tagBento', '🍱 冷めてもOK')}
                   ${this.renderFilterChip('tagMealPrep', '🧊 作り置き')}
                   ${this.renderFilterChip('tagBudget', '💰 コスパ')}
@@ -1747,13 +1791,14 @@
           standard: '定番'
         };
         const label = labelMap[tagKey] || tagKey;
+        const twoStepKeys = ['wantToTry', 'repeat', 'standard'];
 
         if (!rec.tags[tagKey]) {
           rec.tags[tagKey] = true;
           this.saveState(true);
           this.render();
           this.showToast(`「${label}」に設定しました`);
-        } else {
+        } else if (twoStepKeys.includes(tagKey)) {
           this.openConfirmModal({
             title: `「${label}」を解除しますか？`,
             message: `「${rec.title}」から${label}を外します。`,
@@ -1766,6 +1811,11 @@
               this.showToast(`「${label}」を解除しました`);
             }
           });
+        } else {
+          rec.tags[tagKey] = false;
+          this.saveState(true);
+          this.render();
+          this.showToast(`「${label}」を解除しました`);
         }
       },
 
@@ -1796,10 +1846,6 @@
                   class="px-2 py-0.5 rounded-lg text-[10px] font-bold border transition active:scale-95 ${r.tags.wantToTry ? 'bg-amber-100 border-amber-300 text-amber-800' : 'bg-slate-50 border-slate-200 text-slate-400'}">
                   📌 作ってみたい
                 </button>
-                <button type="button" onclick="app.toggleRecipeTag('${r.id}', 'planned', event)"
-                  class="px-2 py-0.5 rounded-lg text-[10px] font-bold border transition active:scale-95 ${r.tags.planned ? 'bg-teal-100 border-teal-300 text-teal-800' : 'bg-slate-50 border-slate-200 text-slate-400'}">
-                  📅 作る予定
-                </button>
                 <button type="button" onclick="app.toggleRecipeTag('${r.id}', 'repeat', event)"
                   class="px-2 py-0.5 rounded-lg text-[10px] font-bold border transition active:scale-95 ${r.tags.repeat ? 'bg-rose-100 border-rose-300 text-rose-700' : 'bg-slate-50 border-slate-200 text-slate-400'}">
                   ❤️ リピ
@@ -1807,6 +1853,10 @@
                 <button type="button" onclick="app.toggleRecipeTag('${r.id}', 'standard', event)"
                   class="px-2 py-0.5 rounded-lg text-[10px] font-bold border transition active:scale-95 ${r.tags.standard ? 'bg-yellow-100 border-yellow-300 text-yellow-800' : 'bg-slate-50 border-slate-200 text-slate-400'}">
                   ⭐ 定番
+                </button>
+                <button type="button" onclick="app.toggleRecipeTag('${r.id}', 'planned', event)"
+                  class="px-2 py-0.5 rounded-lg text-[10px] font-bold border transition active:scale-95 ${r.tags.planned ? 'bg-teal-100 border-teal-300 text-teal-800' : 'bg-slate-50 border-slate-200 text-slate-400'}">
+                  📅 予定
                 </button>
               </div>
             </div>
@@ -1882,7 +1932,7 @@
                 <button type="button" onclick="app.subView=null; app.render();" class="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs">← 戻る</button>
                 <h2 class="font-bold text-base text-indigo-900">🔓 人別カテゴリー</h2>
               </div>
-              <button type="button" onclick="app.personUnlocked=false; app.settingsSecretUnlocked=false; app.subView=null; app.render(); app.showToast('🔒 ロックしました');"
+              <button type="button" onclick="app.personUnlocked=false; app.subView=null; app.render(); app.showToast('🔒 ロックしました');"
                 class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">
                 🔒 ロック
               </button>
@@ -2056,7 +2106,7 @@
           <div class="p-4 space-y-3 text-xs">
             <div>
               <label class="font-bold text-slate-600 block mb-1">食材名</label>
-              <input id="inv-new-name-inp" type="text" oninput="app._invNewName=this.value" placeholder="例：鶏むね肉"
+              <input id="inv-new-name-inp" type="text" oninput="app._invNewName=this.value" placeholder="食材名を入力"
                 class="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold" />
             </div>
             <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">
@@ -2111,7 +2161,7 @@
 
       searchSingleInventoryRecipe(name) {
         this.matFilters.selectedIngredients = [name];
-        this.subView = { type: 'materials', title: `🥕「${name}」のレシピ` };
+        this.subView = { type: 'materials', title: `「${name}」のレシピ` };
         this.render();
       },
 
@@ -2126,7 +2176,7 @@
         }
         this.resetFilters();
         this.filters.selectedIngredients = names;
-        this.subView = { type: 'recipes_filtered', title: '🍳 在庫食材の絞り込み結果', presetSelector: 'dishCategory' };
+        this.subView = { type: 'recipes_filtered', title: '在庫食材の絞り込み結果', presetSelector: 'dishCategory' };
         this.render();
       },
 
@@ -2298,7 +2348,7 @@
 
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
               <div class="flex items-center justify-between">
-                <h3 class="font-bold text-sm text-slate-800">🍽️ ${this.selectedDate} の記録</h3>
+                <h3 class="font-bold text-sm text-slate-800">🍽️ ${this.selectedDate}</h3>
                 <button type="button" onclick="app.openAddCalendarModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs active:scale-95 transition">
                   ＋ 献立を記録
                 </button>
@@ -2436,11 +2486,11 @@
             </div>
 
             <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-              <p class="font-bold text-slate-700">🎨 アレンジ記録</p>
+              <p class="font-bold text-slate-700">アレンジ</p>
 
               ${recipeIngredients.length > 0 ? `
                 <div>
-                  <span class="text-[11px] font-bold text-rose-700 block mb-1">− 減らした材料</span>
+                  <span class="text-[11px] font-bold text-rose-700 block mb-1">− 減らした</span>
                   <div class="flex flex-wrap gap-1">
                     ${recipeIngredients.map(ingName => {
                       const active = d.removedItems.includes(ingName);
@@ -2454,7 +2504,7 @@
               ` : ''}
 
               <div>
-                <span class="text-[11px] font-bold text-sky-700 block mb-1">＋ 追加した具材・調味料</span>
+                <span class="text-[11px] font-bold text-sky-700 block mb-1">＋ 追加した</span>
                 <div class="flex gap-1.5">
                   <input id="cal-add-item-input" type="text" placeholder="追加したものを入力"
                     class="flex-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white" />
@@ -2473,7 +2523,7 @@
 
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <label class="font-bold text-slate-600">📷 その日だけの写真</label>
+                <label class="font-bold text-slate-600">📷 写真</label>
                 <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 font-bold">
                   ＋ 写真を追加
                   <input type="file" accept="image/*" class="hidden" onchange="app.handleCalendarPhotoUpload(this.files[0])" />
@@ -2493,7 +2543,7 @@
             </div>
 
             <div>
-              <label class="font-bold text-slate-600 block mb-1">📝 その日のメモ</label>
+              <label class="font-bold text-slate-600 block mb-1">📝 メモ</label>
               <textarea rows="2" oninput="app._calendarDraft.memo=this.value" placeholder="メモを入力"
                 class="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50">${this.escapeHtml(d.memo)}</textarea>
             </div>
@@ -2504,6 +2554,7 @@
           </div>
         `;
         this.openGenericModal(html);
+        this.hydrateImages();
       },
 
       onCalendarDraftRecipeChange(recId) {
@@ -2605,26 +2656,26 @@
               <h2 class="font-bold text-base text-slate-800">🛒 買い物リスト</h2>
               <button type="button" onclick="app.toggleShoppingMode()"
                 class="px-3.5 py-2 rounded-xl font-bold text-xs shadow-2xs transition flex items-center gap-1.5 ${this.shoppingMode ? 'bg-rose-600 hover:bg-rose-700 text-white ring-2 ring-rose-300' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
-                <span>${this.shoppingMode ? '🔓 買い物中モードを終了' : '🛍️ 買い物中モード'}</span>
+                <span>${this.shoppingMode ? '買い物中モードを終了' : '🛍️ 買い物中モード'}</span>
               </button>
             </div>
 
             ${this.shoppingMode ? `
-              <div class="bg-emerald-700 text-white rounded-2xl p-3 shadow-2xs flex items-center justify-between gap-2">
-                <span class="text-xs font-bold">
-                  🔒 買い物中モード（残り ${uncheckedCount}品 / チェック済 ${checkedItems.length}品）
+              <div class="bg-emerald-700 text-white rounded-2xl p-2.5 shadow-2xs flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold">
+                  🔒 残り ${uncheckedCount}品 / チェック済 ${checkedItems.length}品
                 </span>
                 ${checkedItems.length > 0 ? `
                   <button type="button" onclick="app.moveCheckedToInventory()"
-                    class="px-3 py-2 rounded-xl bg-white text-emerald-800 font-bold text-xs shadow active:scale-95 transition shrink-0">
-                    🧊 チェック済みを在庫へ
+                    class="px-3 py-1.5 rounded-xl bg-white text-emerald-800 font-bold text-xs shadow active:scale-95 transition shrink-0">
+                    🧊 カゴ済みを在庫へ移動
                   </button>
                 ` : ''}
               </div>
             ` : `
               <div class="flex flex-wrap items-center justify-between gap-1.5">
                 <button type="button" onclick="app.openShoppingCategoryManagerModal()" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-[11px] shadow-2xs">
-                  ↕️ 並び替え・追加
+                  ↕️ カテゴリー並び替え・追加
                 </button>
                 <div class="flex gap-1.5">
                   <button type="button" onclick="app.addOutOfStockToShopping()" class="px-2.5 py-1.5 rounded-xl bg-sky-100 text-sky-800 font-bold text-[11px]">
@@ -2661,26 +2712,26 @@
               </form>
             `}
 
-            <div class="space-y-2">
+            <div class="space-y-1.5">
               ${grouped.length === 0 ? `
                 <div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-200">買い物リストは空です</div>
               ` : grouped.map(group => `
                 <div class="bg-white rounded-xl border border-slate-200/90 overflow-hidden shadow-2xs">
-                  <div class="px-3 py-1.5 bg-slate-100/90 border-b border-slate-200/70 flex items-center justify-between">
-                    <span class="text-[11px] font-bold text-slate-700">${this.escapeHtml(group.category)}</span>
-                    <span class="text-[10px] font-bold text-slate-400">${group.items.length}</span>
+                  <div class="px-2.5 py-1 bg-slate-100/90 border-b border-slate-200/70 flex items-center justify-between">
+                    <span class="text-[10px] font-bold text-slate-700">${this.escapeHtml(group.category)}</span>
+                    <span class="text-[9px] font-bold text-slate-400">${group.items.length}</span>
                   </div>
                   <div class="divide-y divide-slate-100">
                     ${group.items.map(item => `
-                      <div class="px-3 py-1.5 ${item.checked ? 'opacity-50 bg-slate-50/70' : 'hover:bg-amber-50/30'} flex items-center justify-between gap-2 transition">
+                      <div class="px-2.5 py-1 ${item.checked ? 'opacity-50 bg-slate-50/70' : 'hover:bg-amber-50/30'} flex items-center justify-between gap-2 transition">
                         <div onclick="app.toggleShoppingCheck('${item.id}')" class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
-                          <input type="checkbox" ${item.checked ? 'checked' : ''} class="w-4 h-4 accent-emerald-600 rounded shrink-0" />
+                          <input type="checkbox" ${item.checked ? 'checked' : ''} class="w-3.5 h-3.5 accent-emerald-600 rounded shrink-0" />
                           <span class="text-[11px] font-medium truncate ${item.checked ? 'line-through text-slate-400' : 'text-slate-800'}">
                             ${this.escapeHtml(item.name)}
                           </span>
                         </div>
                         <button type="button" onclick="app.editShoppingItemQty('${item.id}')"
-                          class="text-[10px] font-bold text-slate-700 bg-slate-100 hover:bg-amber-100 px-2 py-0.5 rounded shrink-0">
+                          class="text-[10px] font-bold text-slate-700 bg-slate-100 hover:bg-amber-100 px-1.5 py-0.5 rounded shrink-0">
                           ${this.escapeHtml(this.formatQuantityLabel(item.amount, item.unit))}
                         </button>
                       </div>
@@ -2914,16 +2965,140 @@
       },
 
       /**
-       * 設定タブ（秘匿ロックゲート・暗証番号変更・容量＆保存を最下部へ配置）
+       * 設定タブ（ロックゲート・直下に自由形式パスワード設定/変更・容量＆保存を最下部へ配置）
        */
       renderSettingsTab() {
         const s = this.data.settings;
+        const hasSettingsPw = Boolean(s.settingsPassword && s.settingsPassword.length > 0);
         const textBytes = (localStorage.getItem(this.STORAGE_KEY) || '').length;
         const textKb = Math.round(textBytes / 1024);
 
         return `
           <div class="space-y-4 pb-8">
             <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定</h2>
+
+            <!-- ロック項目 -->
+            <section class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="text-lg">🔐</span>
+                  <h3 class="font-bold text-sm text-slate-800">ロック項目</h3>
+                </div>
+                ${this.settingsSecretUnlocked ? `
+                  <button type="button" onclick="app.settingsSecretUnlocked=false; app.personUnlocked=false; app.render();" class="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">ロックする</button>
+                ` : ''}
+              </div>
+
+              ${!this.settingsSecretUnlocked ? `
+                <button type="button" onclick="app.requireSettingsSecretUnlock(() => app.render())"
+                  class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-2xs active:scale-[0.99] transition">
+                  🔒 ロックを解除する
+                </button>
+              ` : `
+                <div class="space-y-4 pt-2 border-t border-slate-100">
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                    <span class="font-bold text-xs text-slate-800">人別カテゴリーを一旦省く</span>
+                    <button type="button" onclick="app.toggleHidePersonCategory()"
+                      class="w-12 h-7 rounded-full transition p-1 shrink-0 ${s.hidePersonCategory ? 'bg-indigo-600' : 'bg-slate-300'}">
+                      <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${s.hidePersonCategory ? 'translate-x-5' : ''}"></div>
+                    </button>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-700">人別カテゴリーの暗証番号（4桁）</span>
+                    <div class="flex items-center gap-1.5">
+                      <input id="setting-passcode" type="text" inputmode="numeric" maxlength="4" value="${this.escapeHtml(s.personPasscode)}"
+                        class="w-20 text-center font-bold text-sm py-1.5 px-2 rounded-xl border border-slate-200 bg-slate-50" />
+                      <button type="button" onclick="app.updatePersonPasscode()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">変更</button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p class="text-xs font-bold text-slate-600 mb-2">人別タグ</p>
+                    <div class="flex flex-wrap gap-1.5 mb-2">
+                      ${s.personCategories.map(p => `
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 text-xs font-bold">
+                          👤 ${this.escapeHtml(p)}
+                          <button type="button" onclick="app.removeSettingTag('personCategories', '${this.escapeHtml(p)}')" class="text-indigo-400 hover:text-rose-600 ml-1">×</button>
+                        </span>
+                      `).join('')}
+                    </div>
+                    <div class="flex gap-2">
+                      <input id="new-person-tag" type="text" placeholder="人物名を追加" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs" />
+                      <button type="button" onclick="app.addSettingTag('personCategories', 'new-person-tag')" class="px-3 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs">追加</button>
+                    </div>
+                  </div>
+
+                  <div class="pt-3 border-t border-slate-100 space-y-2">
+                    <p class="text-xs font-bold text-rose-700">💌 記念日の質問と愛言葉</p>
+                    <input id="setting-anniv-question" type="text" value="${this.escapeHtml(s.annivQuestion)}"
+                      placeholder="質問文" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold" />
+                    <div class="flex gap-2">
+                      <input id="setting-anniv-word" type="text" value="${this.escapeHtml(s.annivSecretWord)}"
+                        placeholder="愛言葉" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold text-xs" />
+                      <button type="button" onclick="app.updateAnnivQuestionAndWord()" class="px-3.5 py-2 rounded-xl bg-rose-500 text-white font-bold text-xs shrink-0">保存</button>
+                    </div>
+                  </div>
+                </div>
+              `}
+            </section>
+
+            <!-- ロック項目のすぐ下：設定ロックのパスワード設定・変更 -->
+            <section class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-sm text-slate-800">🔑 設定ロックのパスワード${hasSettingsPw ? '変更' : '設定'}</h3>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${hasSettingsPw ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-500'}">
+                  ${hasSettingsPw ? '設定済み' : '未設定'}
+                </span>
+              </div>
+
+              <div class="space-y-2.5 text-xs">
+                ${hasSettingsPw ? `
+                  <div>
+                    <label class="font-bold text-slate-600 block mb-1">現在のパスワード</label>
+                    <div class="relative">
+                      <input id="pw-current-input" type="password" placeholder="現在のパスワードを入力"
+                        class="w-full px-3 py-2.5 pr-9 rounded-xl border border-slate-200 bg-slate-50 font-bold" />
+                      <button type="button" onclick="app.toggleInputVisibilityById('pw-current-input')"
+                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 font-bold">👁</button>
+                    </div>
+                  </div>
+                ` : ''}
+
+                <div>
+                  <label class="font-bold text-slate-600 block mb-1">新しいパスワード（文字・数字など自由）</label>
+                  <div class="relative">
+                    <input id="pw-new-input" type="password" placeholder="新しいパスワードを入力"
+                      class="w-full px-3 py-2.5 pr-9 rounded-xl border border-slate-200 bg-slate-50 font-bold" />
+                    <button type="button" onclick="app.toggleInputVisibilityById('pw-new-input')"
+                      class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 font-bold">👁</button>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="font-bold text-slate-600 block mb-1">新しいパスワード（確認用）</label>
+                  <div class="relative">
+                    <input id="pw-confirm-input" type="password" placeholder="もう一度入力"
+                      class="w-full px-3 py-2.5 pr-9 rounded-xl border border-slate-200 bg-slate-50 font-bold" />
+                    <button type="button" onclick="app.toggleInputVisibilityById('pw-confirm-input')"
+                      class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 font-bold">👁</button>
+                  </div>
+                </div>
+
+                <div class="flex gap-2 pt-1">
+                  <button type="button" onclick="app.saveSettingsPassword()"
+                    class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-2xs">
+                    ${hasSettingsPw ? 'パスワードを変更' : 'パスワードを設定'}
+                  </button>
+                  ${hasSettingsPw ? `
+                    <button type="button" onclick="app.clearSettingsPassword()"
+                      class="px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border border-rose-200">
+                      解除
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+            </section>
 
             <section class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
               <div class="flex items-center gap-2">
@@ -2993,84 +3168,7 @@
               </div>
             </section>
 
-            <!-- 秘匿ロックゲート -->
-            <section class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <span class="text-lg">🔐</span>
-                  <h3 class="font-bold text-sm text-slate-800">詳細ロック設定</h3>
-                </div>
-                ${this.settingsSecretUnlocked ? `
-                  <button type="button" onclick="app.settingsSecretUnlocked=false; app.personUnlocked=false; app.render();" class="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">ロックする</button>
-                ` : ''}
-              </div>
-
-              ${!this.settingsSecretUnlocked ? `
-                <button type="button" onclick="app.requireSettingsSecretUnlock(() => app.render())"
-                  class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-2xs active:scale-[0.99] transition">
-                  🔒 ロックを解除する
-                </button>
-              ` : `
-                <div class="space-y-4 pt-2 border-t border-slate-100">
-                  <p class="text-[11px] font-bold text-slate-500">人別カテゴリーのロック設定・記念日の質問/愛言葉設定</p>
-
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-slate-700">この設定ロックの暗証番号（4桁）</span>
-                    <div class="flex items-center gap-1.5">
-                      <input id="setting-secret-pin" type="text" inputmode="numeric" maxlength="4" value="${s.settingsPasscode || s.personPasscode}"
-                        class="w-20 text-center font-bold text-sm py-1.5 px-2 rounded-xl border border-slate-200 bg-slate-50" />
-                      <button type="button" onclick="app.updateSettingsPasscode()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white font-bold text-xs">変更</button>
-                    </div>
-                  </div>
-
-                  <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
-                    <span class="font-bold text-xs text-slate-800">人別カテゴリーを一旦省く</span>
-                    <button type="button" onclick="app.toggleHidePersonCategory()"
-                      class="w-12 h-7 rounded-full transition p-1 shrink-0 ${s.hidePersonCategory ? 'bg-indigo-600' : 'bg-slate-300'}">
-                      <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${s.hidePersonCategory ? 'translate-x-5' : ''}"></div>
-                    </button>
-                  </div>
-
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-slate-700">人別カテゴリーの暗証番号（4桁）</span>
-                    <div class="flex items-center gap-1.5">
-                      <input id="setting-passcode" type="text" inputmode="numeric" maxlength="4" value="${s.personPasscode}"
-                        class="w-20 text-center font-bold text-sm py-1.5 px-2 rounded-xl border border-slate-200 bg-slate-50" />
-                      <button type="button" onclick="app.updatePersonPasscode()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">変更</button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <p class="text-xs font-bold text-slate-600 mb-2">人別タグ</p>
-                    <div class="flex flex-wrap gap-1.5 mb-2">
-                      ${s.personCategories.map(p => `
-                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 text-xs font-bold">
-                          👤 ${this.escapeHtml(p)}
-                          <button type="button" onclick="app.removeSettingTag('personCategories', '${this.escapeHtml(p)}')" class="text-indigo-400 hover:text-rose-600 ml-1">×</button>
-                        </span>
-                      `).join('')}
-                    </div>
-                    <div class="flex gap-2">
-                      <input id="new-person-tag" type="text" placeholder="人物名を追加" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs" />
-                      <button type="button" onclick="app.addSettingTag('personCategories', 'new-person-tag')" class="px-3 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs">追加</button>
-                    </div>
-                  </div>
-
-                  <div class="pt-3 border-t border-slate-100 space-y-2">
-                    <p class="text-xs font-bold text-rose-700">💌 記念日・イベントの質問と愛言葉</p>
-                    <input id="setting-anniv-question" type="text" value="${this.escapeHtml(s.annivQuestion)}"
-                      placeholder="質問文" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold" />
-                    <div class="flex gap-2">
-                      <input id="setting-anniv-word" type="text" value="${this.escapeHtml(s.annivSecretWord)}"
-                        placeholder="愛言葉" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold text-xs" />
-                      <button type="button" onclick="app.updateAnnivQuestionAndWord()" class="px-3.5 py-2 rounded-xl bg-rose-500 text-white font-bold text-xs shrink-0">保存</button>
-                    </div>
-                  </div>
-                </div>
-              `}
-            </section>
-
-            <!-- 容量・保存 -->
+            <!-- 最下部：容量・保存 -->
             <section class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
@@ -3085,6 +3183,62 @@
             </section>
           </div>
         `;
+      },
+
+      saveSettingsPassword() {
+        const currentPw = this.data.settings.settingsPassword || '';
+        const curInp = document.getElementById('pw-current-input');
+        const newInp = document.getElementById('pw-new-input');
+        const confInp = document.getElementById('pw-confirm-input');
+
+        if (currentPw) {
+          const enteredCurrent = curInp ? curInp.value : '';
+          if (enteredCurrent !== currentPw) {
+            this.showToast('⚠️ 現在のパスワードが違います');
+            return;
+          }
+        }
+
+        const nextPw = newInp ? newInp.value : '';
+        const confirmPw = confInp ? confInp.value : '';
+
+        if (!nextPw || nextPw.trim().length === 0) {
+          this.showToast('⚠️ 新しいパスワードを入力してください');
+          return;
+        }
+        if (nextPw !== confirmPw) {
+          this.showToast('⚠️ 確認用パスワードが一致しません');
+          return;
+        }
+
+        this.data.settings.settingsPassword = nextPw;
+        this.settingsSecretUnlocked = true;
+        this.saveState(true);
+        this.render();
+        this.showToast(currentPw ? '🔑 パスワードを変更しました' : '🔑 パスワードを設定しました');
+      },
+
+      clearSettingsPassword() {
+        const currentPw = this.data.settings.settingsPassword || '';
+        if (!currentPw) return;
+        const curInp = document.getElementById('pw-current-input');
+        if (!curInp || curInp.value !== currentPw) {
+          this.showToast('⚠️ 現在のパスワードを入力してください');
+          return;
+        }
+        this.openConfirmModal({
+          title: 'パスワードロックを解除しますか？',
+          message: '設定ロックのパスワードを削除します。',
+          okText: '解除する',
+          isDanger: true,
+          onConfirm: () => {
+            this.data.settings.settingsPassword = '';
+            this.settingsSecretUnlocked = true;
+            this.saveState(true);
+            this.render();
+            this.showToast('パスワードを解除しました');
+          }
+        });
       },
 
       addSettingTag(field, inputId) {
@@ -3125,17 +3279,6 @@
         this.showToast(`「${fromU}」を「${toU}」に一括置換しました`);
       },
 
-      updateSettingsPasscode() {
-        const val = document.getElementById('setting-secret-pin').value.trim();
-        if (!/^\d{4}$/.test(val)) {
-          this.showToast('⚠️ 4桁の数字を入力してください');
-          return;
-        }
-        this.data.settings.settingsPasscode = val;
-        this.saveState(true);
-        this.showToast('🔐 暗証番号を更新しました');
-      },
-
       toggleHidePersonCategory() {
         this.data.settings.hidePersonCategory = !this.data.settings.hidePersonCategory;
         this.saveState(true);
@@ -3168,7 +3311,7 @@
       },
 
       /**
-       * レシピ詳細＆「作った」日付・時間帯選択＆新規作成・編集
+       * レシピ詳細＆「作った！」日付・時間帯選択＆新規作成・編集
        */
       openRecipeDetailModal(id) {
         const r = this.data.recipes.find(x => x.id === id);
@@ -3188,20 +3331,22 @@
           <div class="p-4 overflow-y-auto space-y-3.5">
             <h2 class="text-lg font-extrabold text-slate-800 leading-snug">${this.escapeHtml(r.title)}</h2>
 
-            <button type="button" onclick="app.openCookedDateModal('${r.id}')"
-              class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md active:scale-[0.99] transition flex items-center justify-center gap-2">
-              <span>✅ 作った</span>
-              <span class="text-xs bg-emerald-700/80 px-2 py-0.5 rounded-full">計 ${r.cookCount || 0}回</span>
-            </button>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="app.openCookedDateModal('${r.id}')"
+                class="flex-1 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md active:scale-[0.99] transition flex items-center justify-center gap-2">
+                <span>✅ 作った！</span>
+                <span class="text-xs bg-emerald-700/80 px-2 py-0.5 rounded-full">計 ${r.cookCount || 0}回</span>
+              </button>
+              <button type="button" onclick="app.deleteRecipeWithConfirm('${r.id}')"
+                class="px-4 py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border border-rose-200 shrink-0">
+                削除
+              </button>
+            </div>
 
             <div class="grid grid-cols-4 gap-1.5">
               <button type="button" onclick="app.toggleRecipeTag('${r.id}', 'wantToTry'); setTimeout(()=>app.openRecipeDetailModal('${r.id}'), 60);"
                 class="py-2 rounded-xl font-bold text-[11px] border transition ${r.tags.wantToTry ? 'bg-amber-500 text-white border-amber-500' : 'bg-slate-50 text-slate-500 border-slate-200'}">
                 📌 作ってみたい
-              </button>
-              <button type="button" onclick="app.toggleRecipeTag('${r.id}', 'planned'); setTimeout(()=>app.openRecipeDetailModal('${r.id}'), 60);"
-                class="py-2 rounded-xl font-bold text-[11px] border transition ${r.tags.planned ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-50 text-slate-500 border-slate-200'}">
-                📅 作る予定
               </button>
               <button type="button" onclick="app.toggleRecipeTag('${r.id}', 'repeat'); setTimeout(()=>app.openRecipeDetailModal('${r.id}'), 60);"
                 class="py-2 rounded-xl font-bold text-[11px] border transition ${r.tags.repeat ? 'bg-rose-500 text-white border-rose-500' : 'bg-slate-50 text-slate-500 border-slate-200'}">
@@ -3210,6 +3355,10 @@
               <button type="button" onclick="app.toggleRecipeTag('${r.id}', 'standard'); setTimeout(()=>app.openRecipeDetailModal('${r.id}'), 60);"
                 class="py-2 rounded-xl font-bold text-[11px] border transition ${r.tags.standard ? 'bg-yellow-400 text-slate-900 border-yellow-400' : 'bg-slate-50 text-slate-500 border-slate-200'}">
                 ⭐ 定番
+              </button>
+              <button type="button" onclick="app.toggleRecipeTag('${r.id}', 'planned'); setTimeout(()=>app.openRecipeDetailModal('${r.id}'), 60);"
+                class="py-2 rounded-xl font-bold text-[11px] border transition ${r.tags.planned ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-50 text-slate-500 border-slate-200'}">
+                📅 作る予定
               </button>
             </div>
 
@@ -3377,7 +3526,7 @@
             id: 'rec_' + Date.now(),
             title: '',
             dishCategory: '主菜',
-            time: '20分以内',
+            time: '20分',
             scene: '夜',
             methods: [],
             season: '通年',
@@ -3419,7 +3568,7 @@
                 placeholder="料理名を入力" class="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-sm" />
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div>
                 <label class="font-bold text-slate-500 block mb-1">料理分類</label>
                 <select onchange="app._draftRecipe.dishCategory=this.value" class="w-full p-2 rounded-xl border border-slate-200 bg-slate-50 font-bold">
@@ -3462,9 +3611,9 @@
               <div class="flex flex-wrap gap-1.5">
                 ${[
                   ['wantToTry', '📌 作ってみたい'],
-                  ['planned', '📅 作る予定'],
                   ['repeat', '❤️ リピしたい'],
                   ['standard', '⭐ 定番'],
+                  ['planned', '📅 作る予定'],
                   ['bento', '🍱 冷めてもOK'],
                   ['mealPrep', '🧊 作り置きOK'],
                   ['budget', '💰 コスパ'],
@@ -3709,7 +3858,7 @@
       async exportFullJson() {
         this.showToast('📦 バックアップを作成中...');
         const images = await ImageDB.getAllImages();
-        const payload = { version: 3, exportedAt: new Date().toISOString(), data: this.data, images };
+        const payload = { version: 4, exportedAt: new Date().toISOString(), data: this.data, images };
         const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
