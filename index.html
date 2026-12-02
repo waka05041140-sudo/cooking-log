@@ -1,1724 +1,1918 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="おうちごはん">
-<title>おうちごはんログ</title>
-<style>
-  :root {
-    --primary: #e86f3a;
-    --primary-light: #fff0e8;
-    --bg: #f7f6f2;
-    --card: #ffffff;
-    --text: #2c2c2c;
-    --sub: #7a7a7a;
-    --border: #e6e4de;
-    --green: #2e8b57;
-    --green-light: #e8f5ee;
-    --blue: #3b82f6;
-    --blue-light: #eff6ff;
-  }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body {
-    margin: 0; padding: 0 0 84px 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
-    background: var(--bg); color: var(--text);
-  }
-  header {
-    position: sticky; top: 0; z-index: 50;
-    background: rgba(255,255,255,0.95); backdrop-filter: blur(8px);
-    padding: 14px 16px; border-bottom: 1px solid var(--border);
-    display: flex; justify-content: space-between; align-items: center;
-  }
-  header h1 { margin: 0; font-size: 18px; color: var(--primary); font-weight: 800; }
-  .icon-btn {
-    background: none; border: 1px solid var(--border); border-radius: 8px;
-    padding: 6px 10px; font-size: 12px; color: var(--sub); cursor: pointer;
-  }
-  .container { padding: 14px; max-width: 600px; margin: 0 auto; }
-  .tab-content { display: none; }
-  .tab-content.active { display: block; }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f97316" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="おうちごはん" />
+  <title>🍳 おうちごはんログ</title>
+  <style>
+    :root {
+      --bg: #fffaf5;
+      --surface: #ffffff;
+      --surface-2: #fff3e6;
+      --text: #292524;
+      --muted: #78716c;
+      --border: #e7e5e4;
+      --accent: #ea580c;
+      --accent-soft: #ffedd5;
+      --accent-dark: #c2410c;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --info: #1d4ed8;
+      --info-bg: #dbeafe;
+      --added: #6d28d9;
+      --added-bg: #ede9fe;
+      --shadow: 0 4px 16px rgba(41, 37, 36, 0.06);
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
 
-  /* Bottom Nav */
-  nav {
-    position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
-    background: #fff; border-top: 1px solid var(--border);
-    display: flex; justify-content: space-around; padding: 6px 0 18px 0;
-  }
-  nav button {
-    background: none; border: none; flex: 1;
-    display: flex; flex-direction: column; align-items: center; gap: 3px;
-    color: var(--sub); font-size: 10px; font-weight: 600; cursor: pointer; padding: 0 2px;
-  }
-  nav button.active { color: var(--primary); }
-  nav button span.emoji { font-size: 19px; }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-  /* FAB */
-  .fab {
-    position: fixed; right: 18px; bottom: 84px; z-index: 45;
-    width: 54px; height: 54px; border-radius: 50%;
-    background: var(--primary); color: #fff; border: none;
-    font-size: 28px; box-shadow: 0 4px 12px rgba(232,111,58,0.4);
-    display: flex; align-items: center; justify-content: center; cursor: pointer;
-  }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    }
 
-  /* Cards & Common */
-  .card {
-    background: var(--card); border-radius: 14px; padding: 14px;
-    margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.04);
-    border: 1px solid var(--border);
-  }
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    padding: 10px 14px; border-radius: 10px; border: none;
-    font-size: 14px; font-weight: 700; cursor: pointer; width: 100%;
-  }
-  .btn-primary { background: var(--primary); color: #fff; }
-  .btn-green { background: var(--green); color: #fff; }
-  .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
-  .btn-sm { padding: 6px 10px; font-size: 12px; width: auto; border-radius: 8px; }
+    header.app-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 250, 245, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
 
-  .tag {
-    display: inline-block; background: var(--primary-light); color: var(--primary);
-    font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 20px;
-    margin: 2px 4px 2px 0; cursor: pointer;
-  }
-  .tag.active-filter { background: var(--primary); color: #fff; }
-  .meal-badge {
-    display: inline-block; font-size: 11px; font-weight: 700;
-    padding: 2px 8px; border-radius: 6px; background: #f0eee9; color: #555;
-  }
-  .custom-badge {
-    display: inline-block; font-size: 10px; font-weight: 700;
-    padding: 2px 6px; border-radius: 6px; background: var(--blue-light); color: var(--blue);
-    margin-left: 4px;
-  }
-  .group-chip {
-    display: inline-block; font-size: 10px; font-weight: 700;
-    padding: 2px 6px; border-radius: 6px; background: #f4f3ef; color: var(--sub);
-    margin-left: 6px;
-  }
+    .app-title {
+      font-size: 1.1rem;
+      font-weight: 800;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
 
-  /* Calendar */
-  .cal-header {
-    display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
-  }
-  .cal-header h2 { margin: 0; font-size: 16px; }
-  .cal-grid {
-    display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center;
-  }
-  .cal-dow { font-size: 11px; color: var(--sub); padding-bottom: 4px; font-weight: 700; }
-  .cal-day {
-    min-height: 54px; background: #fff; border-radius: 8px; padding: 4px 2px;
-    border: 1px solid var(--border); font-size: 12px; cursor: pointer;
-    display: flex; flex-direction: column; align-items: center; overflow: hidden;
-  }
-  .cal-day.empty { background: transparent; border: none; cursor: default; }
-  .cal-day.selected { border: 2px solid var(--primary); background: var(--primary-light); }
-  .cal-day.today .day-num {
-    background: var(--primary); color: #fff; border-radius: 50%;
-    width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
-  }
-  .cal-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: 3px; }
-  .cal-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
-  .cal-mini-title {
-    font-size: 9px; line-height: 1.1; color: var(--text); margin-top: 2px;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
 
-  /* Recipe List */
-  .search-box {
-    width: 100%; padding: 10px 12px; border-radius: 10px;
-    border: 1px solid var(--border); font-size: 14px; background: #fff; margin-bottom: 8px;
-  }
-  .recipe-item { display: flex; gap: 12px; align-items: center; cursor: pointer; }
-  .recipe-thumb {
-    width: 72px; height: 72px; border-radius: 10px; object-fit: cover;
-    background: #eee; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 28px;
-  }
-  .recipe-info { flex: 1; min-width: 0; }
-  .recipe-title { font-weight: 700; font-size: 15px; margin: 0 0 4px 0; }
-  .recipe-meta { font-size: 12px; color: var(--sub); margin-bottom: 4px; }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 14px 14px 28px;
+    }
 
-  /* Lists (Stock & Shopping) */
-  .list-row {
-    display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    padding: 10px 12px; background: #fff; border-radius: 10px;
-    border: 1px solid var(--border); margin-bottom: 8px;
-  }
-  .stock-card {
-    background: #fff; border: 1px solid var(--border); border-radius: 12px;
-    padding: 10px 12px; margin-bottom: 8px;
-    display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  }
-  .stock-main { flex: 1; cursor: pointer; }
-  .stock-name { font-weight: 700; font-size: 14px; }
-  .stock-qty { font-size: 12px; color: var(--green); font-weight: 700; margin-top: 2px; }
-  .stock-qty.zero { color: #dc2626; }
-  .stock-actions { display: flex; align-items: center; gap: 4px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
 
-  /* Category Tab */
-  .cat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .cat-tile {
-    background: #fff; border: 1px solid var(--border); border-radius: 12px;
-    padding: 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
-  }
-  .cat-tile-name { font-weight: 700; font-size: 14px; color: var(--primary); }
-  .cat-tile-count { font-size: 12px; color: var(--sub); font-weight: 700; }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
 
-  /* Sort Settings */
-  .order-item {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
-    margin-bottom: 6px; background: #faf9f6; font-size: 13px; font-weight: 700;
-  }
-  .rule-item {
-    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
-    margin-bottom: 6px; font-size: 12px; background: #fff;
-    display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  }
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      margin: 0;
+    }
 
-  /* Modal */
-  .modal-bg {
-    display: none; position: fixed; inset: 0; z-index: 100;
-    background: rgba(0,0,0,0.45); overflow-y: auto; padding: 16px;
-  }
-  .modal-bg.open { display: block; }
-  .modal-box {
-    background: #fff; border-radius: 16px; padding: 18px;
-    max-width: 540px; margin: 10px auto 40px auto;
-  }
-  .modal-header {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 10px;
-  }
-  .modal-header h3 { margin: 0; font-size: 17px; }
-  .close-btn { background: none; border: none; font-size: 22px; color: var(--sub); cursor: pointer; }
+    .muted {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
 
-  label { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin: 10px 0 4px 0; }
-  input[type="text"], input[type="number"], input[type="date"], select, textarea {
-    width: 100%; padding: 9px 10px; border: 1px solid var(--border);
-    border-radius: 8px; font-size: 14px; font-family: inherit; background: #fff;
-  }
-  .ing-row { display: flex; gap: 6px; margin-bottom: 6px; }
-  .ing-row input:first-child { flex: 2; }
-  .ing-row input:nth-child(2) { flex: 1; }
-  .photo-preview-grid { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-  .photo-preview-grid img { width: 70px; height: 70px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    }
 
-  .filter-banner {
-    background: var(--blue-light); color: var(--blue); padding: 8px 12px;
-    border-radius: 10px; font-size: 13px; font-weight: 700;
-    display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
-  }
-  .stock-badge {
-    font-size: 11px; padding: 2px 6px; border-radius: 6px; font-weight: 700;
-  }
-  .in-stock { background: var(--green-light); color: var(--green); }
-  .no-stock { background: #fee2e2; color: #dc2626; }
-</style>
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    button.primary:hover {
+      background: var(--accent-dark);
+    }
+
+    button.soft {
+      background: var(--accent-soft);
+      border-color: #fed7aa;
+      color: var(--accent-dark);
+    }
+
+    button.danger {
+      background: var(--danger-bg);
+      border-color: #fecaca;
+      color: var(--danger);
+    }
+
+    button.sm {
+      padding: 5px 9px;
+      font-size: 0.8rem;
+    }
+
+    input, select, textarea {
+      font: inherit;
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      background: #fff;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid #fdba74;
+      border-color: var(--accent);
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 520px) {
+      .grid-2, .grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: var(--surface-2);
+      color: var(--accent-dark);
+    }
+
+    .pill.ok { background: var(--ok-bg); color: var(--ok); }
+    .pill.warn { background: var(--warn-bg); color: var(--warn); }
+    .pill.danger { background: var(--danger-bg); color: var(--danger); }
+    .pill.info { background: var(--info-bg); color: var(--info); }
+    .pill.added { background: var(--added-bg); color: var(--added); }
+    .pill.muted-pill { background: #f5f5f4; color: #78716c; }
+
+    /* Calendar */
+    .cal-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .cal-dow {
+      text-align: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 4px 0;
+    }
+
+    .cal-cell {
+      min-height: 62px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .cal-cell.empty {
+      background: transparent;
+      border-color: transparent;
+      cursor: default;
+    }
+
+    .cal-cell.today {
+      border-color: var(--accent);
+      background: #fff7ed;
+    }
+
+    .cal-cell.selected {
+      outline: 2px solid var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .cal-day-num {
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .cal-dot {
+      font-size: 0.68rem;
+      line-height: 1.2;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: var(--accent-soft);
+      color: var(--accent-dark);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+
+    .log-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px;
+      margin-bottom: 8px;
+      background: #fff;
+    }
+
+    .log-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    /* Ingredient diff cards in record modal */
+    .ing-adjust-row {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+      background: #fff;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .ing-adjust-row.status-same {
+      border-color: var(--border);
+      background: #fff;
+    }
+
+    .ing-adjust-row.status-inc {
+      border-color: #93c5fd;
+      background: #eff6ff;
+    }
+
+    .ing-adjust-row.status-dec {
+      border-color: #fcd34d;
+      background: #fffbeb;
+    }
+
+    .ing-adjust-row.status-skip {
+      border-color: #d6d3d1;
+      background: #f5f5f4;
+      opacity: 0.78;
+    }
+
+    .ing-adjust-row.status-add {
+      border-color: #c4b5fd;
+      background: #f5f3ff;
+    }
+
+    .ing-name-strike {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 8px;
+      background: #fff;
+    }
+
+    .list-row.checked-item {
+      opacity: 0.55;
+      background: #fafaf9;
+    }
+
+    .list-row.checked-item .item-main-text {
+      text-decoration: line-through;
+    }
+
+    .cat-group-title {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--accent-dark);
+      margin: 12px 0 6px;
+      padding-left: 6px;
+      border-left: 3px solid var(--accent);
+    }
+
+    /* Bottom 5-tab bar */
+    nav.bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    nav.bottom-nav button.tab-btn {
+      border: none;
+      background: transparent;
+      border-radius: 0;
+      padding: 8px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    nav.bottom-nav button.tab-btn .tab-icon {
+      font-size: 1.15rem;
+      line-height: 1;
+    }
+
+    nav.bottom-nav button.tab-btn.active {
+      color: var(--accent);
+      background: var(--surface-2);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(28, 25, 23, 0.45);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    @media (min-width: 600px) {
+      .modal-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+    }
+
+    .modal-sheet {
+      background: var(--bg);
+      width: 100%;
+      max-width: 620px;
+      max-height: 90vh;
+      overflow-y: auto;
+      border-radius: 20px 20px 0 0;
+      padding: 16px;
+      box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.16);
+    }
+
+    @media (min-width: 600px) {
+      .modal-sheet {
+        border-radius: 20px;
+      }
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      position: sticky;
+      top: -16px;
+      background: var(--bg);
+      padding: 4px 0 10px;
+      z-index: 5;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(74px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(16px);
+      background: #292524;
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 80;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
 </head>
 <body>
-
-<header>
-  <h1>🍳 おうちごはんログ</h1>
-  <button class="icon-btn" onclick="openBackupModal()">データ管理</button>
-</header>
-
-<div class="container">
-  <!-- TAB 1: CALENDAR -->
-  <div id="tab-calendar" class="tab-content active">
-    <div class="card">
-      <div class="cal-header">
-        <button class="btn btn-outline btn-sm" onclick="changeMonth(-1)">◀ 前月</button>
-        <h2 id="cal-month-label"></h2>
-        <button class="btn btn-outline btn-sm" onclick="changeMonth(1)">次月 ▶</button>
-      </div>
-      <div class="cal-grid" id="cal-grid"></div>
+  <header class="app-header">
+    <h1 class="app-title">🍳 おうちごはんログ</h1>
+    <div class="header-actions">
+      <button class="sm soft" onclick="openBackupModal()">バックアップ</button>
     </div>
+  </header>
 
-    <div style="display:flex; justify-content:space-between; align-items:center; margin: 12px 2px 8px;">
-      <strong id="selected-date-label" style="font-size:15px;"></strong>
-      <button class="btn btn-primary btn-sm" onclick="openLogModal()">＋ この日の記録を追加</button>
-    </div>
-    <div id="day-logs-list"></div>
+  <main id="app-main"></main>
+
+  <nav class="bottom-nav" aria-label="メインナビゲーション">
+    <button class="tab-btn" data-tab="calendar" onclick="switchTab('calendar')">
+      <span class="tab-icon">📅</span>
+      <span>カレンダー</span>
+    </button>
+    <button class="tab-btn" data-tab="recipe" onclick="switchTab('recipe')">
+      <span class="tab-icon">📖</span>
+      <span>レシピ</span>
+    </button>
+    <button class="tab-btn" data-tab="category" onclick="switchTab('category')">
+      <span class="tab-icon">🏷️</span>
+      <span>カテゴリー</span>
+    </button>
+    <button class="tab-btn" data-tab="shopping" onclick="switchTab('shopping')">
+      <span class="tab-icon">🛒</span>
+      <span>買い物</span>
+    </button>
+    <button class="tab-btn" data-tab="stock" onclick="switchTab('stock')">
+      <span class="tab-icon">🧊</span>
+      <span>在庫</span>
+    </button>
+  </nav>
+
+  <!-- Modal -->
+  <div id="modal-backdrop" class="modal-backdrop" onclick="handleBackdropClick(event)">
+    <div id="modal-sheet" class="modal-sheet"></div>
   </div>
 
-  <!-- TAB 2: RECIPES -->
-  <div id="tab-recipes" class="tab-content">
-    <input type="text" id="recipe-search" class="search-box" placeholder="料理名・材料・カテゴリーで検索（例：カレー、玉ねぎ）" oninput="renderRecipes()">
-    <div id="active-filter-area"></div>
-    <div id="tag-filter-bar" style="margin-bottom:10px;"></div>
-    <div id="recipe-list"></div>
-  </div>
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
 
-  <!-- TAB 3: CATEGORY -->
-  <div id="tab-category" class="tab-content">
-    <div class="card">
-      <div style="font-size:14px; font-weight:700; margin-bottom:4px;">カテゴリー一覧</div>
-      <div style="font-size:12px; color:var(--sub);">タップすると、そのカテゴリーのレシピ一覧をすぐに表示できます。</div>
-    </div>
-    <div id="category-list"></div>
-  </div>
+  <script>
+    const STORAGE_KEY = "ouchi_gohan_log_v2";
 
-  <!-- TAB 4: SHOPPING -->
-  <div id="tab-shopping" class="tab-content">
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <div style="font-size:13px; color:var(--sub);">
-          チェックを入れると<strong>在庫リスト</strong>へ移動します。
-        </div>
-        <button class="icon-btn" onclick="openShopSortModal()">↕️ 並び順設定</button>
-      </div>
-      <div style="display:flex; gap:6px;">
-        <input type="text" id="manual-shop-name" placeholder="買うものを追加（例：しょうがチューブ）" style="flex:2;">
-        <input type="text" id="manual-shop-amount" placeholder="数量（例：1本）" style="flex:1;">
-        <button class="btn btn-primary btn-sm" onclick="addManualShop()">追加</button>
-      </div>
-    </div>
-    <div id="shopping-list"></div>
-  </div>
+    const CATEGORIES = ["Vegetable", "Seasoning", "Seafood", "Meat", "Dairy", "Other"];
+    const CATEGORY_JA = {
+      Vegetable: "野菜",
+      Seasoning: "調味料",
+      Seafood: "魚介",
+      Meat: "お肉",
+      Dairy: "乳製品・卵",
+      Other: "その他"
+    };
 
-  <!-- TAB 5: STOCK -->
-  <div id="tab-stock" class="tab-content">
-    <div class="card">
-      <div style="font-size:13px; color:var(--sub); margin-bottom:8px;">
-        残量を記録できます。カレンダーに記録すると使った分が自動で減り、あとから手動修正もできます。
-      </div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <input type="text" id="manual-stock-name" placeholder="食材名（例：玉ねぎ）" style="flex:2; min-width:130px;">
-        <input type="number" id="manual-stock-amount" placeholder="残量" step="any" style="flex:1; min-width:75px;">
-        <input type="text" id="manual-stock-unit" placeholder="単位（個,g,ml）" style="flex:1; min-width:85px;">
-        <button class="btn btn-green btn-sm" onclick="addManualStock()">追加</button>
-      </div>
-    </div>
-    <div id="stock-list" style="margin-top:8px;"></div>
-  </div>
-</div>
+    const UNITS = ["g", "kg", "ml", "L", "個", "本", "枚", "パック", "大さじ", "小さじ", "袋", "切れ"];
 
-<button class="fab" onclick="openRecipeForm()" title="レシピ登録">＋</button>
+    // 食材ごとの目安（初期値として提案・いつでも変更可能）
+    const INGREDIENT_ESTIMATES = {
+      "にんじん": { qty: 150, unit: "g", altQty: 1, altUnit: "本", category: "Vegetable" },
+      "たまねぎ": { qty: 200, unit: "g", altQty: 1, altUnit: "個", category: "Vegetable" },
+      "玉ねぎ": { qty: 200, unit: "g", altQty: 1, altUnit: "個", category: "Vegetable" },
+      "じゃがいも": { qty: 150, unit: "g", altQty: 1, altUnit: "個", category: "Vegetable" },
+      "キャベツ": { qty: 100, unit: "g", altQty: 1, altUnit: "枚", category: "Vegetable" },
+      "ねぎ": { qty: 100, unit: "g", altQty: 1, altUnit: "本", category: "Vegetable" },
+      "ピーマン": { qty: 35, unit: "g", altQty: 1, altUnit: "個", category: "Vegetable" },
+      "卵": { qty: 1, unit: "個", altQty: 50, altUnit: "g", category: "Dairy" },
+      "牛乳": { qty: 200, unit: "ml", altQty: 0.2, altUnit: "L", category: "Dairy" },
+      "豚こま": { qty: 200, unit: "g", altQty: 1, altUnit: "パック", category: "Meat" },
+      "鶏もも肉": { qty: 250, unit: "g", altQty: 1, altUnit: "枚", category: "Meat" },
+      "鮭": { qty: 100, unit: "g", altQty: 1, altUnit: "切れ", category: "Seafood" },
+      "しょうゆ": { qty: 15, unit: "ml", altQty: 1, altUnit: "大さじ", category: "Seasoning" },
+      "みりん": { qty: 15, unit: "ml", altQty: 1, altUnit: "大さじ", category: "Seasoning" },
+      "料理酒": { qty: 15, unit: "ml", altQty: 1, altUnit: "大さじ", category: "Seasoning" },
+      "砂糖": { qty: 9, unit: "g", altQty: 1, altUnit: "大さじ", category: "Seasoning" },
+      "塩": { qty: 5, unit: "g", altQty: 1, altUnit: "小さじ", category: "Seasoning" }
+    };
 
-<nav>
-  <button class="active" onclick="switchTab('calendar', this)"><span class="emoji">📅</span>カレンダー</button>
-  <button onclick="switchTab('recipes', this)"><span class="emoji">📖</span>レシピ</button>
-  <button onclick="switchTab('category', this)"><span class="emoji">🏷️</span>カテゴリー</button>
-  <button onclick="switchTab('shopping', this)"><span class="emoji">🛒</span>買い物</button>
-  <button onclick="switchTab('stock', this)"><span class="emoji">🧊</span>在庫</button>
-</nav>
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
 
-<!-- MODAL: RECIPE DETAIL -->
-<div id="modal-detail" class="modal-bg">
-  <div class="modal-box" id="detail-content"></div>
-</div>
-
-<!-- MODAL: RECIPE FORM -->
-<div id="modal-form" class="modal-bg">
-  <div class="modal-box">
-    <div class="modal-header">
-      <h3 id="form-title">レシピを登録</h3>
-      <button class="close-btn" onclick="closeModal('modal-form')">×</button>
-    </div>
-    <input type="hidden" id="edit-recipe-id">
-    <label>料理名 *</label>
-    <input type="text" id="f-title" placeholder="例：バターチキンカレー">
-
-    <label>写真（複数選択OK）</label>
-    <input type="file" id="f-photos" accept="image/*" multiple onchange="handlePhotoUpload(event)">
-    <div id="f-photo-previews" class="photo-preview-grid"></div>
-
-    <div style="display:flex; gap:8px;">
-      <div style="flex:1;">
-        <label>何人分</label>
-        <input type="text" id="f-servings" placeholder="例：2人分">
-      </div>
-      <div style="flex:1;">
-        <label>カテゴリー（カンマやスペース区切りで複数可）</label>
-        <input type="text" id="f-tags" placeholder="例：カレー, 鶏肉, 定番">
-      </div>
-    </div>
-
-    <label>材料と分量（例：玉ねぎ / 1個、鶏もも肉 / 300g）</label>
-    <div id="f-ingredients"></div>
-    <button type="button" class="btn btn-outline btn-sm" onclick="addIngRow()">＋ 材料を追加</button>
-
-    <label>作り方・メモ</label>
-    <textarea id="f-steps" rows="4" placeholder="手順や味の感想メモなど"></textarea>
-
-    <div style="margin-top:14px; padding-top:12px; border-top:1px dashed var(--border);">
-      <label style="color:var(--primary);">
-        <input type="checkbox" id="f-also-log" checked> カレンダーにも「作った記録」として登録する
-      </label>
-      <div id="f-log-options" style="display:flex; gap:8px; margin-top:6px;">
-        <input type="date" id="f-log-date">
-        <select id="f-log-meal">
-          <option value="夜ごはん">夜ごはん</option>
-          <option value="昼ごはん">昼ごはん</option>
-          <option value="朝ごはん">朝ごはん</option>
-          <option value="間食">間食</option>
-        </select>
-      </div>
-    </div>
-
-    <div style="margin-top:16px; display:flex; gap:8px;">
-      <button class="btn btn-primary" onclick="saveRecipe()">保存する</button>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL: ADD LOG -->
-<div id="modal-log" class="modal-bg">
-  <div class="modal-box">
-    <div class="modal-header">
-      <h3>作った料理を記録</h3>
-      <button class="close-btn" onclick="closeModal('modal-log')">×</button>
-    </div>
-    <label>日付</label>
-    <input type="date" id="log-date-input">
-    <label>時間帯</label>
-    <select id="log-meal-input">
-      <option value="夜ごはん">夜ごはん</option>
-      <option value="昼ごはん">昼ごはん</option>
-      <option value="朝ごはん">朝ごはん</option>
-      <option value="間食">間食</option>
-    </select>
-    <label>レシピから選ぶ</label>
-    <select id="log-recipe-select"></select>
-    <label style="margin-top:12px;">
-      <input type="checkbox" id="log-deduct-stock" checked> 使った材料の分量を在庫から自動で減らす
-    </label>
-    <button class="btn btn-primary" style="margin-top:14px;" onclick="saveLog()">記録する</button>
-  </div>
-</div>
-
-<!-- MODAL: EDIT CALENDAR LOG (INDIVIDUAL) -->
-<div id="modal-edit-log" class="modal-bg">
-  <div class="modal-box">
-    <div class="modal-header">
-      <h3>この日の記録を個別に修正</h3>
-      <button class="close-btn" onclick="closeModal('modal-edit-log')">×</button>
-    </div>
-    <p style="font-size:12px; color:var(--sub); margin-top:0;">
-      ※ここで変更しても、元の「レシピ」側の内容は変わりません。
-    </p>
-    <input type="hidden" id="edit-log-id">
-    <label>日付</label>
-    <input type="date" id="el-date">
-    <label>時間帯</label>
-    <select id="el-meal">
-      <option value="夜ごはん">夜ごはん</option>
-      <option value="昼ごはん">昼ごはん</option>
-      <option value="朝ごはん">朝ごはん</option>
-      <option value="間食">間食</option>
-    </select>
-    <label>料理名</label>
-    <input type="text" id="el-title">
-    <label>何人分・メモ（分量調整など）</label>
-    <input type="text" id="el-servings" placeholder="例：1.5人分（少し薄味にした）">
-    <label>この日の材料と分量</label>
-    <div id="el-ingredients"></div>
-    <button type="button" class="btn btn-outline btn-sm" onclick="addEditLogIngRow()">＋ 材料を追加</button>
-    <label>この日のメモ・作り方</label>
-    <textarea id="el-steps" rows="4"></textarea>
-    <button class="btn btn-primary" style="margin-top:14px;" onclick="saveEditedLog()">この日の記録を保存</button>
-  </div>
-</div>
-
-<!-- MODAL: EDIT STOCK QUANTITY -->
-<div id="modal-stock-edit" class="modal-bg">
-  <div class="modal-box">
-    <div class="modal-header">
-      <h3>在庫の残量を修正</h3>
-      <button class="close-btn" onclick="closeModal('modal-stock-edit')">×</button>
-    </div>
-    <input type="hidden" id="edit-stock-idx">
-    <label>食材名</label>
-    <input type="text" id="es-name">
-    <div style="display:flex; gap:8px;">
-      <div style="flex:1;">
-        <label>現在の残量</label>
-        <input type="number" id="es-amount" step="any">
-      </div>
-      <div style="flex:1;">
-        <label>単位</label>
-        <input type="text" id="es-unit" placeholder="例：個, g, ml">
-      </div>
-    </div>
-    <div style="display:flex; gap:8px; margin-top:14px;">
-      <button class="btn btn-green" onclick="saveStockEdit()">残量を保存</button>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL: SHOPPING SORT SETTINGS -->
-<div id="modal-shop-sort" class="modal-bg">
-  <div class="modal-box">
-    <div class="modal-header">
-      <h3>買い物リストの並び順設定</h3>
-      <button class="close-btn" onclick="closeModal('modal-shop-sort')">×</button>
-    </div>
-
-    <div style="font-size:13px; font-weight:700; margin-bottom:6px;">1. 大カテゴリの順番（上にあるものから順に並びます）</div>
-    <div id="sort-category-order"></div>
-
-    <div style="font-size:13px; font-weight:700; margin:14px 0 6px;">2. 似たもの・細かい順番ルール（数字が小さいほど前に来ます）</div>
-    <div style="font-size:11px; color:var(--sub); margin-bottom:8px;">
-      例：チューブ類や中華系を同じグループ名・近い数字にすると近くに並びます。
-    </div>
-    <div id="sort-rules-list"></div>
-
-    <div style="border-top:1px dashed var(--border); padding-top:10px; margin-top:10px;">
-      <div style="font-size:12px; font-weight:700; color:var(--primary); margin-bottom:4px;">ルールを追加</div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <input type="text" id="new-rule-kw" placeholder="含まれる文字（例：豆板醤）" style="flex:2; min-width:120px;">
-        <select id="new-rule-cat" style="flex:1; min-width:95px;">
-          <option value="veggie">野菜</option>
-          <option value="seasoning">調味料</option>
-          <option value="seafood">魚介</option>
-          <option value="meat">肉類</option>
-          <option value="dairy">乳製品</option>
-          <option value="other">その他</option>
-        </select>
-        <input type="number" id="new-rule-sub" placeholder="細順（例:30）" value="50" style="width:85px;">
-        <input type="text" id="new-rule-grp" placeholder="グループ名（例:中華）" style="flex:1; min-width:105px;">
-      </div>
-      <button type="button" class="btn btn-outline btn-sm" style="margin-top:6px;" onclick="addShopSortRule()">＋ このルールを追加</button>
-    </div>
-
-    <div style="display:flex; gap:8px; margin-top:16px;">
-      <button type="button" class="btn btn-outline btn-sm" onclick="resetShopSortDefault()">初期設定に戻す</button>
-      <button type="button" class="btn btn-primary" style="flex:1;" onclick="applyAndCloseShopSort()">並び替えを反映</button>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL: BACKUP -->
-<div id="modal-backup" class="modal-bg">
-  <div class="modal-box">
-    <div class="modal-header">
-      <h3>データのバックアップ・復元</h3>
-      <button class="close-btn" onclick="closeModal('modal-backup')">×</button>
-    </div>
-    <p style="font-size:13px; color:var(--sub);">データはiPhoneの中に保存されています。機種変更時や念のための保存に使えます。</p>
-    <button class="btn btn-outline" onclick="exportData()">バックアップデータをコピーする</button>
-    <label style="margin-top:14px;">バックアップデータを貼り付けて復元</label>
-    <textarea id="import-area" rows="3" placeholder="ここにコピーしたデータを貼り付け"></textarea>
-    <button class="btn btn-primary" style="margin-top:8px;" onclick="importData()">復元する</button>
-  </div>
-</div>
-
-<script>
-const STORAGE_KEY = 'ouchi_gohan_v2';
-const todayStr = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-};
-
-const CATEGORY_LABELS = {
-  veggie: '野菜',
-  seasoning: '調味料',
-  seafood: '魚介',
-  meat: '肉類',
-  dairy: '乳製品',
-  other: 'その他'
-};
-
-function getDefaultShopSortConfig() {
-  return {
-    categoryOrder: ['veggie', 'seasoning', 'seafood', 'meat', 'dairy', 'other'],
-    rules: [
-      // 野菜
-      { kw: 'ねぎ', cat: 'veggie', subOrder: 10, group: '香味・薬味野菜' },
-      { kw: '玉ねぎ', cat: 'veggie', subOrder: 12, group: '香味・薬味野菜' },
-      { kw: 'にんにく', cat: 'veggie', subOrder: 14, group: '香味・薬味野菜' },
-      { kw: 'しょうが', cat: 'veggie', subOrder: 15, group: '香味・薬味野菜' },
-      { kw: 'じゃがいも', cat: 'veggie', subOrder: 20, group: '根菜・定番野菜' },
-      { kw: 'にんじん', cat: 'veggie', subOrder: 22, group: '根菜・定番野菜' },
-      { kw: '大根', cat: 'veggie', subOrder: 24, group: '根菜・定番野菜' },
-      { kw: 'キャベツ', cat: 'veggie', subOrder: 30, group: '葉物・その他野菜' },
-      { kw: '白菜', cat: 'veggie', subOrder: 31, group: '葉物・その他野菜' },
-      { kw: 'ほうれん草', cat: 'veggie', subOrder: 32, group: '葉物・その他野菜' },
-      { kw: 'トマト', cat: 'veggie', subOrder: 40, group: '果菜・きのこ' },
-      { kw: 'ピーマン', cat: 'veggie', subOrder: 41, group: '果菜・きのこ' },
-      { kw: 'なす', cat: 'veggie', subOrder: 42, group: '果菜・きのこ' },
-      { kw: 'きのこ', cat: 'veggie', subOrder: 45, group: '果菜・きのこ' },
-      { kw: 'しめじ', cat: 'veggie', subOrder: 46, group: '果菜・きのこ' },
-      { kw: 'えのき', cat: 'veggie', subOrder: 47, group: '果菜・きのこ' },
-
-      // 調味料（チューブ系・中華系などを近くにまとめる）
-      { kw: 'にんにくチューブ', cat: 'seasoning', subOrder: 10, group: 'チューブ類' },
-      { kw: 'しょうがチューブ', cat: 'seasoning', subOrder: 11, group: 'チューブ類' },
-      { kw: 'わさびチューブ', cat: 'seasoning', subOrder: 12, group: 'チューブ類' },
-      { kw: 'からしチューブ', cat: 'seasoning', subOrder: 13, group: 'チューブ類' },
-      { kw: 'チューブ', cat: 'seasoning', subOrder: 15, group: 'チューブ類' },
-      { kw: '鶏ガラスープ', cat: 'seasoning', subOrder: 20, group: '中華系' },
-      { kw: 'オイスターソース', cat: 'seasoning', subOrder: 21, group: '中華系' },
-      { kw: '甜麺醤', cat: 'seasoning', subOrder: 22, group: '中華系' },
-      { kw: '豆板醤', cat: 'seasoning', subOrder: 23, group: '中華系' },
-      { kw: 'ごま油', cat: 'seasoning', subOrder: 24, group: '中華系' },
-      { kw: '醤油', cat: 'seasoning', subOrder: 30, group: '基本調味料' },
-      { kw: 'しょうゆ', cat: 'seasoning', subOrder: 30, group: '基本調味料' },
-      { kw: 'みりん', cat: 'seasoning', subOrder: 31, group: '基本調味料' },
-      { kw: '酒', cat: 'seasoning', subOrder: 32, group: '基本調味料' },
-      { kw: '味噌', cat: 'seasoning', subOrder: 33, group: '基本調味料' },
-      { kw: 'みそ', cat: 'seasoning', subOrder: 33, group: '基本調味料' },
-      { kw: '砂糖', cat: 'seasoning', subOrder: 34, group: '基本調味料' },
-      { kw: '塩', cat: 'seasoning', subOrder: 35, group: '基本調味料' },
-      { kw: '酢', cat: 'seasoning', subOrder: 36, group: '基本調味料' },
-      { kw: '油', cat: 'seasoning', subOrder: 38, group: '基本調味料' },
-      { kw: 'コンソメ', cat: 'seasoning', subOrder: 40, group: '洋風・スパイス' },
-      { kw: 'ケチャップ', cat: 'seasoning', subOrder: 41, group: '洋風・スパイス' },
-      { kw: 'マヨネーズ', cat: 'seasoning', subOrder: 42, group: '洋風・スパイス' },
-      { kw: 'カレー粉', cat: 'seasoning', subOrder: 45, group: '洋風・スパイス' },
-      { kw: 'スパイス', cat: 'seasoning', subOrder: 46, group: '洋風・スパイス' },
-
-      // 魚介
-      { kw: '鮭', cat: 'seafood', subOrder: 10, group: '切り身・魚' },
-      { kw: 'さば', cat: 'seafood', subOrder: 11, group: '切り身・魚' },
-      { kw: 'ぶり', cat: 'seafood', subOrder: 12, group: '切り身・魚' },
-      { kw: 'まぐろ', cat: 'seafood', subOrder: 13, group: '切り身・魚' },
-      { kw: 'えび', cat: 'seafood', subOrder: 20, group: 'えび・いか・たこ' },
-      { kw: 'いか', cat: 'seafood', subOrder: 21, group: 'えび・いか・たこ' },
-      { kw: 'たこ', cat: 'seafood', subOrder: 22, group: 'えび・いか・たこ' },
-      { kw: 'あさり', cat: 'seafood', subOrder: 30, group: '貝・練り物・海藻' },
-      { kw: 'しらす', cat: 'seafood', subOrder: 32, group: '貝・練り物・海藻' },
-      { kw: 'ツナ', cat: 'seafood', subOrder: 35, group: '貝・練り物・海藻' },
-
-      // 肉類
-      { kw: '鶏', cat: 'meat', subOrder: 10, group: '鶏肉' },
-      { kw: '豚', cat: 'meat', subOrder: 20, group: '豚肉' },
-      { kw: '牛', cat: 'meat', subOrder: 30, group: '牛肉' },
-      { kw: 'ひき肉', cat: 'meat', subOrder: 35, group: 'ひき肉・加工肉' },
-      { kw: 'ベーコン', cat: 'meat', subOrder: 40, group: 'ひき肉・加工肉' },
-      { kw: 'ハム', cat: 'meat', subOrder: 41, group: 'ひき肉・加工肉' },
-      { kw: 'ソーセージ', cat: 'meat', subOrder: 42, group: 'ひき肉・加工肉' },
-
-      // 乳製品（バター → 牛乳 → 乳製品 の順）
-      { kw: 'バター', cat: 'dairy', subOrder: 10, group: 'バター・油脂系' },
-      { kw: 'マーガリン', cat: 'dairy', subOrder: 12, group: 'バター・油脂系' },
-      { kw: '牛乳', cat: 'dairy', subOrder: 20, group: '牛乳・飲む系' },
-      { kw: '豆乳', cat: 'dairy', subOrder: 22, group: '牛乳・飲む系' },
-      { kw: '生クリーム', cat: 'dairy', subOrder: 30, group: 'クリーム・チーズ・ヨーグルト' },
-      { kw: 'チーズ', cat: 'dairy', subOrder: 32, group: 'クリーム・チーズ・ヨーグルト' },
-      { kw: 'ヨーグルト', cat: 'dairy', subOrder: 34, group: 'クリーム・チーズ・ヨーグルト' }
-    ]
-  };
-}
-
-let state = {
-  recipes: [],
-  logs: [],
-  stock: [],
-  shopping: [],
-  shopSortConfig: getDefaultShopSortConfig()
-};
-
-let currentCal = new Date();
-let selectedDate = todayStr();
-let activeTagFilter = '';
-let tempPhotos = [];
-
-function parseAmount(str) {
-  if (!str) return null;
-  const s = String(str).trim();
-  const fracMatch = s.match(/^(\d+)\s*\/\s*(\d+)\s*(.*)$/);
-  if (fracMatch) {
-    const num = Number(fracMatch[1]) / Number(fracMatch[2]);
-    if (!isNaN(num)) return { num, unit: fracMatch[3].trim() };
-  }
-  const numMatch = s.match(/^([0-9]+(?:\.[0-9]+)?)\s*(.*)$/);
-  if (numMatch) {
-    const num = Number(numMatch[1]);
-    if (!isNaN(num)) return { num, unit: numMatch[2].trim() };
-  }
-  return null;
-}
-
-function formatStockQty(item) {
-  const amt = Number(item.amount || 0);
-  const rounded = Math.round(amt * 100) / 100;
-  return `${rounded}${item.unit || ''}`;
-}
-
-function findStockIndex(ingName) {
-  const target = (ingName || '').trim();
-  if (!target) return -1;
-  let idx = state.stock.findIndex(s => s.name === target);
-  if (idx >= 0) return idx;
-  return state.stock.findIndex(s => s.name.includes(target) || target.includes(s.name));
-}
-
-function classifyShopItem(name) {
-  const cfg = state.shopSortConfig || getDefaultShopSortConfig();
-  const target = (name || '').trim().toLowerCase();
-  const rules = cfg.rules || [];
-
-  // 長いキーワード（例：「にんにくチューブ」や「鶏ガラスープ」）を優先マッチ
-  const sortedRules = [...rules].sort((a, b) => (b.kw || '').length - (a.kw || '').length);
-  for (const r of sortedRules) {
-    const kw = (r.kw || '').trim().toLowerCase();
-    if (kw && target.includes(kw)) {
+    function defaultState() {
+      const t = todayStr();
       return {
-        cat: r.cat || 'other',
-        subOrder: Number(r.subOrder ?? 50),
-        group: r.group || ''
+        activeTab: "calendar",
+        calYear: new Date().getFullYear(),
+        calMonth: new Date().getMonth(),
+        selectedDate: t,
+        shoppingSortOrder: [...CATEGORIES],
+        recipes: [
+          {
+            id: "r1",
+            name: "豚こまと野菜の甘辛炒め",
+            baseServings: 2,
+            ingredients: [
+              { id: "i1", name: "豚こま", amount: 200, unit: "g", category: "Meat" },
+              { id: "i2", name: "キャベツ", amount: 150, unit: "g", category: "Vegetable" },
+              { id: "i3", name: "ピーマン", amount: 2, unit: "個", category: "Vegetable" },
+              { id: "i4", name: "しょうゆ", amount: 30, unit: "ml", category: "Seasoning" },
+              { id: "i5", name: "みりん", amount: 30, unit: "ml", category: "Seasoning" }
+            ]
+          },
+          {
+            id: "r2",
+            name: "鮭のホイル焼き",
+            baseServings: 2,
+            ingredients: [
+              { id: "i6", name: "鮭", amount: 2, unit: "切れ", category: "Seafood" },
+              { id: "i7", name: "玉ねぎ", amount: 1, unit: "個", category: "Vegetable" },
+              { id: "i8", name: "料理酒", amount: 30, unit: "ml", category: "Seasoning" }
+            ]
+          }
+        ],
+        stock: [
+          { id: "s1", name: "豚こま", amount: 300, unit: "g", category: "Meat" },
+          { id: "s2", name: "キャベツ", amount: 200, unit: "g", category: "Vegetable" },
+          { id: "s3", name: "ピーマン", amount: 1, unit: "個", category: "Vegetable" },
+          { id: "s4", name: "玉ねぎ", amount: 2, unit: "個", category: "Vegetable" },
+          { id: "s5", name: "鮭", amount: 2, unit: "切れ", category: "Seafood" },
+          { id: "s6", name: "しょうゆ", amount: 500, unit: "ml", category: "Seasoning" },
+          { id: "s7", name: "みりん", amount: 400, unit: "ml", category: "Seasoning" },
+          { id: "s8", name: "料理酒", amount: 500, unit: "ml", category: "Seasoning" }
+        ],
+        shopping: [
+          { id: "sh1", name: "卵", amount: 10, unit: "個", category: "Dairy", checked: false },
+          { id: "sh2", name: "牛乳", amount: 1, unit: "L", category: "Dairy", checked: false }
+        ],
+        logs: []
       };
     }
-  }
 
-  return { cat: 'other', subOrder: 99, group: '' };
-}
+    let state = loadState();
 
-function sortShoppingList() {
-  const cfg = state.shopSortConfig || getDefaultShopSortConfig();
-  const order = cfg.categoryOrder || ['veggie', 'seasoning', 'seafood', 'meat', 'dairy', 'other'];
-
-  state.shopping.sort((a, b) => {
-    const ca = classifyShopItem(a.name);
-    const cb = classifyShopItem(b.name);
-    const ia = order.indexOf(ca.cat);
-    const ib = order.indexOf(cb.cat);
-    const rankA = ia >= 0 ? ia : 99;
-    const rankB = ib >= 0 ? ib : 99;
-    if (rankA !== rankB) return rankA - rankB;
-    if (ca.subOrder !== cb.subOrder) return ca.subOrder - cb.subOrder;
-    return (a.name || '').localeCompare(b.name || '', 'ja');
-  });
-}
-
-function migrateState(raw) {
-  const defCfg = getDefaultShopSortConfig();
-  const rawCfg = raw.shopSortConfig || {};
-  const mergedOrder = Array.isArray(rawCfg.categoryOrder) && rawCfg.categoryOrder.length
-    ? [...new Set([...rawCfg.categoryOrder, ...defCfg.categoryOrder])]
-    : defCfg.categoryOrder;
-
-  const base = {
-    recipes: Array.isArray(raw.recipes) ? raw.recipes : [],
-    logs: Array.isArray(raw.logs) ? raw.logs : [],
-    stock: Array.isArray(raw.stock) ? raw.stock : [],
-    shopping: Array.isArray(raw.shopping) ? raw.shopping : [],
-    shopSortConfig: {
-      categoryOrder: mergedOrder,
-      rules: Array.isArray(rawCfg.rules) ? rawCfg.rules : defCfg.rules
-    }
-  };
-
-  base.stock = base.stock.map(s => {
-    if (typeof s === 'string') {
-      return { name: s, amount: 1, unit: '個' };
-    }
-    return {
-      name: s.name || '',
-      amount: Number(s.amount ?? 0),
-      unit: s.unit || ''
-    };
-  }).filter(s => s.name);
-
-  base.logs = base.logs.map(l => {
-    const r = base.recipes.find(x => x.id === l.recipeId);
-    return {
-      ...l,
-      title: l.title || (r ? r.title : '記録された料理'),
-      servings: l.servings !== undefined ? l.servings : (r ? (r.servings || '') : ''),
-      ingredients: Array.isArray(l.ingredients) ? l.ingredients : (r ? JSON.parse(JSON.stringify(r.ingredients || [])) : []),
-      steps: l.steps !== undefined ? l.steps : (r ? (r.steps || '') : ''),
-      photos: Array.isArray(l.photos) ? l.photos : (r ? [...(r.photos || [])] : []),
-      customized: Boolean(l.customized)
-    };
-  });
-
-  return base;
-}
-
-function loadState() {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) {
-    state = migrateState(JSON.parse(saved));
-    sortShoppingList();
-    saveState();
-  } else {
-    state.recipes = [
-      {
-        id: 'r1',
-        title: 'バターチキンカレー',
-        servings: '2人分',
-        tags: ['カレー', '鶏肉', 'スパイス'],
-        ingredients: [
-          { name: '鶏もも肉', amount: '300g' },
-          { name: '玉ねぎ', amount: '1個' },
-          { name: 'トマト缶', amount: '1/2缶' },
-          { name: 'バター', amount: '20g' },
-          { name: 'にんにく', amount: '1片' }
-        ],
-        steps: '1. 鶏肉と玉ねぎを炒める。\n2. トマト缶とカレー粉・スパイスを入れて煮込む。\n3. 仕上げにバターと生クリーム（または牛乳）を加える。',
-        photos: []
-      },
-      {
-        id: 'r2',
-        title: '基本の肉じゃが',
-        servings: '3人分',
-        tags: ['和食', '煮物', '定番'],
-        ingredients: [
-          { name: '牛こま切れ肉', amount: '200g' },
-          { name: 'じゃがいも', amount: '3個' },
-          { name: '玉ねぎ', amount: '1個' },
-          { name: 'にんじん', amount: '1本' },
-          { name: 'しらたき', amount: '1袋' }
-        ],
-        steps: '1. 具材を一口大に切る。\n2. 鍋で軽く炒めてからだし汁と調味料を入れ、落し蓋をして15分煮る。',
-        photos: []
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        return {
+          ...defaultState(),
+          ...parsed,
+          shoppingSortOrder: Array.isArray(parsed.shoppingSortOrder) && parsed.shoppingSortOrder.length
+            ? parsed.shoppingSortOrder
+            : [...CATEGORIES]
+        };
+      } catch (e) {
+        return defaultState();
       }
-    ];
-    state.stock = [
-      { name: '玉ねぎ', amount: 3, unit: '個' },
-      { name: 'じゃがいも', amount: 4, unit: '個' },
-      { name: 'にんにく', amount: 2, unit: '片' },
-      { name: '牛乳', amount: 1000, unit: 'ml' },
-      { name: '卵', amount: 6, unit: '個' }
-    ];
-    state.logs = [
-      {
-        id: 'l1',
-        date: todayStr(),
-        meal: '夜ごはん',
-        recipeId: 'r1',
-        title: 'バターチキンカレー',
-        servings: '2人分',
-        ingredients: [
-          { name: '鶏もも肉', amount: '300g' },
-          { name: '玉ねぎ', amount: '1個' },
-          { name: 'トマト缶', amount: '1/2缶' },
-          { name: 'バター', amount: '20g' },
-          { name: 'にんにく', amount: '1片' }
-        ],
-        steps: '1. 鶏肉と玉ねぎを炒める。\n2. トマト缶とカレー粉・スパイスを入れて煮込む。\n3. 仕上げにバターと生クリーム（または牛乳）を加える。',
-        photos: [],
-        customized: false
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function uid(prefix = "id") {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    }
+
+    // 共通単位換算（同一グループ内のみ自動換算）
+    function convertUnit(amount, fromUnit, toUnit) {
+      const num = Number(amount) || 0;
+      if (fromUnit === toUnit) return num;
+
+      // 質量グループ: g <-> kg
+      const massMap = { g: 1, kg: 1000 };
+      if (fromUnit in massMap && toUnit in massMap) {
+        const grams = num * massMap[fromUnit];
+        return grams / massMap[toUnit];
       }
-    ];
-    saveState();
-  }
-}
 
-function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-}
-
-function switchTab(tabName, btn) {
-  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-  document.getElementById('tab-' + tabName).classList.add('active');
-  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
-  if (btn) {
-    btn.classList.add('active');
-  } else {
-    const idxMap = { calendar: 0, recipes: 1, category: 2, shopping: 3, stock: 4 };
-    const navBtns = document.querySelectorAll('nav button');
-    if (navBtns[idxMap[tabName]]) navBtns[idxMap[tabName]].classList.add('active');
-  }
-  renderAll();
-}
-
-function renderAll() {
-  renderCalendar();
-  renderDayLogs();
-  renderRecipes();
-  renderCategory();
-  renderShopping();
-  renderStock();
-}
-
-// --- CALENDAR ---
-function changeMonth(diff) {
-  currentCal.setMonth(currentCal.getMonth() + diff);
-  renderCalendar();
-}
-
-function renderCalendar() {
-  const y = currentCal.getFullYear();
-  const m = currentCal.getMonth();
-  document.getElementById('cal-month-label').textContent = `${y}年 ${m+1}月`;
-
-  const firstDay = new Date(y, m, 1).getDay();
-  const lastDate = new Date(y, m + 1, 0).getDate();
-  const dows = ['日', '月', '火', '水', '木', '金', '土'];
-
-  let html = dows.map(d => `<div class="cal-dow">${d}</div>`).join('');
-  for (let i = 0; i < firstDay; i++) html += `<div class="cal-day empty"></div>`;
-
-  const tStr = todayStr();
-  for (let d = 1; d <= lastDate; d++) {
-    const dateKey = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-    const dayLogs = state.logs.filter(l => l.date === dateKey);
-    const isSel = dateKey === selectedDate ? 'selected' : '';
-    const isToday = dateKey === tStr ? 'today' : '';
-    const firstTitle = dayLogs.length ? getLogTitle(dayLogs[0]) : '';
-
-    html += `
-      <div class="cal-day ${isSel} ${isToday}" onclick="selectDate('${dateKey}')">
-        <span class="day-num">${d}</span>
-        ${dayLogs.length ? `<div class="cal-dots">${dayLogs.map(()=>'<span class="cal-dot"></span>').join('')}</div>` : ''}
-        ${firstTitle ? `<div class="cal-mini-title">${firstTitle}</div>` : ''}
-      </div>
-    `;
-  }
-  document.getElementById('cal-grid').innerHTML = html;
-}
-
-function getLogTitle(log) {
-  if (log.title) return log.title;
-  const r = state.recipes.find(x => x.id === log.recipeId);
-  return r ? r.title : '記録された料理';
-}
-
-function getLogPhotos(log) {
-  if (log.photos && log.photos.length) return log.photos;
-  const r = state.recipes.find(x => x.id === log.recipeId);
-  return r ? (r.photos || []) : [];
-}
-
-function selectDate(dateKey) {
-  selectedDate = dateKey;
-  renderCalendar();
-  renderDayLogs();
-}
-
-function renderDayLogs() {
-  document.getElementById('selected-date-label').textContent = `${selectedDate} のごはん`;
-  const mealOrder = { '朝ごはん': 1, '昼ごはん': 2, '夜ごはん': 3, '間食': 4 };
-  const logs = state.logs
-    .filter(l => l.date === selectedDate)
-    .sort((a, b) => (mealOrder[a.meal] || 9) - (mealOrder[b.meal] || 9));
-
-  const container = document.getElementById('day-logs-list');
-  if (!logs.length) {
-    container.innerHTML = `<div class="card" style="text-align:center; color:var(--sub); font-size:13px;">この日の記録はまだありません</div>`;
-    return;
-  }
-
-  container.innerHTML = logs.map(log => {
-    const title = getLogTitle(log);
-    const photos = getLogPhotos(log);
-    const thumb = photos.length
-      ? `<img src="${photos[0]}" class="recipe-thumb">`
-      : `<div class="recipe-thumb">🍽️</div>`;
-    return `
-      <div class="card recipe-item" onclick="openLogDetail('${log.id}')">
-        ${thumb}
-        <div class="recipe-info">
-          <div style="margin-bottom:4px;">
-            <span class="meal-badge">${log.meal}</span>
-            ${log.customized ? '<span class="custom-badge">個別修正済み</span>' : ''}
-          </div>
-          <div class="recipe-title">${title}</div>
-          <div class="recipe-meta">${log.servings || ''}</div>
-        </div>
-        <div style="display:flex; flex-direction:column; gap:4px;" onclick="event.stopPropagation();">
-          <button class="icon-btn" onclick="openEditLogModal('${log.id}')">個別修正</button>
-          <button class="icon-btn" style="color:#dc2626;" onclick="deleteLog('${log.id}')">削除</button>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
-function openLogDetail(logId) {
-  const log = state.logs.find(l => l.id === logId);
-  if (!log) return;
-  const r = state.recipes.find(x => x.id === log.recipeId);
-  const title = getLogTitle(log);
-  const photos = getLogPhotos(log);
-  const servings = log.servings !== undefined ? log.servings : (r ? r.servings : '');
-  const ingredients = Array.isArray(log.ingredients) ? log.ingredients : (r ? r.ingredients : []);
-  const steps = log.steps !== undefined ? log.steps : (r ? r.steps : '');
-
-  const photosHtml = photos.length
-    ? `<div style="display:flex; gap:8px; overflow-x:auto; margin-bottom:12px;">
-        ${photos.map(p => `<img src="${p}" style="height:160px; border-radius:10px; object-fit:cover;">`).join('')}
-       </div>`
-    : '';
-
-  const ingsHtml = (ingredients || []).map(i => `
-    <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f0f0f0; font-size:14px;">
-      <span>${i.name}</span>
-      <strong>${i.amount || ''}</strong>
-    </div>
-  `).join('');
-
-  document.getElementById('detail-content').innerHTML = `
-    <div class="modal-header">
-      <h3>${title}</h3>
-      <button class="close-btn" onclick="closeModal('modal-detail')">×</button>
-    </div>
-    <div style="margin-bottom:8px;">
-      <span class="meal-badge">${log.date} / ${log.meal}</span>
-      ${log.customized ? '<span class="custom-badge">この日の記録を個別修正</span>' : '<span style="font-size:12px; color:var(--sub); margin-left:6px;">レシピから反映</span>'}
-    </div>
-    ${photosHtml}
-    ${servings ? `<div style="font-size:13px; color:var(--sub); margin-bottom:10px;">${servings}</div>` : ''}
-
-    <h4 style="margin:10px 0 6px; font-size:14px;">この日の材料</h4>
-    <div style="margin-bottom:14px;">${ingsHtml || '登録なし'}</div>
-
-    <h4 style="margin:10px 0 6px; font-size:14px;">この日のメモ・作り方</h4>
-    <div style="white-space:pre-wrap; font-size:14px; background:var(--bg); padding:10px; border-radius:8px; margin-bottom:16px;">${steps || 'メモなし'}</div>
-
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button class="btn btn-primary btn-sm" onclick="closeModal('modal-detail'); openEditLogModal('${log.id}')">✏️ この日の記録だけ修正</button>
-      ${r ? `<button class="btn btn-outline btn-sm" onclick="closeModal('modal-detail'); openRecipeDetail('${r.id}')">📖 元のレシピを見る</button>` : ''}
-    </div>
-  `;
-  document.getElementById('modal-detail').classList.add('open');
-}
-
-function openEditLogModal(logId) {
-  const log = state.logs.find(l => l.id === logId);
-  if (!log) return;
-  const r = state.recipes.find(x => x.id === log.recipeId);
-  const ingredients = Array.isArray(log.ingredients) ? log.ingredients : (r ? r.ingredients : []);
-
-  document.getElementById('edit-log-id').value = log.id;
-  document.getElementById('el-date').value = log.date;
-  document.getElementById('el-meal').value = log.meal;
-  document.getElementById('el-title').value = getLogTitle(log);
-  document.getElementById('el-servings').value = log.servings !== undefined ? log.servings : (r ? (r.servings || '') : '');
-  document.getElementById('el-steps').value = log.steps !== undefined ? log.steps : (r ? (r.steps || '') : '');
-
-  const box = document.getElementById('el-ingredients');
-  const listToRender = ingredients.length ? ingredients : [{ name: '', amount: '' }];
-  box.innerHTML = listToRender.map(i => `
-    <div class="ing-row">
-      <input type="text" placeholder="材料名" value="${i.name || ''}">
-      <input type="text" placeholder="分量" value="${i.amount || ''}">
-    </div>
-  `).join('');
-
-  document.getElementById('modal-edit-log').classList.add('open');
-}
-
-function addEditLogIngRow() {
-  const div = document.createElement('div');
-  div.className = 'ing-row';
-  div.innerHTML = `<input type="text" placeholder="材料名"><input type="text" placeholder="分量">`;
-  document.getElementById('el-ingredients').appendChild(div);
-}
-
-function saveEditedLog() {
-  const logId = document.getElementById('edit-log-id').value;
-  const idx = state.logs.findIndex(l => l.id === logId);
-  if (idx < 0) return;
-
-  const title = document.getElementById('el-title').value.trim();
-  if (!title) return alert('料理名を入力してください');
-
-  const ingredients = [];
-  document.querySelectorAll('#el-ingredients .ing-row').forEach(row => {
-    const inputs = row.querySelectorAll('input');
-    const name = inputs[0].value.trim();
-    const amount = inputs[1].value.trim();
-    if (name) ingredients.push({ name, amount });
-  });
-
-  const newDate = document.getElementById('el-date').value || state.logs[idx].date;
-  state.logs[idx] = {
-    ...state.logs[idx],
-    date: newDate,
-    meal: document.getElementById('el-meal').value,
-    title,
-    servings: document.getElementById('el-servings').value.trim(),
-    ingredients,
-    steps: document.getElementById('el-steps').value,
-    customized: true
-  };
-
-  selectedDate = newDate;
-  saveState();
-  closeModal('modal-edit-log');
-  renderAll();
-}
-
-function deleteLog(logId) {
-  if (!confirm('この記録を削除しますか？')) return;
-  state.logs = state.logs.filter(l => l.id !== logId);
-  saveState();
-  renderAll();
-}
-
-// --- RECIPES ---
-function renderRecipes() {
-  const kw = document.getElementById('recipe-search').value.trim().toLowerCase();
-  const allTags = [...new Set(state.recipes.flatMap(r => r.tags || []))];
-
-  document.getElementById('tag-filter-bar').innerHTML = allTags.map(t => `
-    <span class="tag ${activeTagFilter === t ? 'active-filter' : ''}" onclick="toggleTagFilter('${t}')">#${t}</span>
-  `).join('');
-
-  const banner = document.getElementById('active-filter-area');
-  if (activeTagFilter || kw) {
-    banner.innerHTML = `
-      <div class="filter-banner">
-        <span>絞り込み中: ${activeTagFilter ? '#'+activeTagFilter : ''} ${kw ? '「'+kw+'」' : ''}</span>
-        <span style="cursor:pointer;" onclick="clearRecipeFilter()">× 解除</span>
-      </div>`;
-  } else {
-    banner.innerHTML = '';
-  }
-
-  const filtered = state.recipes.filter(r => {
-    if (activeTagFilter && !(r.tags || []).includes(activeTagFilter)) return false;
-    if (!kw) return true;
-    const inTitle = r.title.toLowerCase().includes(kw);
-    const inTags = (r.tags || []).some(t => t.toLowerCase().includes(kw));
-    const inIngs = (r.ingredients || []).some(i => i.name.toLowerCase().includes(kw));
-    return inTitle || inTags || inIngs;
-  });
-
-  const list = document.getElementById('recipe-list');
-  if (!filtered.length) {
-    list.innerHTML = `<div class="card" style="text-align:center; color:var(--sub);">該当するレシピがありません</div>`;
-    return;
-  }
-
-  list.innerHTML = filtered.map(r => {
-    const thumb = r.photos && r.photos.length
-      ? `<img src="${r.photos[0]}" class="recipe-thumb">`
-      : `<div class="recipe-thumb">🍳</div>`;
-    const tagsHtml = (r.tags || []).map(t => `<span class="tag">#${t}</span>`).join('');
-    const count = state.logs.filter(l => l.recipeId === r.id).length;
-    return `
-      <div class="card recipe-item" onclick="openRecipeDetail('${r.id}')">
-        ${thumb}
-        <div class="recipe-info">
-          <div class="recipe-title">${r.title}</div>
-          <div class="recipe-meta">${r.servings || '分量未設定'} ・ 作った回数: ${count}回</div>
-          <div>${tagsHtml}</div>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
-function toggleTagFilter(tag) {
-  activeTagFilter = activeTagFilter === tag ? '' : tag;
-  renderRecipes();
-}
-
-function clearRecipeFilter() {
-  activeTagFilter = '';
-  document.getElementById('recipe-search').value = '';
-  renderRecipes();
-}
-
-function openRecipeDetail(id) {
-  const r = state.recipes.find(x => x.id === id);
-  if (!r) return;
-
-  const photosHtml = (r.photos && r.photos.length)
-    ? `<div style="display:flex; gap:8px; overflow-x:auto; margin-bottom:12px;">
-        ${r.photos.map(p => `<img src="${p}" style="height:160px; border-radius:10px; object-fit:cover;">`).join('')}
-       </div>`
-    : '';
-
-  const ingsHtml = (r.ingredients || []).map(i => {
-    const sIdx = findStockIndex(i.name);
-    const stockItem = sIdx >= 0 ? state.stock[sIdx] : null;
-    const hasStock = stockItem && Number(stockItem.amount) > 0;
-    return `
-      <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f0f0f0; font-size:14px;">
-        <span>
-          ${i.name}
-          <span class="stock-badge ${hasStock ? 'in-stock' : 'no-stock'}">
-            ${hasStock ? '残 ' + formatStockQty(stockItem) : '在庫なし'}
-          </span>
-        </span>
-        <strong>${i.amount}</strong>
-      </div>
-    `;
-  }).join('');
-
-  const history = state.logs.filter(l => l.recipeId === r.id).map(l => `${l.date}(${l.meal})`).join('、');
-
-  document.getElementById('detail-content').innerHTML = `
-    <div class="modal-header">
-      <h3>${r.title}</h3>
-      <button class="close-btn" onclick="closeModal('modal-detail')">×</button>
-    </div>
-    ${photosHtml}
-    <div style="margin-bottom:8px;">
-      ${(r.tags || []).map(t => `<span class="tag">#${t}</span>`).join('')}
-      <span style="font-size:12px; color:var(--sub); margin-left:6px;">${r.servings || ''}</span>
-    </div>
-    <div style="font-size:12px; color:var(--sub); margin-bottom:12px;">作った日: ${history || 'まだ記録なし'}</div>
-
-    <div style="display:flex; gap:8px; margin-bottom:14px;">
-      <button class="btn btn-primary btn-sm" style="flex:1;" onclick="closeModal('modal-detail'); openLogModal('${r.id}')">📅 作った記録をつける</button>
-      <button class="btn btn-green btn-sm" style="flex:1;" onclick="sendToShopping('${r.id}')">🛒 足りない材料を買い物へ</button>
-    </div>
-
-    <h4 style="margin:10px 0 6px; font-size:14px;">材料</h4>
-    <div style="margin-bottom:14px;">${ingsHtml || '登録なし'}</div>
-
-    <h4 style="margin:10px 0 6px; font-size:14px;">作り方・メモ</h4>
-    <div style="white-space:pre-wrap; font-size:14px; background:var(--bg); padding:10px; border-radius:8px; margin-bottom:16px;">${r.steps || 'メモなし'}</div>
-
-    <div style="display:flex; gap:8px;">
-      <button class="btn btn-outline btn-sm" onclick="closeModal('modal-detail'); openRecipeForm('${r.id}')">編集</button>
-      <button class="btn btn-outline btn-sm" style="color:#dc2626;" onclick="deleteRecipe('${r.id}')">削除</button>
-    </div>
-  `;
-  document.getElementById('modal-detail').classList.add('open');
-}
-
-function sendToShopping(recipeId) {
-  const r = state.recipes.find(x => x.id === recipeId);
-  if (!r) return;
-  let added = 0;
-  let skipped = [];
-
-  (r.ingredients || []).forEach(ing => {
-    const sIdx = findStockIndex(ing.name);
-    const hasStock = sIdx >= 0 && Number(state.stock[sIdx].amount) > 0;
-    if (hasStock) {
-      skipped.push(ing.name);
-    } else {
-      state.shopping.push({ id: 's' + Date.now() + Math.random(), name: ing.name, amount: ing.amount, from: r.title });
-      added++;
-    }
-  });
-
-  sortShoppingList();
-  saveState();
-  closeModal('modal-detail');
-  alert(`買い物リストに ${added}件 追加しました！\n${skipped.length ? '（在庫にある「' + skipped.join('・') + '」は自動で省きました）' : ''}`);
-  switchTab('shopping');
-}
-
-// --- RECIPE FORM ---
-function openRecipeForm(recipeId = '') {
-  document.getElementById('edit-recipe-id').value = recipeId;
-  document.getElementById('f-log-date').value = selectedDate || todayStr();
-  tempPhotos = [];
-
-  if (recipeId) {
-    const r = state.recipes.find(x => x.id === recipeId);
-    document.getElementById('form-title').textContent = 'レシピを編集';
-    document.getElementById('f-title').value = r.title;
-    document.getElementById('f-servings').value = r.servings || '';
-    document.getElementById('f-tags').value = (r.tags || []).join(', ');
-    document.getElementById('f-steps').value = r.steps || '';
-    document.getElementById('f-also-log').checked = false;
-    tempPhotos = [...(r.photos || [])];
-    renderIngInputs(r.ingredients || []);
-  } else {
-    document.getElementById('form-title').textContent = '新しいレシピを登録';
-    document.getElementById('f-title').value = '';
-    document.getElementById('f-servings').value = '';
-    document.getElementById('f-tags').value = '';
-    document.getElementById('f-steps').value = '';
-    document.getElementById('f-also-log').checked = true;
-    renderIngInputs([{ name: '', amount: '' }, { name: '', amount: '' }]);
-  }
-  renderPhotoPreviews();
-  document.getElementById('modal-form').classList.add('open');
-}
-
-function renderIngInputs(ings) {
-  const box = document.getElementById('f-ingredients');
-  box.innerHTML = ings.map(i => `
-    <div class="ing-row">
-      <input type="text" placeholder="材料名（例：玉ねぎ）" value="${i.name}">
-      <input type="text" placeholder="分量（例：1個）" value="${i.amount}">
-    </div>
-  `).join('');
-}
-
-function addIngRow() {
-  const div = document.createElement('div');
-  div.className = 'ing-row';
-  div.innerHTML = `<input type="text" placeholder="材料名"><input type="text" placeholder="分量">`;
-  document.getElementById('f-ingredients').appendChild(div);
-}
-
-function handlePhotoUpload(e) {
-  const files = Array.from(e.target.files);
-  files.forEach(file => {
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const maxW = 600;
-        const scale = Math.min(1, maxW / img.width);
-        canvas.width = img.width * scale;
-        canvas.height = img.height * scale;
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        tempPhotos.push(canvas.toDataURL('image/jpeg', 0.7));
-        renderPhotoPreviews();
-      };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-function renderPhotoPreviews() {
-  document.getElementById('f-photo-previews').innerHTML = tempPhotos.map((src, idx) => `
-    <div style="position:relative;">
-      <img src="${src}">
-      <button onclick="tempPhotos.splice(${idx},1); renderPhotoPreviews();" style="position:absolute;top:0;right:0;background:rgba(0,0,0,0.6);color:#fff;border:none;border-radius:50%;width:20px;height:20px;">×</button>
-    </div>
-  `).join('');
-}
-
-function saveRecipe() {
-  const title = document.getElementById('f-title').value.trim();
-  if (!title) return alert('料理名を入力してください');
-
-  const id = document.getElementById('edit-recipe-id').value || ('r' + Date.now());
-  const servings = document.getElementById('f-servings').value.trim();
-  const tags = document.getElementById('f-tags').value.split(/[,、\s]+/).map(t => t.trim()).filter(Boolean);
-  const steps = document.getElementById('f-steps').value;
-
-  const ingredients = [];
-  document.querySelectorAll('#f-ingredients .ing-row').forEach(row => {
-    const inputs = row.querySelectorAll('input');
-    const name = inputs[0].value.trim();
-    const amount = inputs[1].value.trim();
-    if (name) ingredients.push({ name, amount });
-  });
-
-  const recipeObj = { id, title, servings, tags, ingredients, steps, photos: tempPhotos };
-  const idx = state.recipes.findIndex(r => r.id === id);
-  if (idx >= 0) state.recipes[idx] = recipeObj;
-  else state.recipes.unshift(recipeObj);
-
-  if (document.getElementById('f-also-log').checked) {
-    const logDate = document.getElementById('f-log-date').value || todayStr();
-    const logMeal = document.getElementById('f-log-meal').value;
-    state.logs.push({
-      id: 'l' + Date.now(),
-      date: logDate,
-      meal: logMeal,
-      recipeId: id,
-      title,
-      servings,
-      ingredients: JSON.parse(JSON.stringify(ingredients)),
-      steps,
-      photos: [...tempPhotos],
-      customized: false
-    });
-    selectedDate = logDate;
-  }
-
-  saveState();
-  closeModal('modal-form');
-  renderAll();
-}
-
-function deleteRecipe(id) {
-  if (!confirm('このレシピを削除しますか？')) return;
-  state.recipes = state.recipes.filter(r => r.id !== id);
-  state.logs = state.logs.filter(l => l.recipeId !== id);
-  saveState();
-  closeModal('modal-detail');
-  renderAll();
-}
-
-// --- LOG MODAL & STOCK DEDUCTION ---
-function openLogModal(preselectRecipeId = '') {
-  document.getElementById('log-date-input').value = selectedDate || todayStr();
-  const sel = document.getElementById('log-recipe-select');
-  sel.innerHTML = state.recipes.map(r => `<option value="${r.id}" ${r.id === preselectRecipeId ? 'selected' : ''}>${r.title}</option>`).join('');
-  document.getElementById('modal-log').classList.add('open');
-}
-
-function deductIngredientsFromStock(ingredients) {
-  const notices = [];
-  (ingredients || []).forEach(ing => {
-    const sIdx = findStockIndex(ing.name);
-    if (sIdx < 0) return;
-
-    const item = state.stock[sIdx];
-    const parsed = parseAmount(ing.amount);
-
-    if (!parsed) {
-      notices.push(`${item.name}（分量「${ing.amount || '未指定'}」は自動計算できないため残量そのまま）`);
-      return;
+      // 体積グループ: ml <-> L
+      const volMap = { ml: 1, L: 1000 };
+      if (fromUnit in volMap && toUnit in volMap) {
+        const mls = num * volMap[fromUnit];
+        return mls / volMap[toUnit];
+      }
+
+      return null; // 異なる系統はそのまま扱う
     }
 
-    if (item.unit && parsed.unit && item.unit !== parsed.unit) {
-      notices.push(`${item.name}（在庫 ${item.unit} / 材料 ${parsed.unit} で単位が異なるため残量そのまま）`);
-      return;
+    function formatAmount(val) {
+      const n = Number(val);
+      if (Number.isNaN(n)) return "0";
+      return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
     }
 
-    if (!item.unit && parsed.unit) {
-      item.unit = parsed.unit;
+    function findEstimate(name) {
+      const clean = (name || "").trim();
+      if (!clean) return null;
+      if (INGREDIENT_ESTIMATES[clean]) return INGREDIENT_ESTIMATES[clean];
+      for (const key of Object.keys(INGREDIENT_ESTIMATES)) {
+        if (clean.includes(key) || key.includes(clean)) {
+          return INGREDIENT_ESTIMATES[key];
+        }
+      }
+      return null;
     }
 
-    const nextVal = Number(item.amount || 0) - parsed.num;
-    if (nextVal < 0) {
-      item.amount = 0;
-      notices.push(`${item.name}（残量不足のため 0${item.unit} にしました。必要に応じて手動修正してください）`);
-    } else {
-      item.amount = Math.round(nextVal * 100) / 100;
-    }
-  });
-  return notices;
-}
-
-function saveLog() {
-  const date = document.getElementById('log-date-input').value;
-  const meal = document.getElementById('log-meal-input').value;
-  const recipeId = document.getElementById('log-recipe-select').value;
-  if (!recipeId) return;
-
-  const r = state.recipes.find(x => x.id === recipeId);
-  const newLog = {
-    id: 'l' + Date.now(),
-    date,
-    meal,
-    recipeId,
-    title: r ? r.title : '記録された料理',
-    servings: r ? (r.servings || '') : '',
-    ingredients: r ? JSON.parse(JSON.stringify(r.ingredients || [])) : [],
-    steps: r ? (r.steps || '') : '',
-    photos: r ? [...(r.photos || [])] : [],
-    customized: false
-  };
-  state.logs.push(newLog);
-
-  let notices = [];
-  if (document.getElementById('log-deduct-stock').checked && r) {
-    notices = deductIngredientsFromStock(r.ingredients);
-  }
-
-  selectedDate = date;
-  saveState();
-  closeModal('modal-log');
-  renderAll();
-
-  if (notices.length) {
-    alert('記録しました！在庫の反映メモ：\n・' + notices.join('\n・'));
-  }
-}
-
-// --- SHOPPING & SORT SETTINGS ---
-function renderShopping() {
-  sortShoppingList();
-  const list = document.getElementById('shopping-list');
-  if (!state.shopping.length) {
-    list.innerHTML = `<div class="card" style="text-align:center; color:var(--sub); font-size:13px;">買い物リストは空です</div>`;
-    return;
-  }
-  list.innerHTML = state.shopping.map(item => {
-    const info = classifyShopItem(item.name);
-    const catName = CATEGORY_LABELS[info.cat] || 'その他';
-    const grpLabel = info.group ? `${catName}・${info.group}` : catName;
-    return `
-      <div class="list-row">
-        <label style="display:flex; align-items:center; gap:10px; margin:0; font-size:15px; color:var(--text); cursor:pointer; flex:1;">
-          <input type="checkbox" style="width:20px; height:20px;" onchange="completeShopItem('${item.id}')">
-          <span>
-            <strong>${item.name}</strong> ${item.amount ? `<span style="color:var(--sub); font-size:13px;">(${item.amount})</span>` : ''}
-            <span class="group-chip">${grpLabel}</span>
-            ${item.from ? `<div style="font-size:11px; color:var(--primary);">レシピ: ${item.from}</div>` : ''}
-          </span>
-        </label>
-        <button class="icon-btn" onclick="deleteShopItem('${item.id}')">削除</button>
-      </div>
-    `;
-  }).join('');
-}
-
-function addManualShop() {
-  const name = document.getElementById('manual-shop-name').value.trim();
-  const amount = document.getElementById('manual-shop-amount').value.trim();
-  if (!name) return;
-  state.shopping.push({ id: 's' + Date.now(), name, amount, from: '' });
-  sortShoppingList();
-  document.getElementById('manual-shop-name').value = '';
-  document.getElementById('manual-shop-amount').value = '';
-  saveState();
-  renderShopping();
-}
-
-function completeShopItem(id) {
-  const item = state.shopping.find(x => x.id === id);
-  if (!item) return;
-  state.shopping = state.shopping.filter(x => x.id !== id);
-
-  const parsed = parseAmount(item.amount);
-  const addAmt = parsed ? parsed.num : 1;
-  const addUnit = parsed && parsed.unit ? parsed.unit : '';
-
-  const sIdx = findStockIndex(item.name);
-  if (sIdx >= 0) {
-    const cur = state.stock[sIdx];
-    if (!cur.unit && addUnit) cur.unit = addUnit;
-    if (!cur.unit || !addUnit || cur.unit === addUnit) {
-      cur.amount = Math.round((Number(cur.amount || 0) + addAmt) * 100) / 100;
-    } else {
-      state.stock.unshift({ name: item.name, amount: addAmt, unit: addUnit });
-    }
-  } else {
-    state.stock.unshift({ name: item.name, amount: addAmt, unit: addUnit });
-  }
-
-  saveState();
-  renderAll();
-}
-
-function deleteShopItem(id) {
-  state.shopping = state.shopping.filter(x => x.id !== id);
-  saveState();
-  renderShopping();
-}
-
-function openShopSortModal() {
-  renderShopSortModal();
-  document.getElementById('modal-shop-sort').classList.add('open');
-}
-
-function renderShopSortModal() {
-  const cfg = state.shopSortConfig || getDefaultShopSortConfig();
-  const orderBox = document.getElementById('sort-category-order');
-  orderBox.innerHTML = cfg.categoryOrder.map((catKey, idx) => `
-    <div class="order-item">
-      <span>${idx + 1}. ${CATEGORY_LABELS[catKey] || catKey}</span>
-      <div style="display:flex; gap:4px;">
-        <button type="button" class="icon-btn" onclick="moveShopCategory(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>↑</button>
-        <button type="button" class="icon-btn" onclick="moveShopCategory(${idx}, 1)" ${idx === cfg.categoryOrder.length - 1 ? 'disabled' : ''}>↓</button>
-      </div>
-    </div>
-  `).join('');
-
-  const rulesBox = document.getElementById('sort-rules-list');
-  rulesBox.innerHTML = (cfg.rules || []).map((r, idx) => `
-    <div class="rule-item">
-      <div>
-        <strong>${r.kw}</strong> → ${CATEGORY_LABELS[r.cat] || r.cat}
-        （細順:${r.subOrder}${r.group ? ' / ' + r.group : ''}）
-      </div>
-      <button type="button" class="icon-btn" style="color:#dc2626;" onclick="deleteShopSortRule(${idx})">削除</button>
-    </div>
-  `).join('');
-}
-
-function moveShopCategory(idx, delta) {
-  const order = state.shopSortConfig.categoryOrder;
-  const targetIdx = idx + delta;
-  if (targetIdx < 0 || targetIdx >= order.length) return;
-  const temp = order[idx];
-  order[idx] = order[targetIdx];
-  order[targetIdx] = temp;
-  saveState();
-  renderShopSortModal();
-}
-
-function addShopSortRule() {
-  const kw = document.getElementById('new-rule-kw').value.trim();
-  const cat = document.getElementById('new-rule-cat').value;
-  const subOrder = Number(document.getElementById('new-rule-sub').value);
-  const group = document.getElementById('new-rule-grp').value.trim();
-  if (!kw) return alert('含まれる文字（例：豆板醤）を入力してください');
-
-  state.shopSortConfig.rules.push({
-    kw,
-    cat,
-    subOrder: isNaN(subOrder) ? 50 : subOrder,
-    group
-  });
-  document.getElementById('new-rule-kw').value = '';
-  document.getElementById('new-rule-grp').value = '';
-  saveState();
-  renderShopSortModal();
-}
-
-function deleteShopSortRule(idx) {
-  state.shopSortConfig.rules.splice(idx, 1);
-  saveState();
-  renderShopSortModal();
-}
-
-function resetShopSortDefault() {
-  if (!confirm('買い物リストの並び順ルールを初期設定に戻しますか？')) return;
-  state.shopSortConfig = getDefaultShopSortConfig();
-  sortShoppingList();
-  saveState();
-  renderShopSortModal();
-  renderShopping();
-}
-
-function applyAndCloseShopSort() {
-  sortShoppingList();
-  saveState();
-  closeModal('modal-shop-sort');
-  renderShopping();
-}
-
-// --- STOCK ---
-function renderStock() {
-  const list = document.getElementById('stock-list');
-  if (!state.stock.length) {
-    list.innerHTML = `<div class="card" style="text-align:center; color:var(--sub); font-size:13px;">在庫リストは空です</div>`;
-    return;
-  }
-  list.innerHTML = state.stock.map((item, idx) => {
-    const isZero = Number(item.amount) <= 0;
-    return `
-      <div class="stock-card">
-        <div class="stock-main" onclick="searchByStock('${item.name}')">
-          <div class="stock-name">🧊 ${item.name}</div>
-          <div class="stock-qty ${isZero ? 'zero' : ''}">残量: ${formatStockQty(item)}</div>
-        </div>
-        <div class="stock-actions">
-          <button class="icon-btn" onclick="adjustStockQuick(${idx}, -1)">－</button>
-          <button class="icon-btn" onclick="adjustStockQuick(${idx}, 1)">＋</button>
-          <button class="icon-btn" onclick="openStockEditModal(${idx})">修正</button>
-          <button class="icon-btn" style="color:#dc2626;" onclick="deleteStock(${idx})">×</button>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
-function adjustStockQuick(idx, delta) {
-  const item = state.stock[idx];
-  if (!item) return;
-  const next = Math.max(0, Math.round((Number(item.amount || 0) + delta) * 100) / 100);
-  item.amount = next;
-  saveState();
-  renderStock();
-}
-
-function openStockEditModal(idx) {
-  const item = state.stock[idx];
-  if (!item) return;
-  document.getElementById('edit-stock-idx').value = idx;
-  document.getElementById('es-name').value = item.name;
-  document.getElementById('es-amount').value = item.amount;
-  document.getElementById('es-unit').value = item.unit || '';
-  document.getElementById('modal-stock-edit').classList.add('open');
-}
-
-function saveStockEdit() {
-  const idx = Number(document.getElementById('edit-stock-idx').value);
-  const item = state.stock[idx];
-  if (!item) return;
-
-  const name = document.getElementById('es-name').value.trim();
-  const amount = Number(document.getElementById('es-amount').value);
-  const unit = document.getElementById('es-unit').value.trim();
-  if (!name) return alert('食材名を入力してください');
-  if (isNaN(amount) || amount < 0) return alert('残量は0以上の数値を入力してください');
-
-  state.stock[idx] = { name, amount, unit };
-  saveState();
-  closeModal('modal-stock-edit');
-  renderStock();
-}
-
-function addManualStock() {
-  const name = document.getElementById('manual-stock-name').value.trim();
-  const rawAmt = document.getElementById('manual-stock-amount').value.trim();
-  const unit = document.getElementById('manual-stock-unit').value.trim();
-  if (!name) return;
-
-  const amount = rawAmt === '' ? 1 : Number(rawAmt);
-  if (isNaN(amount) || amount < 0) return alert('残量は0以上の数値を入力してください');
-
-  const sIdx = state.stock.findIndex(s => s.name === name && (s.unit || '') === unit);
-  if (sIdx >= 0) {
-    state.stock[sIdx].amount = Math.round((Number(state.stock[sIdx].amount || 0) + amount) * 100) / 100;
-  } else {
-    state.stock.unshift({ name, amount, unit });
-  }
-
-  document.getElementById('manual-stock-name').value = '';
-  document.getElementById('manual-stock-amount').value = '';
-  document.getElementById('manual-stock-unit').value = '';
-  saveState();
-  renderStock();
-}
-
-function deleteStock(idx) {
-  state.stock.splice(idx, 1);
-  saveState();
-  renderStock();
-}
-
-function searchByStock(ingName) {
-  activeTagFilter = '';
-  document.getElementById('recipe-search').value = ingName;
-  switchTab('recipes');
-}
-
-// --- CATEGORY TAB ---
-function renderCategory() {
-  const counts = {};
-  state.recipes.forEach(r => {
-    (r.tags || []).forEach(t => {
-      counts[t] = (counts[t] || 0) + 1;
-    });
-  });
-  const tags = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
-  const container = document.getElementById('category-list');
-
-  if (!tags.length) {
-    container.innerHTML = `<div class="card" style="text-align:center; color:var(--sub); font-size:13px;">カテゴリー（タグ）がまだありません。レシピ登録で追加できます。</div>`;
-    return;
-  }
-
-  container.innerHTML = `<div class="cat-grid">` + tags.map(t => `
-    <div class="cat-tile" onclick="openCategoryInRecipes('${t}')">
-      <span class="cat-tile-name">#${t}</span>
-      <span class="cat-tile-count">${counts[t]}件 ›</span>
-    </div>
-  `).join('') + `</div>`;
-}
-
-function openCategoryInRecipes(tag) {
-  activeTagFilter = tag;
-  document.getElementById('recipe-search').value = '';
-  switchTab('recipes');
-}
-
-// --- BACKUP & MODAL ---
-function closeModal(id) {
-  document.getElementById(id).classList.remove('open');
-}
-
-function openBackupModal() {
-  document.getElementById('modal-backup').classList.add('open');
-}
-
-function exportData() {
-  const str = JSON.stringify(state);
-  navigator.clipboard.writeText(str).then(() => {
-    alert('バックアップデータをコピーしました！メモ帳などに貼り付けて保管してください。');
-  });
-}
-
-function importData() {
-  try {
-    const raw = JSON.parse(document.getElementById('import-area').value);
-    if (raw && Array.isArray(raw.recipes)) {
-      state = migrateState(raw);
-      sortShoppingList();
+    function switchTab(tab) {
+      state.activeTab = tab;
       saveState();
-      closeModal('modal-backup');
-      renderAll();
-      alert('データを復元しました！');
+      render();
     }
-  } catch (e) {
-    alert('データの形式が正しくありません');
-  }
-}
 
-loadState();
-renderAll();
-</script>
+    function render() {
+      document.querySelectorAll("nav.bottom-nav .tab-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === state.activeTab);
+      });
+
+      const main = document.getElementById("app-main");
+      if (state.activeTab === "calendar") {
+        main.innerHTML = renderCalendarTab();
+      } else if (state.activeTab === "recipe") {
+        main.innerHTML = renderRecipeTab();
+      } else if (state.activeTab === "category") {
+        main.innerHTML = renderCategoryTab();
+      } else if (state.activeTab === "shopping") {
+        main.innerHTML = renderShoppingTab();
+      } else if (state.activeTab === "stock") {
+        main.innerHTML = renderStockTab();
+      }
+    }
+
+    // ==================== CALENDAR TAB ====================
+    function renderCalendarTab() {
+      const year = state.calYear;
+      const month = state.calMonth;
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const today = todayStr();
+
+      const cells = [];
+      for (let i = 0; i < firstDay; i++) {
+        cells.push(`<div class="cal-cell empty"></div>`);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const dayLogs = state.logs.filter((l) => l.date === dateStr);
+        const isToday = dateStr === today;
+        const isSelected = dateStr === state.selectedDate;
+
+        const dotsHtml = dayLogs.slice(0, 2).map((l) =>
+          `<div class="cal-dot">${escapeHtml(l.mealTime ? `[${l.mealTime}] ${l.recipeName}` : l.recipeName)}</div>`
+        ).join("");
+        const moreHtml = dayLogs.length > 2
+          ? `<div class="muted" style="font-size:0.65rem;">+${dayLogs.length - 2}件</div>`
+          : "";
+
+        cells.push(`
+          <button type="button" class="cal-cell ${isToday ? "today" : ""} ${isSelected ? "selected" : ""}" onclick="selectDate('${dateStr}')">
+            <span class="cal-day-num">${day}</span>
+            ${dotsHtml}
+            ${moreHtml}
+          </button>
+        `);
+      }
+
+      const dayLogs = state.logs.filter((l) => l.date === state.selectedDate);
+
+      return `
+        <div class="card">
+          <div class="cal-nav">
+            <button class="sm" onclick="changeMonth(-1)">◀ 前月</button>
+            <strong>${year}年 ${month + 1}月</strong>
+            <button class="sm" onclick="changeMonth(1)">次月 ▶</button>
+          </div>
+          <div class="cal-grid">
+            ${["日", "月", "火", "水", "木", "金", "土"].map((d) => `<div class="cal-dow">${d}</div>`).join("")}
+            ${cells.join("")}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">${escapeHtml(state.selectedDate)} の記録</h2>
+              <div class="muted">${dayLogs.length}件の記録</div>
+            </div>
+            <button class="primary sm" onclick="openRecordModal(null, '${escapeHtml(state.selectedDate)}')">＋ 作った記録をつける</button>
+          </div>
+
+          ${dayLogs.length === 0
+            ? `<p class="muted">この日の記録はまだありません。「作った記録をつける」から追加できます。</p>`
+            : dayLogs.map((log) => renderLogItemCard(log)).join("")
+          }
+        </div>
+      `;
+    }
+
+    function renderLogItemCard(log) {
+      const diffs = (log.items || []).filter((it) => it.diffStatus && it.diffStatus !== "same");
+      const diffBadges = diffs.map((it) => {
+        if (it.diffStatus === "inc") {
+          return `<span class="pill info">▲ 増量: ${escapeHtml(it.name)} (${formatAmount(it.amount)}${escapeHtml(it.unit)})</span>`;
+        }
+        if (it.diffStatus === "dec") {
+          return `<span class="pill warn">▼ 減量: ${escapeHtml(it.name)} (${formatAmount(it.amount)}${escapeHtml(it.unit)})</span>`;
+        }
+        if (it.diffStatus === "skip") {
+          return `<span class="pill muted-pill">✕ 不使用: ${escapeHtml(it.name)}</span>`;
+        }
+        if (it.diffStatus === "add") {
+          return `<span class="pill added">＋ 追加: ${escapeHtml(it.name)} (${formatAmount(it.amount)}${escapeHtml(it.unit)})</span>`;
+        }
+        return "";
+      }).join(" ");
+
+      return `
+        <div class="log-item">
+          <div class="log-item-head">
+            <div>
+              <div class="row" style="gap:6px; margin-bottom:4px;">
+                <span class="pill">${escapeHtml(log.mealTime || "夕食")}</span>
+                <span class="pill ok">${escapeHtml(formatAmount(log.servings || 1))}人分</span>
+                <strong>${escapeHtml(log.recipeName)}</strong>
+              </div>
+              ${log.memo ? `<div style="font-size:0.86rem; margin-top:4px;">📝 ${escapeHtml(log.memo)}</div>` : ""}
+              ${diffBadges ? `<div class="row" style="margin-top:6px; gap:4px;">${diffBadges}</div>` : ""}
+            </div>
+            <div class="row" style="gap:4px;">
+              <button class="sm soft" onclick="openRecordModal('${log.id}')">個別修正</button>
+              <button class="sm danger" onclick="deleteLog('${log.id}')">削除</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function changeMonth(delta) {
+      const d = new Date(state.calYear, state.calMonth + delta, 1);
+      state.calYear = d.getFullYear();
+      state.calMonth = d.getMonth();
+      saveState();
+      render();
+    }
+
+    function selectDate(dateStr) {
+      state.selectedDate = dateStr;
+      saveState();
+      render();
+    }
+
+    // ==================== RECORD MODAL (人数・アレンジメモ・増減色分け) ====================
+    let draftRecord = null;
+
+    function openRecordModal(logId = null, presetDate = null) {
+      if (logId) {
+        const existing = state.logs.find((l) => l.id === logId);
+        if (!existing) return;
+        draftRecord = {
+          editingLogId: existing.id,
+          date: existing.date,
+          mealTime: existing.mealTime || "夕食",
+          recipeId: existing.recipeId || "",
+          recipeName: existing.recipeName,
+          baseServings: existing.baseServings || 2,
+          servings: existing.servings || 2,
+          memo: existing.memo || "",
+          items: JSON.parse(JSON.stringify(existing.items || [])),
+          applyStock: false // 個別修正時は二重減算を防ぐためデフォルトOFF（必要なら手動で在庫調整）
+        };
+      } else {
+        const firstRecipe = state.recipes[0] || null;
+        const dateVal = presetDate || state.selectedDate || todayStr();
+        const baseServ = firstRecipe ? (firstRecipe.baseServings || 2) : 2;
+        draftRecord = {
+          editingLogId: null,
+          date: dateVal,
+          mealTime: "夕食",
+          recipeId: firstRecipe ? firstRecipe.id : "",
+          recipeName: firstRecipe ? firstRecipe.name : "",
+          baseServings: baseServ,
+          servings: baseServ,
+          memo: "",
+          items: firstRecipe ? buildItemsFromRecipe(firstRecipe, baseServ, baseServ) : [],
+          applyStock: true
+        };
+      }
+      renderRecordModal();
+      openModal();
+    }
+
+    function buildItemsFromRecipe(recipe, baseServings, targetServings) {
+      const ratio = (Number(targetServings) || 1) / (Number(baseServings) || 1);
+      return (recipe.ingredients || []).map((ing) => {
+        const baseAmt = Number(ing.amount) || 0;
+        const scaled = Math.round(baseAmt * ratio * 100) / 100;
+        return {
+          id: uid("rit"),
+          name: ing.name,
+          unit: ing.unit || "g",
+          category: ing.category || "Other",
+          baseAmount: baseAmt,
+          scaledAmount: scaled,
+          amount: scaled,
+          isExtra: false,
+          diffStatus: "same"
+        };
+      });
+    }
+
+    function computeDiffStatus(item) {
+      if (item.isExtra) return "add";
+      const amt = Number(item.amount) || 0;
+      const base = Number(item.scaledAmount) || 0;
+      if (amt <= 0) return "skip";
+      if (amt > base + 1e-6) return "inc";
+      if (amt < base - 1e-6) return "dec";
+      return "same";
+    }
+
+    function onDraftRecipeChange(recipeId) {
+      const recipe = state.recipes.find((r) => r.id === recipeId);
+      if (!recipe) {
+        draftRecord.recipeId = "";
+        draftRecord.items = [];
+        renderRecordModal();
+        return;
+      }
+      draftRecord.recipeId = recipe.id;
+      draftRecord.recipeName = recipe.name;
+      draftRecord.baseServings = recipe.baseServings || 2;
+      draftRecord.servings = recipe.baseServings || 2;
+      draftRecord.items = buildItemsFromRecipe(recipe, draftRecord.baseServings, draftRecord.servings);
+      renderRecordModal();
+    }
+
+    function onDraftServingsChange(newServings) {
+      const s = Math.max(0.5, Number(newServings) || 1);
+      const prevRatio = (Number(draftRecord.servings) || 1) / (Number(draftRecord.baseServings) || 1);
+      const nextRatio = s / (Number(draftRecord.baseServings) || 1);
+
+      draftRecord.servings = s;
+      draftRecord.items = draftRecord.items.map((it) => {
+        if (it.isExtra) return it;
+        const nextScaled = Math.round((Number(it.baseAmount) || 0) * nextRatio * 100) / 100;
+        // ユーザーが手動で増減していなければ、新しい人数換算量に追従
+        const wasManuallyAdjusted = Math.abs((Number(it.amount) || 0) - (Number(it.scaledAmount) || 0)) > 1e-6;
+        const nextAmt = wasManuallyAdjusted
+          ? Math.round(((Number(it.amount) || 0) / (prevRatio || 1)) * nextRatio * 100) / 100
+          : nextScaled;
+        const updated = { ...it, scaledAmount: nextScaled, amount: nextAmt };
+        updated.diffStatus = computeDiffStatus(updated);
+        return updated;
+      });
+      renderRecordModal();
+    }
+
+    function onDraftItemAmountChange(itemId, val) {
+      const it = draftRecord.items.find((x) => x.id === itemId);
+      if (!it) return;
+      it.amount = Math.max(0, Number(val) || 0);
+      it.diffStatus = computeDiffStatus(it);
+      renderRecordModal();
+    }
+
+    function onDraftItemUnitChange(itemId, unit) {
+      const it = draftRecord.items.find((x) => x.id === itemId);
+      if (!it) return;
+      it.unit = unit;
+      renderRecordModal();
+    }
+
+    function toggleSkipDraftItem(itemId) {
+      const it = draftRecord.items.find((x) => x.id === itemId);
+      if (!it) return;
+      if (it.isExtra) {
+        draftRecord.items = draftRecord.items.filter((x) => x.id !== itemId);
+      } else if ((Number(it.amount) || 0) <= 0) {
+        it.amount = it.scaledAmount > 0 ? it.scaledAmount : (it.baseAmount || 1);
+        it.diffStatus = computeDiffStatus(it);
+      } else {
+        it.amount = 0;
+        it.diffStatus = "skip";
+      }
+      renderRecordModal();
+    }
+
+    function addExtraDraftItem() {
+      const nameEl = document.getElementById("extra-ing-name");
+      const amtEl = document.getElementById("extra-ing-amt");
+      const unitEl = document.getElementById("extra-ing-unit");
+      const catEl = document.getElementById("extra-ing-cat");
+
+      const name = (nameEl.value || "").trim();
+      if (!name) {
+        showToast("追加する食材名を入れてね");
+        return;
+      }
+      const est = findEstimate(name);
+      const amt = Number(amtEl.value) > 0 ? Number(amtEl.value) : (est ? est.qty : 1);
+      const unit = unitEl.value || (est ? est.unit : "g");
+      const category = catEl.value || (est ? est.category : "Other");
+
+      draftRecord.items.push({
+        id: uid("rit"),
+        name,
+        amount: amt,
+        unit,
+        category,
+        baseAmount: 0,
+        scaledAmount: 0,
+        isExtra: true,
+        diffStatus: "add"
+      });
+      nameEl.value = "";
+      amtEl.value = "";
+      renderRecordModal();
+    }
+
+    function onExtraNameAutofill(name) {
+      const est = findEstimate(name);
+      if (!est) return;
+      const amtEl = document.getElementById("extra-ing-amt");
+      const unitEl = document.getElementById("extra-ing-unit");
+      const catEl = document.getElementById("extra-ing-cat");
+      if (amtEl && !amtEl.value) amtEl.value = est.qty;
+      if (unitEl) unitEl.value = est.unit;
+      if (catEl) catEl.value = est.category;
+    }
+
+    function renderRecordModal() {
+      const d = draftRecord;
+      const recipeOptions = state.recipes.map((r) =>
+        `<option value="${r.id}" ${d.recipeId === r.id ? "selected" : ""}>${escapeHtml(r.name)}（基準${r.baseServings || 2}人分）</option>`
+      ).join("");
+
+      const itemsHtml = (d.items || []).map((it) => {
+        const status = it.diffStatus || computeDiffStatus(it);
+        let badge = `<span class="pill muted-pill">変更なし</span>`;
+        if (status === "inc") badge = `<span class="pill info">▲ 増量（元 ${formatAmount(it.scaledAmount)}${escapeHtml(it.unit)}）</span>`;
+        if (status === "dec") badge = `<span class="pill warn">▼ 減量（元 ${formatAmount(it.scaledAmount)}${escapeHtml(it.unit)}）</span>`;
+        if (status === "skip") badge = `<span class="pill muted-pill">✕ 使わない（元 ${formatAmount(it.scaledAmount)}${escapeHtml(it.unit)}）</span>`;
+        if (status === "add") badge = `<span class="pill added">＋ 追加材料</span>`;
+
+        const unitOpts = UNITS.map((u) => `<option value="${u}" ${it.unit === u ? "selected" : ""}>${u}</option>`).join("");
+
+        return `
+          <div class="ing-adjust-row status-${status}">
+            <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+              <strong class="${status === "skip" ? "ing-name-strike" : ""}">${escapeHtml(it.name)}</strong>
+              ${badge}
+            </div>
+            <div class="row" style="gap:6px;">
+              <input type="number" step="any" min="0" value="${it.amount}" style="width:92px;"
+                onchange="onDraftItemAmountChange('${it.id}', this.value)" />
+              <select style="width:96px;" onchange="onDraftItemUnitChange('${it.id}', this.value)">
+                ${unitOpts}
+              </select>
+              <button type="button" class="sm ${status === "skip" ? "soft" : ""}" onclick="toggleSkipDraftItem('${it.id}')">
+                ${it.isExtra ? "削除" : (status === "skip" ? "戻す" : "使わない")}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const addUnitOpts = UNITS.map((u) => `<option value="${u}">${u}</option>`).join("");
+      const addCatOpts = CATEGORIES.map((c) => `<option value="${c}">${CATEGORY_JA[c]}</option>`).join("");
+
+      document.getElementById("modal-sheet").innerHTML = `
+        <div class="modal-head">
+          <strong>${d.editingLogId ? "記録の個別修正" : "作った記録をつける"}</strong>
+          <button class="sm" onclick="closeModal()">✕</button>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:10px;">
+          <div>
+            <label class="field-label">日付</label>
+            <input type="date" value="${escapeHtml(d.date)}" onchange="draftRecord.date = this.value" />
+          </div>
+          <div>
+            <label class="field-label">時間帯</label>
+            <select onchange="draftRecord.mealTime = this.value">
+              ${["朝食", "昼食", "夕食", "おやつ・夜食"].map((m) =>
+                `<option value="${m}" ${d.mealTime === m ? "selected" : ""}>${m}</option>`
+              ).join("")}
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:10px;">
+          <div>
+            <label class="field-label">レシピから選ぶ</label>
+            <select onchange="onDraftRecipeChange(this.value)">
+              <option value="">（自由入力 / レシピなし）</option>
+              ${recipeOptions}
+            </select>
+          </div>
+          <div>
+            <label class="field-label">何人分？（倍率連動）</label>
+            <div class="row" style="gap:4px;">
+              ${[1, 2, 3, 4].map((num) =>
+                `<button type="button" class="sm ${Number(d.servings) === num ? "primary" : ""}" onclick="onDraftServingsChange(${num})">${num}人分</button>`
+              ).join("")}
+              <input type="number" step="0.5" min="0.5" value="${d.servings}" style="width:70px;"
+                onchange="onDraftServingsChange(this.value)" />
+            </div>
+          </div>
+        </div>
+
+        ${!d.recipeId ? `
+          <div style="margin-bottom:10px;">
+            <label class="field-label">料理名</label>
+            <input type="text" placeholder="例：冷蔵庫整理の野菜炒め" value="${escapeHtml(d.recipeName)}"
+              oninput="draftRecord.recipeName = this.value" />
+          </div>
+        ` : ""}
+
+        <div style="margin-bottom:12px;">
+          <label class="field-label">アレンジメモ</label>
+          <textarea rows="2" placeholder="例：ピーマン足した、しょうゆ少し控えめ、子ども用に甘め"
+            oninput="draftRecord.memo = this.value">${escapeHtml(d.memo)}</textarea>
+        </div>
+
+        <div class="card" style="padding:11px; margin-bottom:12px;">
+          <div class="card-header" style="margin-bottom:8px;">
+            <span class="card-title">材料の調整（色分け表示）</span>
+            <span class="muted">増量・減量・追加・不使用が色分けされます</span>
+          </div>
+          ${itemsHtml || `<p class="muted">レシピを選ぶか、下で材料を追加できます。</p>`}
+
+          <div style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border);">
+            <label class="field-label">その日だけの追加材料</label>
+            <div class="row" style="gap:6px;">
+              <input id="extra-ing-name" type="text" placeholder="食材名（例：たまねぎ）" style="flex:1; min-width:120px;"
+                oninput="onExtraNameAutofill(this.value)" />
+              <input id="extra-ing-amt" type="number" step="any" min="0" placeholder="量" style="width:76px;" />
+              <select id="extra-ing-unit" style="width:92px;">${addUnitOpts}</select>
+              <select id="extra-ing-cat" style="width:105px;">${addCatOpts}</select>
+              <button type="button" class="sm soft" onclick="addExtraDraftItem()">追加</button>
+            </div>
+          </div>
+        </div>
+
+        ${!d.editingLogId ? `
+          <label class="row" style="margin-bottom:14px; font-size:0.86rem;">
+            <input type="checkbox" style="width:auto;" ${d.applyStock ? "checked" : ""}
+              onchange="draftRecord.applyStock = this.checked" />
+            <span>使った材料を在庫から自動で減らす（不使用は除く・追加分も減算）</span>
+          </label>
+        ` : ""}
+
+        <div class="row" style="justify-content:flex-end;">
+          <button type="button" onclick="closeModal()">キャンセル</button>
+          <button type="button" class="primary" onclick="saveDraftRecord()">保存する</button>
+        </div>
+      `;
+    }
+
+    function saveDraftRecord() {
+      const d = draftRecord;
+      const name = (d.recipeName || "").trim();
+      if (!name) {
+        showToast("レシピまたは料理名を選んでね");
+        return;
+      }
+
+      const finalItems = (d.items || []).map((it) => ({
+        ...it,
+        diffStatus: computeDiffStatus(it)
+      }));
+
+      if (d.editingLogId) {
+        const idx = state.logs.findIndex((l) => l.id === d.editingLogId);
+        if (idx !== -1) {
+          state.logs[idx] = {
+            ...state.logs[idx],
+            date: d.date,
+            mealTime: d.mealTime,
+            recipeId: d.recipeId,
+            recipeName: name,
+            baseServings: d.baseServings,
+            servings: d.servings,
+            memo: d.memo,
+            items: finalItems
+          };
+        }
+        showToast("記録を修正しました");
+      } else {
+        state.logs.unshift({
+          id: uid("log"),
+          date: d.date,
+          mealTime: d.mealTime,
+          recipeId: d.recipeId,
+          recipeName: name,
+          baseServings: d.baseServings,
+          servings: d.servings,
+          memo: d.memo,
+          items: finalItems
+        });
+
+        if (d.applyStock) {
+          deductStockForItems(finalItems);
+        }
+        showToast("作った記録を保存しました");
+      }
+
+      state.selectedDate = d.date;
+      saveState();
+      closeModal();
+      render();
+    }
+
+    function deductStockForItems(items) {
+      for (const it of items) {
+        const usedAmt = Number(it.amount) || 0;
+        if (usedAmt <= 0 || it.diffStatus === "skip") continue;
+
+        const stockEntry = state.stock.find(
+          (s) => s.name.trim().toLowerCase() === it.name.trim().toLowerCase()
+        );
+        if (!stockEntry) continue;
+
+        const converted = convertUnit(usedAmt, it.unit, stockEntry.unit);
+        const deductAmt = converted !== null ? converted : usedAmt;
+        stockEntry.amount = Math.max(0, Math.round(((Number(stockEntry.amount) || 0) - deductAmt) * 100) / 100);
+      }
+    }
+
+    function deleteLog(logId) {
+      state.logs = state.logs.filter((l) => l.id !== logId);
+      saveState();
+      render();
+      showToast("記録を削除しました");
+    }
+
+    // ==================== RECIPE TAB ====================
+    let draftRecipeIngredients = [];
+
+    function renderRecipeTab() {
+      return `
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">レシピ登録</h2>
+          </div>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <div>
+              <label class="field-label">レシピ名</label>
+              <input id="rec-name" type="text" placeholder="例：肉じゃが" />
+            </div>
+            <div>
+              <label class="field-label">基準人数</label>
+              <input id="rec-servings" type="number" min="0.5" step="0.5" value="2" />
+            </div>
+          </div>
+
+          <label class="field-label">材料を追加（入力時に目安を自動提案・変更OK）</label>
+          <div class="row" style="gap:6px; margin-bottom:8px;">
+            <input id="rec-ing-name" type="text" placeholder="食材名（例：にんじん）" style="flex:1; min-width:120px;"
+              oninput="autofillRecipeIng(this.value)" />
+            <input id="rec-ing-amt" type="number" step="any" min="0" placeholder="量" style="width:76px;" />
+            <select id="rec-ing-unit" style="width:92px;">
+              ${UNITS.map((u) => `<option value="${u}">${u}</option>`).join("")}
+            </select>
+            <select id="rec-ing-cat" style="width:105px;">
+              ${CATEGORIES.map((c) => `<option value="${c}">${CATEGORY_JA[c]}</option>`).join("")}
+            </select>
+            <button type="button" class="sm soft" onclick="addRecipeDraftIngredient()">＋ 材料</button>
+          </div>
+
+          <div id="rec-draft-ings" style="margin-bottom:10px;">
+            ${renderRecipeDraftIngs()}
+          </div>
+
+          <button type="button" class="primary" onclick="saveNewRecipe()">レシピを保存</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">登録済みレシピ（${state.recipes.length}件）</h2>
+          </div>
+          ${state.recipes.map((r) => `
+            <div class="log-item">
+              <div class="log-item-head">
+                <div>
+                  <strong>${escapeHtml(r.name)}</strong>
+                  <span class="pill" style="margin-left:6px;">${escapeHtml(String(r.baseServings || 2))}人分</span>
+                  <div class="muted" style="margin-top:4px;">
+                    ${(r.ingredients || []).map((i) => `${escapeHtml(i.name)} ${formatAmount(i.amount)}${escapeHtml(i.unit)}`).join(" / ")}
+                  </div>
+                </div>
+                <div class="row" style="gap:4px;">
+                  <button class="sm soft" onclick="sendMissingToShopping('${r.id}')">足りない分を買い物へ</button>
+                  <button class="sm danger" onclick="deleteRecipe('${r.id}')">削除</button>
+                </div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function autofillRecipeIng(name) {
+      const est = findEstimate(name);
+      if (!est) return;
+      const amtEl = document.getElementById("rec-ing-amt");
+      const unitEl = document.getElementById("rec-ing-unit");
+      const catEl = document.getElementById("rec-ing-cat");
+      if (amtEl && !amtEl.value) amtEl.value = est.qty;
+      if (unitEl) unitEl.value = est.unit;
+      if (catEl) catEl.value = est.category;
+    }
+
+    function addRecipeDraftIngredient() {
+      const nameEl = document.getElementById("rec-ing-name");
+      const amtEl = document.getElementById("rec-ing-amt");
+      const unitEl = document.getElementById("rec-ing-unit");
+      const catEl = document.getElementById("rec-ing-cat");
+
+      const name = (nameEl.value || "").trim();
+      if (!name) {
+        showToast("食材名を入れてね");
+        return;
+      }
+      const amt = Number(amtEl.value) > 0 ? Number(amtEl.value) : 1;
+      draftRecipeIngredients.push({
+        id: uid("ring"),
+        name,
+        amount: amt,
+        unit: unitEl.value || "g",
+        category: catEl.value || "Other"
+      });
+      nameEl.value = "";
+      amtEl.value = "";
+      document.getElementById("rec-draft-ings").innerHTML = renderRecipeDraftIngs();
+    }
+
+    function renderRecipeDraftIngs() {
+      if (!draftRecipeIngredients.length) {
+        return `<div class="muted">材料リストは空です</div>`;
+      }
+      return draftRecipeIngredients.map((i, idx) => `
+        <span class="pill" style="margin:2px;">
+          ${escapeHtml(i.name)} ${formatAmount(i.amount)}${escapeHtml(i.unit)}（${CATEGORY_JA[i.category] || i.category}）
+          <button type="button" class="sm" style="padding:0 4px; margin-left:2px; border:none; background:transparent;"
+            onclick="removeRecipeDraftIng(${idx})">✕</button>
+        </span>
+      `).join("");
+    }
+
+    function removeRecipeDraftIng(idx) {
+      draftRecipeIngredients.splice(idx, 1);
+      document.getElementById("rec-draft-ings").innerHTML = renderRecipeDraftIngs();
+    }
+
+    function saveNewRecipe() {
+      const name = (document.getElementById("rec-name").value || "").trim();
+      const baseServings = Math.max(0.5, Number(document.getElementById("rec-servings").value) || 2);
+      if (!name) {
+        showToast("レシピ名を入れてね");
+        return;
+      }
+      if (!draftRecipeIngredients.length) {
+        showToast("材料を1つ以上追加してね");
+        return;
+      }
+      state.recipes.unshift({
+        id: uid("rec"),
+        name,
+        baseServings,
+        ingredients: [...draftRecipeIngredients]
+      });
+      draftRecipeIngredients = [];
+      saveState();
+      render();
+      showToast("レシピを保存しました");
+    }
+
+    function deleteRecipe(id) {
+      state.recipes = state.recipes.filter((r) => r.id !== id);
+      saveState();
+      render();
+      showToast("レシピを削除しました");
+    }
+
+    function sendMissingToShopping(recipeId) {
+      const rec = state.recipes.find((r) => r.id === recipeId);
+      if (!rec) return;
+      let addedCount = 0;
+
+      for (const ing of rec.ingredients || []) {
+        const needed = Number(ing.amount) || 0;
+        if (needed <= 0) continue;
+
+        const st = state.stock.find((s) => s.name.trim().toLowerCase() === ing.name.trim().toLowerCase());
+        let have = 0;
+        let outUnit = ing.unit || "g";
+
+        if (st) {
+          const conv = convertUnit(st.amount, st.unit, ing.unit);
+          have = conv !== null ? conv : (Number(st.amount) || 0);
+        }
+
+        const missing = Math.round((needed - have) * 100) / 100;
+        if (missing > 0) {
+          state.shopping.push({
+            id: uid("sh"),
+            name: ing.name,
+            amount: missing,
+            unit: outUnit,
+            category: ing.category || "Other",
+            checked: false
+          });
+          addedCount++;
+        }
+      }
+
+      saveState();
+      if (addedCount > 0) {
+        showToast(`足りない材料${addedCount}件を買い物リストに追加しました`);
+        switchTab("shopping");
+      } else {
+        showToast("在庫が足りているので追加するものはありませんでした");
+      }
+    }
+
+    // ==================== CATEGORY TAB (中央タブ: カテゴリー別一覧＆並び順設定) ====================
+    function renderCategoryTab() {
+      const grouped = {};
+      for (const c of state.shoppingSortOrder) {
+        grouped[c] = [];
+      }
+      for (const s of state.stock) {
+        const cat = CATEGORIES.includes(s.category) ? s.category : "Other";
+        if (!grouped[cat]) grouped[cat] = [];
+        grouped[cat].push(s);
+      }
+
+      return `
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">カテゴリー別 在庫一覧</h2>
+            <button class="sm soft" onclick="openSortOrderModal()">買い物並び順設定</button>
+          </div>
+          ${state.shoppingSortOrder.map((cat) => {
+            const items = grouped[cat] || [];
+            return `
+              <div class="cat-group-title">${CATEGORY_JA[cat] || cat}（${items.length}件）</div>
+              ${items.length === 0
+                ? `<div class="muted" style="padding-left:8px; margin-bottom:6px;">登録なし</div>`
+                : items.map((s) => `
+                  <div class="list-row">
+                    <div>
+                      <strong>${escapeHtml(s.name)}</strong>
+                      <span class="pill" style="margin-left:6px;">${formatAmount(s.amount)} ${escapeHtml(s.unit)}</span>
+                    </div>
+                    <button class="sm" onclick="openStockEditModal('${s.id}')">残量・単位変更</button>
+                  </div>
+                `).join("")
+              }
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    function openSortOrderModal() {
+      const order = [...state.shoppingSortOrder];
+      document.getElementById("modal-sheet").innerHTML = `
+        <div class="modal-head">
+          <strong>買い物リストのカテゴリー並び順設定</strong>
+          <button class="sm" onclick="closeModal()">✕</button>
+        </div>
+        <p class="muted" style="margin-top:0;">上から順に買い物リストに表示されます。</p>
+        ${order.map((cat, idx) => `
+          <div class="list-row">
+            <strong>${idx + 1}. ${CATEGORY_JA[cat] || cat}</strong>
+            <div class="row" style="gap:4px;">
+              <button class="sm" ${idx === 0 ? "disabled" : ""} onclick="moveSortCategory(${idx}, -1)">▲</button>
+              <button class="sm" ${idx === order.length - 1 ? "disabled" : ""} onclick="moveSortCategory(${idx}, 1)">▼</button>
+            </div>
+          </div>
+        `).join("")}
+        <div class="row" style="justify-content:flex-end; margin-top:10px;">
+          <button class="primary" onclick="closeModal(); render();">完了</button>
+        </div>
+      `;
+      openModal();
+    }
+
+    function moveSortCategory(idx, delta) {
+      const target = idx + delta;
+      if (target < 0 || target >= state.shoppingSortOrder.length) return;
+      const arr = state.shoppingSortOrder;
+      [arr[idx], arr[target]] = [arr[target], arr[idx]];
+      saveState();
+      openSortOrderModal();
+    }
+
+    // ==================== SHOPPING TAB ====================
+    function renderShoppingTab() {
+      const unitOpts = UNITS.map((u) => `<option value="${u}">${u}</option>`).join("");
+      const catOpts = state.shoppingSortOrder.map((c) => `<option value="${c}">${CATEGORY_JA[c] || c}</option>`).join("");
+
+      const grouped = {};
+      for (const c of state.shoppingSortOrder) {
+        grouped[c] = [];
+      }
+      for (const item of state.shopping) {
+        const cat = state.shoppingSortOrder.includes(item.category) ? item.category : "Other";
+        if (!grouped[cat]) grouped[cat] = [];
+        grouped[cat].push(item);
+      }
+
+      const sectionsHtml = state.shoppingSortOrder.map((cat) => {
+        const list = grouped[cat] || [];
+        if (!list.length) return "";
+        return `
+          <div class="cat-group-title">${CATEGORY_JA[cat] || cat}</div>
+          ${list.map((it) => `
+            <div class="list-row ${it.checked ? "checked-item" : ""}">
+              <label class="row" style="flex:1; gap:8px; margin:0;">
+                <input type="checkbox" style="width:auto;" ${it.checked ? "checked" : ""}
+                  onchange="toggleShoppingCheck('${it.id}')" />
+                <span class="item-main-text">
+                  <strong>${escapeHtml(it.name)}</strong>
+                  <span class="muted">${formatAmount(it.amount)} ${escapeHtml(it.unit)}</span>
+                </span>
+              </label>
+              <div class="row" style="gap:4px;">
+                <select style="width:84px; padding:4px 6px; font-size:0.78rem;"
+                  onchange="changeShoppingUnit('${it.id}', this.value)">
+                  ${UNITS.map((u) => `<option value="${u}" ${it.unit === u ? "selected" : ""}>${u}</option>`).join("")}
+                </select>
+                <button class="sm danger" onclick="deleteShoppingItem('${it.id}')">✕</button>
+              </div>
+            </div>
+          `).join("")}
+        `;
+      }).join("");
+
+      return `
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">買い物リストに追加</h2>
+            <button class="sm soft" onclick="openSortOrderModal()">並び順設定</button>
+          </div>
+          <div class="row" style="gap:6px;">
+            <input id="shop-name" type="text" placeholder="食材名（例：牛乳）" style="flex:1; min-width:120px;"
+              oninput="autofillShopping(this.value)" />
+            <input id="shop-amt" type="number" step="any" min="0" placeholder="量" style="width:76px;" />
+            <select id="shop-unit" style="width:92px;">${unitOpts}</select>
+            <select id="shop-cat" style="width:105px;">${catOpts}</select>
+            <button type="button" class="primary sm" onclick="addShoppingItem()">追加</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">買うもの一覧（${state.shopping.length}件）</h2>
+            <div class="row" style="gap:4px;">
+              <button class="sm soft" onclick="moveCheckedToStock()">チェック済みを在庫へ</button>
+              <button class="sm" onclick="clearCheckedShopping()">完了済みを消す</button>
+            </div>
+          </div>
+          ${sectionsHtml || `<p class="muted">買い物リストは空です。</p>`}
+        </div>
+      `;
+    }
+
+    function autofillShopping(name) {
+      const est = findEstimate(name);
+      if (!est) return;
+      const amtEl = document.getElementById("shop-amt");
+      const unitEl = document.getElementById("shop-unit");
+      const catEl = document.getElementById("shop-cat");
+      if (amtEl && !amtEl.value) amtEl.value = est.qty;
+      if (unitEl) unitEl.value = est.unit;
+      if (catEl && state.shoppingSortOrder.includes(est.category)) catEl.value = est.category;
+    }
+
+    function addShoppingItem() {
+      const nameEl = document.getElementById("shop-name");
+      const amtEl = document.getElementById("shop-amt");
+      const unitEl = document.getElementById("shop-unit");
+      const catEl = document.getElementById("shop-cat");
+
+      const name = (nameEl.value || "").trim();
+      if (!name) {
+        showToast("買うものを入れてね");
+        return;
+      }
+      const amt = Number(amtEl.value) > 0 ? Number(amtEl.value) : 1;
+      state.shopping.push({
+        id: uid("sh"),
+        name,
+        amount: amt,
+        unit: unitEl.value || "g",
+        category: catEl.value || "Other",
+        checked: false
+      });
+      nameEl.value = "";
+      amtEl.value = "";
+      saveState();
+      render();
+      showToast("買い物リストに追加しました");
+    }
+
+    function toggleShoppingCheck(id) {
+      const item = state.shopping.find((i) => i.id === id);
+      if (!item) return;
+      item.checked = !item.checked;
+      saveState();
+      render();
+    }
+
+    function changeShoppingUnit(id, unit) {
+      const item = state.shopping.find((i) => i.id === id);
+      if (!item) return;
+      item.unit = unit;
+      saveState();
+      render();
+    }
+
+    function deleteShoppingItem(id) {
+      state.shopping = state.shopping.filter((i) => i.id !== id);
+      saveState();
+      render();
+    }
+
+    function clearCheckedShopping() {
+      state.shopping = state.shopping.filter((i) => !i.checked);
+      saveState();
+      render();
+      showToast("チェック済みを削除しました");
+    }
+
+    function moveCheckedToStock() {
+      const checkedItems = state.shopping.filter((i) => i.checked);
+      if (!checkedItems.length) {
+        showToast("在庫に移す項目にチェックを入れてね");
+        return;
+      }
+      for (const item of checkedItems) {
+        const existing = state.stock.find(
+          (s) => s.name.trim().toLowerCase() === item.name.trim().toLowerCase()
+        );
+        if (existing) {
+          const conv = convertUnit(item.amount, item.unit, existing.unit);
+          const addAmt = conv !== null ? conv : (Number(item.amount) || 0);
+          existing.amount = Math.round(((Number(existing.amount) || 0) + addAmt) * 100) / 100;
+        } else {
+          state.stock.push({
+            id: uid("st"),
+            name: item.name,
+            amount: Number(item.amount) || 0,
+            unit: item.unit || "g",
+            category: item.category || "Other"
+          });
+        }
+      }
+      state.shopping = state.shopping.filter((i) => !i.checked);
+      saveState();
+      render();
+      showToast(`${checkedItems.length}件を在庫に追加しました`);
+    }
+
+    // ==================== STOCK TAB ====================
+    function renderStockTab() {
+      const unitOpts = UNITS.map((u) => `<option value="${u}">${u}</option>`).join("");
+      const catOpts = CATEGORIES.map((c) => `<option value="${c}">${CATEGORY_JA[c] || c}</option>`).join("");
+
+      return `
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">在庫を追加・残量入力</h2>
+            <span class="muted">目安自動提案・単位選択OK</span>
+          </div>
+          <div class="row" style="gap:6px;">
+            <input id="stock-name" type="text" placeholder="食材名（例：玉ねぎ）" style="flex:1; min-width:120px;"
+              oninput="autofillStock(this.value)" />
+            <input id="stock-amt" type="number" step="any" min="0" placeholder="残量" style="width:76px;" />
+            <select id="stock-unit" style="width:92px;">${unitOpts}</select>
+            <select id="stock-cat" style="width:105px;">${catOpts}</select>
+            <button type="button" class="primary sm" onclick="addStockItem()">登録</button>
+          </div>
+          <div class="muted" style="margin-top:6px;">
+            ※ 共通換算補助：1kg = 1,000g / 1L = 1,000ml（異なる単位の計算時も基準単位に合わせて調整できます）
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">現在の在庫（${state.stock.length}件）</h2>
+          </div>
+          ${state.stock.length === 0
+            ? `<p class="muted">在庫データがありません。</p>`
+            : state.stock.map((s) => `
+              <div class="list-row">
+                <div>
+                  <strong>${escapeHtml(s.name)}</strong>
+                  <span class="pill" style="margin-left:6px;">${CATEGORY_JA[s.category] || s.category}</span>
+                  <div class="muted" style="margin-top:2px;">
+                    残量: <strong>${formatAmount(s.amount)}</strong> ${escapeHtml(s.unit)}
+                  </div>
+                </div>
+                <div class="row" style="gap:4px;">
+                  <button class="sm" onclick="adjustStockQuick('${s.id}', -1)">-1</button>
+                  <button class="sm" onclick="adjustStockQuick('${s.id}', 1)">+1</button>
+                  <button class="sm soft" onclick="openStockEditModal('${s.id}')">編集</button>
+                  <button class="sm danger" onclick="deleteStockItem('${s.id}')">削除</button>
+                </div>
+              </div>
+            `).join("")
+          }
+        </div>
+      `;
+    }
+
+    function autofillStock(name) {
+      const est = findEstimate(name);
+      if (!est) return;
+      const amtEl = document.getElementById("stock-amt");
+      const unitEl = document.getElementById("stock-unit");
+      const catEl = document.getElementById("stock-cat");
+      if (amtEl && !amtEl.value) amtEl.value = est.qty;
+      if (unitEl) unitEl.value = est.unit;
+      if (catEl) catEl.value = est.category;
+    }
+
+    function addStockItem() {
+      const nameEl = document.getElementById("stock-name");
+      const amtEl = document.getElementById("stock-amt");
+      const unitEl = document.getElementById("stock-unit");
+      const catEl = document.getElementById("stock-cat");
+
+      const name = (nameEl.value || "").trim();
+      if (!name) {
+        showToast("食材名を入れてね");
+        return;
+      }
+      const amt = Math.max(0, Number(amtEl.value) || 0);
+      const unit = unitEl.value || "g";
+      const category = catEl.value || "Other";
+
+      const existing = state.stock.find((s) => s.name.trim().toLowerCase() === name.toLowerCase());
+      if (existing) {
+        const conv = convertUnit(amt, unit, existing.unit);
+        const addAmt = conv !== null ? conv : amt;
+        existing.amount = Math.round(((Number(existing.amount) || 0) + addAmt) * 100) / 100;
+        existing.category = category;
+        showToast(`${name} の在庫を更新しました`);
+      } else {
+        state.stock.push({
+          id: uid("st"),
+          name,
+          amount: amt,
+          unit,
+          category
+        });
+        showToast("在庫を追加しました");
+      }
+
+      nameEl.value = "";
+      amtEl.value = "";
+      saveState();
+      render();
+    }
+
+    function adjustStockQuick(id, delta) {
+      const s = state.stock.find((x) => x.id === id);
+      if (!s) return;
+      s.amount = Math.max(0, Math.round(((Number(s.amount) || 0) + delta) * 100) / 100);
+      saveState();
+      render();
+    }
+
+    function openStockEditModal(id) {
+      const s = state.stock.find((x) => x.id === id);
+      if (!s) return;
+      document.getElementById("modal-sheet").innerHTML = `
+        <div class="modal-head">
+          <strong>在庫の残量・単位編集</strong>
+          <button class="sm" onclick="closeModal()">✕</button>
+        </div>
+        <div style="margin-bottom:10px;">
+          <label class="field-label">食材名</label>
+          <input id="edit-st-name" type="text" value="${escapeHtml(s.name)}" />
+        </div>
+        <div class="grid-3" style="margin-bottom:14px;">
+          <div>
+            <label class="field-label">残量</label>
+            <input id="edit-st-amt" type="number" step="any" min="0" value="${s.amount}" />
+          </div>
+          <div>
+            <label class="field-label">単位</label>
+            <select id="edit-st-unit">
+              ${UNITS.map((u) => `<option value="${u}" ${s.unit === u ? "selected" : ""}>${u}</option>`).join("")}
+            </select>
+          </div>
+          <div>
+            <label class="field-label">カテゴリー</label>
+            <select id="edit-st-cat">
+              ${CATEGORIES.map((c) => `<option value="${c}" ${s.category === c ? "selected" : ""}>${CATEGORY_JA[c] || c}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <div class="row" style="justify-content:flex-end;">
+          <button onclick="closeModal()">キャンセル</button>
+          <button class="primary" onclick="saveStockEdit('${s.id}')">保存</button>
+        </div>
+      `;
+      openModal();
+    }
+
+    function saveStockEdit(id) {
+      const s = state.stock.find((x) => x.id === id);
+      if (!s) return;
+      const name = (document.getElementById("edit-st-name").value || "").trim();
+      if (!name) {
+        showToast("食材名を入れてね");
+        return;
+      }
+      s.name = name;
+      s.amount = Math.max(0, Number(document.getElementById("edit-st-amt").value) || 0);
+      s.unit = document.getElementById("edit-st-unit").value;
+      s.category = document.getElementById("edit-st-cat").value;
+      saveState();
+      closeModal();
+      render();
+      showToast("在庫を更新しました");
+    }
+
+    function deleteStockItem(id) {
+      state.stock = state.stock.filter((x) => x.id !== id);
+      saveState();
+      render();
+      showToast("在庫を削除しました");
+    }
+
+    // ==================== BACKUP / RESTORE ====================
+    function openBackupModal() {
+      const jsonStr = JSON.stringify(state, null, 2);
+      document.getElementById("modal-sheet").innerHTML = `
+        <div class="modal-head">
+          <strong>データバックアップ・復元</strong>
+          <button class="sm" onclick="closeModal()">✕</button>
+        </div>
+        <p class="muted" style="margin-top:0;">
+          データは端末内（localStorage）に保存されています。コピーしてメモなどに控えておくと安心です。
+        </p>
+        <textarea id="backup-area" rows="8" style="font-family:monospace; font-size:0.76rem; margin-bottom:10px;">${escapeHtml(jsonStr)}</textarea>
+        <div class="row" style="justify-content:space-between;">
+          <button class="sm soft" onclick="copyBackup()">JSONをコピー</button>
+          <div class="row" style="gap:6px;">
+            <button class="sm" onclick="restoreBackup()">テキストから復元</button>
+            <button class="sm primary" onclick="closeModal()">閉じる</button>
+          </div>
+        </div>
+      `;
+      openModal();
+    }
+
+    function copyBackup() {
+      const ta = document.getElementById("backup-area");
+      if (!ta) return;
+      ta.select();
+      navigator.clipboard?.writeText(ta.value).then(
+        () => showToast("バックアップJSONをコピーしました"),
+        () => {
+          document.execCommand("copy");
+          showToast("コピーしました");
+        }
+      );
+    }
+
+    function restoreBackup() {
+      const ta = document.getElementById("backup-area");
+      if (!ta) return;
+      try {
+        const parsed = JSON.parse(ta.value);
+        state = { ...defaultState(), ...parsed };
+        saveState();
+        closeModal();
+        render();
+        showToast("データを復元しました");
+      } catch (e) {
+        showToast("JSONの形式が正しくありません");
+      }
+    }
+
+    // ==================== MODAL & UTILS ====================
+    function openModal() {
+      document.getElementById("modal-backdrop").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("modal-backdrop").classList.remove("open");
+      draftRecord = null;
+    }
+
+    function handleBackdropClick(e) {
+      if (e.target.id === "modal-backdrop") {
+        closeModal();
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    render();
+  </script>
 </body>
 </html>
