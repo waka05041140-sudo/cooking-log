@@ -45,7 +45,7 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
-      padding-bottom: calc(88px + env(safe-area-inset-bottom));
+      padding-bottom: calc(92px + env(safe-area-inset-bottom));
     }
 
     header.app-header {
@@ -251,6 +251,24 @@
       color: #fff;
     }
 
+    .menu-choice-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      background: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .menu-choice-card:active {
+      transform: scale(0.99);
+    }
+
     .thumb-img {
       width: 100%;
       max-height: 220px;
@@ -262,7 +280,7 @@
 
     .large-photo {
       width: 100%;
-      max-height: 360px;
+      max-height: 300px;
       object-fit: contain;
       background: #f5f5f4;
       border-radius: 14px;
@@ -383,7 +401,6 @@
       gap: 8px;
     }
 
-    /* Ingredient diff cards in record modal */
     .ing-adjust-row {
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -495,15 +512,17 @@
       background: var(--surface-2);
     }
 
-    /* Modal */
+    /* Modal (少し上寄せ＆下部余裕を確保して押しやすく) */
     .modal-backdrop {
       position: fixed;
       inset: 0;
       z-index: 50;
       background: rgba(28, 25, 23, 0.45);
       display: none;
-      align-items: flex-end;
+      align-items: flex-start;
       justify-content: center;
+      padding: 20px 12px 84px;
+      overflow-y: auto;
     }
 
     .modal-backdrop.open {
@@ -513,7 +532,7 @@
     @media (min-width: 600px) {
       .modal-backdrop {
         align-items: center;
-        padding: 16px;
+        padding: 24px;
       }
     }
 
@@ -521,17 +540,11 @@
       background: var(--bg);
       width: 100%;
       max-width: 640px;
-      max-height: 90vh;
+      max-height: calc(100vh - 108px);
       overflow-y: auto;
-      border-radius: 20px 20px 0 0;
-      padding: 16px;
-      box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.16);
-    }
-
-    @media (min-width: 600px) {
-      .modal-sheet {
-        border-radius: 20px;
-      }
+      border-radius: 20px;
+      padding: 16px 16px 24px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.18);
     }
 
     .modal-head {
@@ -551,7 +564,7 @@
     .toast {
       position: fixed;
       left: 50%;
-      bottom: calc(74px + env(safe-area-inset-bottom));
+      bottom: calc(78px + env(safe-area-inset-bottom));
       transform: translateX(-50%) translateY(16px);
       background: #292524;
       color: #fff;
@@ -612,7 +625,7 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const STORAGE_KEY = "ouchi_gohan_log_v4";
+    const STORAGE_KEY = "ouchi_gohan_log_v5";
     const MAX_SERVINGS = 10;
 
     const CATEGORIES = ["Vegetable", "Seasoning", "Seafood", "Meat", "Dairy", "Other"];
@@ -625,7 +638,8 @@
       Other: "その他"
     };
 
-    const DISH_TAGS = ["主菜", "副菜", "汁物", "ごはん・麺", "作り置き", "おやつ"];
+    const DEFAULT_DISH_TAGS = ["主菜", "副菜", "汁物", "ごはん・麺", "作り置き", "おやつ"];
+    const DEFAULT_SUB_TAGS = ["和食", "中華", "洋食", "韓国・エスニック", "その他"];
 
     const UNITS = ["g", "kg", "ml", "L", "個", "本", "枚", "パック", "大さじ", "小さじ", "袋", "切れ"];
 
@@ -662,15 +676,22 @@
         calMonth: new Date().getMonth(),
         selectedDate: t,
         shoppingSortOrder: [...CATEGORIES],
-        shoppingMode: "shopping", // "shopping" (ロック＆大きく表示) | "edit" (編集可)
-        stockStepSize: 1, // 1 | 10 | 100
+        shoppingMode: "shopping",
+        stockStepSize: 1,
+        dishTags: [...DEFAULT_DISH_TAGS],
+        subTags: [...DEFAULT_SUB_TAGS],
         selectedDishTagFilter: "すべて",
+        categorySection: "menu", // "menu" (3択入口) | "stock" | "dish" | "ingredient"
+        expandedDishTag: null,
+        selectedSubTagFilter: "すべて",
+        selectedIngredientName: "",
         recipes: [
           {
             id: "r1",
             name: "豚こまと野菜の甘辛炒め",
             baseServings: 2,
             tags: ["主菜", "作り置き"],
+            subTag: "和食",
             photo: "",
             ingredients: [
               { id: "i1", name: "豚こま", amount: 200, unit: "g", category: "Meat" },
@@ -690,6 +711,7 @@
             name: "鮭のホイル焼き",
             baseServings: 2,
             tags: ["主菜"],
+            subTag: "和食",
             photo: "",
             ingredients: [
               { id: "i6", name: "鮭", amount: 2, unit: "切れ", category: "Seafood" },
@@ -723,14 +745,16 @@
 
     let state = loadState();
     let armedDeleteId = null;
-    let undoStack = []; // 直近2手分まで戻せる履歴
+    let undoStack = [];
 
     function pushUndo(label) {
       const snapshot = JSON.stringify({
         stock: state.stock,
         shopping: state.shopping,
         recipes: state.recipes,
-        logs: state.logs
+        logs: state.logs,
+        dishTags: state.dishTags,
+        subTags: state.subTags
       });
       undoStack.unshift({ label, snapshot });
       if (undoStack.length > 2) {
@@ -750,6 +774,8 @@
         state.shopping = data.shopping;
         state.recipes = data.recipes;
         state.logs = data.logs;
+        if (Array.isArray(data.dishTags)) state.dishTags = data.dishTags;
+        if (Array.isArray(data.subTags)) state.subTags = data.subTags;
         armedDeleteId = null;
         saveState();
         render();
@@ -761,18 +787,25 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("ouchi_gohan_log_v3");
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("ouchi_gohan_log_v4");
         if (!raw) return defaultState();
         const parsed = JSON.parse(raw);
+        const def = defaultState();
         return {
-          ...defaultState(),
+          ...def,
           ...parsed,
           shoppingSortOrder: Array.isArray(parsed.shoppingSortOrder) && parsed.shoppingSortOrder.length
             ? parsed.shoppingSortOrder
             : [...CATEGORIES],
           shoppingMode: parsed.shoppingMode === "edit" ? "edit" : "shopping",
           stockStepSize: [1, 10, 100].includes(Number(parsed.stockStepSize)) ? Number(parsed.stockStepSize) : 1,
-          selectedDishTagFilter: parsed.selectedDishTagFilter || "すべて"
+          dishTags: Array.isArray(parsed.dishTags) && parsed.dishTags.length ? parsed.dishTags : [...DEFAULT_DISH_TAGS],
+          subTags: Array.isArray(parsed.subTags) && parsed.subTags.length ? parsed.subTags : [...DEFAULT_SUB_TAGS],
+          selectedDishTagFilter: parsed.selectedDishTagFilter || "すべて",
+          categorySection: ["menu", "stock", "dish", "ingredient"].includes(parsed.categorySection) ? parsed.categorySection : "menu",
+          expandedDishTag: parsed.expandedDishTag || null,
+          selectedSubTagFilter: parsed.selectedSubTagFilter || "すべて",
+          selectedIngredientName: parsed.selectedIngredientName || ""
         };
       } catch (e) {
         return defaultState();
@@ -808,6 +841,7 @@
       return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
     }
 
+    // 共通単位換算（1kg=1000g, 1L=1000ml）
     function convertUnit(amount, fromUnit, toUnit) {
       const num = Number(amount) || 0;
       if (fromUnit === toUnit) return num;
@@ -843,7 +877,6 @@
       return null;
     }
 
-    // 写真読み込み時に自動リサイズ＆圧縮して保存容量を節約
     function readImageFile(file, callback, maxSide = 720, quality = 0.7) {
       if (!file) return;
       const reader = new FileReader();
@@ -866,8 +899,7 @@
           canvas.height = h;
           const ctx = canvas.getContext("2d");
           ctx.drawImage(img, 0, 0, w, h);
-          const compressed = canvas.toDataURL("image/jpeg", quality);
-          callback(compressed);
+          callback(canvas.toDataURL("image/jpeg", quality));
         };
         img.onerror = () => callback(String(reader.result || ""));
         img.src = String(reader.result || "");
@@ -895,6 +927,9 @@
         return;
       }
       armedDeleteId = null;
+      if (tab === "category") {
+        state.categorySection = "menu";
+      }
       state.activeTab = tab;
       saveState();
       render();
@@ -1101,7 +1136,7 @@
           ${itemsHtml || `<div class="muted">材料記録なし</div>`}
         </div>
 
-        <div class="row" style="justify-content:space-between;">
+        <div class="row" style="justify-content:space-between; padding-bottom:6px;">
           ${log.recipeId ? `<button class="sm soft" onclick="closeModal(); openRecipeDetailModal('${log.recipeId}', ${Number(log.servings) || 2});">基本レシピを見る</button>` : `<span></span>`}
           <button class="sm primary" onclick="closeModal(); openRecordModal('${log.id}');">この記録を修正</button>
         </div>
@@ -1424,7 +1459,7 @@
 
         <div class="card" style="padding:10px; margin-bottom:10px;">
           <div class="card-header" style="margin-bottom:6px;">
-            <label class="field-label" style="margin:0;">カレンダー用の写真（自動軽量化・未設定ならレシピ写真）</label>
+            <label class="field-label" style="margin:0;">カレンダー用の写真（未設定ならレシピ写真）</label>
             ${d.photo ? `<button type="button" class="sm" onclick="draftRecord.photo = ''; renderRecordModal();">写真を外す</button>` : ""}
           </div>
           <input type="file" accept="image/*" onchange="onDraftRecordPhotoChange(this.files[0])" />
@@ -1550,12 +1585,13 @@
       }
     }
 
-    // ==================== RECIPE TAB (開閉式フォーム＋料理タグ＋1行手順＋手順写真) ====================
+    // ==================== RECIPE TAB ====================
     let isRecipeFormOpen = false;
     let draftRecipeIngredients = [];
     let draftRecipeSteps = [];
     let draftRecipePhoto = "";
     let draftRecipeTags = [];
+    let draftRecipeSubTag = "和食";
     let editingRecipeId = null;
 
     function toggleRecipeFormAccordion() {
@@ -1570,6 +1606,63 @@
         draftRecipeTags.push(tag);
       }
       render();
+    }
+
+    function addCustomDishTag() {
+      const input = document.getElementById("new-dish-tag-input");
+      const val = (input?.value || "").trim();
+      if (!val) {
+        showToast("新しい料理カテゴリー名を入れてね");
+        return;
+      }
+      if (!state.dishTags.includes(val)) {
+        pushUndo("料理カテゴリーの追加");
+        state.dishTags.push(val);
+        saveState();
+      }
+      if (!draftRecipeTags.includes(val)) {
+        draftRecipeTags.push(val);
+      }
+      input.value = "";
+      render();
+      showToast(`「${val}」を追加しました`);
+    }
+
+    function removeCustomDishTag(tag) {
+      if (state.dishTags.length <= 1) {
+        showToast("最低1つは料理カテゴリーを残してください");
+        return;
+      }
+      pushUndo("料理カテゴリーの削除");
+      state.dishTags = state.dishTags.filter((t) => t !== tag);
+      draftRecipeTags = draftRecipeTags.filter((t) => t !== tag);
+      if (state.selectedDishTagFilter === tag) {
+        state.selectedDishTagFilter = "すべて";
+      }
+      if (state.expandedDishTag === tag) {
+        state.expandedDishTag = null;
+      }
+      saveState();
+      render();
+      showToast(`「${tag}」を削除しました`);
+    }
+
+    function addCustomSubTag() {
+      const input = document.getElementById("new-sub-tag-input");
+      const val = (input?.value || "").trim();
+      if (!val) {
+        showToast("サブカテゴリー名（例：中華・エスニック）を入れてね");
+        return;
+      }
+      if (!state.subTags.includes(val)) {
+        pushUndo("サブカテゴリーの追加");
+        state.subTags.push(val);
+        saveState();
+      }
+      draftRecipeSubTag = val;
+      input.value = "";
+      render();
+      showToast(`サブカテゴリー「${val}」を追加しました`);
     }
 
     function setDishTagFilter(tag) {
@@ -1612,12 +1705,35 @@
               </div>
 
               <div style="margin-bottom:10px;">
-                <label class="field-label">料理カテゴリー（タグ付け・複数選択OK）</label>
-                <div class="row" style="gap:6px;">
-                  ${DISH_TAGS.map((t) => `
-                    <button type="button" class="tag-chip ${draftRecipeTags.includes(t) ? "active" : ""}"
-                      onclick="toggleDraftRecipeTag('${t}')">${t}</button>
+                <label class="field-label">料理カテゴリー（自分で追加・複数選択OK）</label>
+                <div class="row" style="gap:6px; margin-bottom:6px;">
+                  ${state.dishTags.map((t) => `
+                    <span class="row" style="gap:2px;">
+                      <button type="button" class="tag-chip ${draftRecipeTags.includes(t) ? "active" : ""}"
+                        onclick="toggleDraftRecipeTag('${escapeJsSingle(t)}')">${escapeHtml(t)}</button>
+                      ${!DEFAULT_DISH_TAGS.includes(t)
+                        ? `<button type="button" class="sm" style="padding:2px 5px; font-size:0.7rem;" onclick="removeCustomDishTag('${escapeJsSingle(t)}')">✕</button>`
+                        : ""}
+                    </span>
                   `).join("")}
+                </div>
+                <div class="row" style="gap:6px;">
+                  <input id="new-dish-tag-input" type="text" placeholder="料理カテゴリーを自作（例：お弁当、丼もの）" style="flex:1; min-width:150px;" />
+                  <button type="button" class="sm soft" onclick="addCustomDishTag()">＋ カテゴリー追加</button>
+                </div>
+              </div>
+
+              <div style="margin-bottom:10px;">
+                <label class="field-label">サブカテゴリー（和食・中華など自作OK）</label>
+                <div class="row" style="gap:6px; margin-bottom:6px;">
+                  ${state.subTags.map((st) => `
+                    <button type="button" class="tag-chip ${draftRecipeSubTag === st ? "active" : ""}"
+                      onclick="draftRecipeSubTag = '${escapeJsSingle(st)}'; render();">${escapeHtml(st)}</button>
+                  `).join("")}
+                </div>
+                <div class="row" style="gap:6px;">
+                  <input id="new-sub-tag-input" type="text" placeholder="サブカテゴリーを自作（例：中華、イタリアン）" style="flex:1; min-width:150px;" />
+                  <button type="button" class="sm soft" onclick="addCustomSubTag()">＋ サブ追加</button>
                 </div>
               </div>
 
@@ -1669,9 +1785,9 @@
           </div>
 
           <div class="row" style="gap:6px; margin-bottom:12px;">
-            ${["すべて", ...DISH_TAGS].map((tag) => `
+            ${["すべて", ...state.dishTags].map((tag) => `
               <button type="button" class="tag-chip ${state.selectedDishTagFilter === tag ? "active" : ""}"
-                onclick="setDishTagFilter('${tag}')">${tag}</button>
+                onclick="setDishTagFilter('${escapeJsSingle(tag)}')">${escapeHtml(tag)}</button>
             `).join("")}
           </div>
 
@@ -1696,7 +1812,8 @@
               <div style="flex:1; min-width:160px;">
                 <strong>${escapeHtml(r.name)}</strong>
                 <span class="pill" style="margin-left:6px;">基準 ${escapeHtml(String(r.baseServings || 2))}人分</span>
-                ${stepCount ? `<span class="pill ok" style="margin-left:4px;">手順 ${stepCount}行</span>` : ""}
+                ${r.subTag ? `<span class="pill ok" style="margin-left:4px;">${escapeHtml(r.subTag)}</span>` : ""}
+                ${stepCount ? `<span class="pill" style="margin-left:4px;">手順 ${stepCount}行</span>` : ""}
                 ${tags.map((t) => `<span class="pill added" style="margin-left:4px;">#${escapeHtml(t)}</span>`).join("")}
                 <div class="muted" style="margin-top:4px;">
                   ${(r.ingredients || []).map((i) => `${escapeHtml(i.name)} ${formatAmount(i.amount)}${escapeHtml(i.unit)}`).join(" / ")}
@@ -1864,6 +1981,7 @@
             name,
             baseServings,
             tags: [...draftRecipeTags],
+            subTag: draftRecipeSubTag || "和食",
             photo: draftRecipePhoto || "",
             ingredients: [...draftRecipeIngredients],
             steps: [...draftRecipeSteps]
@@ -1876,6 +1994,7 @@
           name,
           baseServings,
           tags: [...draftRecipeTags],
+          subTag: draftRecipeSubTag || "和食",
           photo: draftRecipePhoto || "",
           ingredients: [...draftRecipeIngredients],
           steps: [...draftRecipeSteps]
@@ -1898,6 +2017,7 @@
       draftRecipeSteps = JSON.parse(JSON.stringify(rec.steps || []));
       draftRecipePhoto = rec.photo || "";
       draftRecipeTags = Array.isArray(rec.tags) ? [...rec.tags] : [];
+      draftRecipeSubTag = rec.subTag || (state.subTags[0] || "和食");
       render();
       document.getElementById("rec-name").value = rec.name;
       document.getElementById("rec-servings").value = rec.baseServings || 2;
@@ -1910,6 +2030,7 @@
       draftRecipeSteps = [];
       draftRecipePhoto = "";
       draftRecipeTags = [];
+      draftRecipeSubTag = state.subTags[0] || "和食";
       if (shouldRender) render();
     }
 
@@ -1976,7 +2097,10 @@
           <button class="sm" onclick="closeModal()">✕</button>
         </div>
 
-        ${tags.length ? `<div class="row" style="gap:4px; margin-bottom:10px;">${tags.map((t) => `<span class="pill added">#${escapeHtml(t)}</span>`).join("")}</div>` : ""}
+        <div class="row" style="gap:4px; margin-bottom:10px;">
+          ${rec.subTag ? `<span class="pill ok">${escapeHtml(rec.subTag)}</span>` : ""}
+          ${tags.map((t) => `<span class="pill added">#${escapeHtml(t)}</span>`).join("")}
+        </div>
 
         ${rec.photo ? `<img src="${rec.photo}" alt="${escapeHtml(rec.name)}" class="large-photo" style="margin-bottom:12px;" />` : ""}
 
@@ -2004,7 +2128,7 @@
           ${stepsHtml}
         </div>
 
-        <div class="row" style="justify-content:space-between;">
+        <div class="row" style="justify-content:space-between; padding-bottom:6px;">
           <button type="button" class="sm" onclick="closeModal(); startEditRecipe('${rec.id}');">レシピを編集</button>
           <button type="button" class="sm soft" onclick="closeModal(); sendMissingToShopping('${rec.id}');">足りない分を買い物へ</button>
         </div>
@@ -2053,7 +2177,20 @@
       }
     }
 
-    // ==================== CATEGORY TAB (材料タップで関連レシピ＋料理カテゴリー別レシピ) ====================
+    // ==================== CATEGORY TAB (3択入口＋在庫一覧／料理カテゴリー別／材料レシピ) ====================
+    function setCategorySection(sec) {
+      state.categorySection = sec;
+      saveState();
+      render();
+    }
+
+    function toggleExpandedDishTag(tag) {
+      state.expandedDishTag = state.expandedDishTag === tag ? null : tag;
+      state.selectedSubTagFilter = "すべて";
+      saveState();
+      render();
+    }
+
     function findRelatedRecipes(ingredientName) {
       const target = (ingredientName || "").trim().toLowerCase();
       if (!target) return [];
@@ -2065,99 +2202,213 @@
       );
     }
 
-    function openRelatedRecipesModal(ingredientName) {
-      const matches = findRelatedRecipes(ingredientName);
-      document.getElementById("modal-sheet").innerHTML = `
-        <div class="modal-head">
-          <strong>「${escapeHtml(ingredientName)}」を使うレシピ</strong>
-          <button class="sm" onclick="closeModal()">✕</button>
-        </div>
-        ${matches.length === 0
-          ? `<p class="muted">この食材を使った登録済みレシピはまだありません。</p>`
-          : matches.map((r) => `
-            <div class="recipe-card clickable-area" onclick="closeModal(); openRecipeDetailModal('${r.id}');">
-              <div class="row" style="align-items:flex-start;">
-                ${r.photo ? `<img src="${r.photo}" alt="${escapeHtml(r.name)}" class="thumb-sm" />` : ""}
-                <div style="flex:1;">
-                  <strong>${escapeHtml(r.name)}</strong>
-                  <span class="pill" style="margin-left:6px;">基準 ${escapeHtml(String(r.baseServings || 2))}人分</span>
-                  ${(r.tags || []).map((t) => `<span class="pill added" style="margin-left:4px;">#${escapeHtml(t)}</span>`).join("")}
-                  <div class="muted" style="margin-top:4px;">
-                    ${(r.ingredients || []).map((i) => `${escapeHtml(i.name)} ${formatAmount(i.amount)}${escapeHtml(i.unit)}`).join(" / ")}
-                  </div>
-                </div>
-              </div>
-            </div>
-          `).join("")
+    function collectAllIngredientNames() {
+      const names = new Set();
+      for (const s of state.stock) {
+        if (s.name && s.name.trim()) names.add(s.name.trim());
+      }
+      for (const r of state.recipes) {
+        for (const ing of r.ingredients || []) {
+          if (ing.name && ing.name.trim()) names.add(ing.name.trim());
         }
-      `;
-      openModal();
+      }
+      return Array.from(names);
     }
 
     function renderCategoryTab() {
-      const grouped = {};
-      for (const c of state.shoppingSortOrder) {
-        grouped[c] = [];
-      }
-      for (const s of state.stock) {
-        const cat = CATEGORIES.includes(s.category) ? s.category : "Other";
-        if (!grouped[cat]) grouped[cat] = [];
-        grouped[cat].push(s);
-      }
-
-      const dishGroupsHtml = DISH_TAGS.map((tag) => {
-        const list = state.recipes.filter((r) => Array.isArray(r.tags) && r.tags.includes(tag));
+      if (state.categorySection === "menu") {
+        const ingCount = collectAllIngredientNames().length;
         return `
-          <div class="cat-group-title">料理カテゴリー：${escapeHtml(tag)}（${list.length}件）</div>
-          ${list.length === 0
-            ? `<div class="muted" style="padding-left:8px; margin-bottom:6px;">登録なし</div>`
-            : list.map((r) => `
-              <div class="list-row clickable-area" onclick="openRecipeDetailModal('${r.id}')">
-                <div>
-                  <strong>${escapeHtml(r.name)}</strong>
-                  <span class="pill" style="margin-left:6px;">基準 ${escapeHtml(String(r.baseServings || 2))}人分</span>
-                </div>
-                <span class="muted">見る ▶</span>
-              </div>
-            `).join("")
-          }
-        `;
-      }).join("");
+          <div class="card">
+            <h2 class="card-title" style="margin-bottom:4px;">カテゴリーから探す</h2>
+            <p class="muted" style="margin-top:0;">見たい項目を選んでください</p>
 
-      return `
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">カテゴリー別 在庫一覧</h2>
-            <button class="sm soft" onclick="openSortOrderModal()">買い物並び順設定</button>
+            <div class="menu-choice-card" onclick="setCategorySection('stock')">
+              <div>
+                <strong>🧊 在庫一覧</strong>
+                <div class="muted">カテゴリー別の残量確認・共通単位での調整（${state.stock.length}件）</div>
+              </div>
+              <span class="pill">開く ▶</span>
+            </div>
+
+            <div class="menu-choice-card" onclick="setCategorySection('dish')">
+              <div>
+                <strong>🍽️ 料理カテゴリー別レシピ</strong>
+                <div class="muted">主菜・副菜などから関連レシピ＆和食・中華などのサブ分け表示</div>
+              </div>
+              <span class="pill">開く ▶</span>
+            </div>
+
+            <div class="menu-choice-card" onclick="setCategorySection('ingredient')">
+              <div>
+                <strong>🥕 材料レシピ</strong>
+                <div class="muted">材料ごとに使える・関連するレシピを逆引き（${ingCount}食材）</div>
+              </div>
+              <span class="pill">開く ▶</span>
+            </div>
           </div>
-          <div class="muted" style="margin-bottom:8px;">※ 食材名を押すと関連するレシピを表示します</div>
-          ${state.shoppingSortOrder.map((cat) => {
-            const items = grouped[cat] || [];
-            return `
-              <div class="cat-group-title">${CATEGORY_JA[cat] || cat}（${items.length}件）</div>
-              ${items.length === 0
-                ? `<div class="muted" style="padding-left:8px; margin-bottom:6px;">登録なし</div>`
-                : items.map((s) => `
-                  <div class="list-row">
-                    <div class="clickable-area" style="flex:1;" onclick="openRelatedRecipesModal('${escapeJsSingle(s.name)}')">
-                      <strong style="text-decoration:underline;">${escapeHtml(s.name)}</strong>
-                      <span class="pill" style="margin-left:6px;">${formatAmount(s.amount)} ${escapeHtml(s.unit)}</span>
+        `;
+      }
+
+      const backBar = `
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <button type="button" class="sm" onclick="setCategorySection('menu')">◀ 3つの項目を選ぶ画面へ</button>
+          <button type="button" class="sm soft" onclick="openSortOrderModal()">買い物並び順設定</button>
+        </div>
+      `;
+
+      if (state.categorySection === "stock") {
+        const grouped = {};
+        for (const c of state.shoppingSortOrder) {
+          grouped[c] = [];
+        }
+        for (const s of state.stock) {
+          const cat = CATEGORIES.includes(s.category) ? s.category : "Other";
+          if (!grouped[cat]) grouped[cat] = [];
+          grouped[cat].push(s);
+        }
+
+        return `
+          ${backBar}
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">🧊 在庫一覧（共通単位換算対応）</h2>
+              <span class="muted">1kg=1000g / 1L=1000ml</span>
+            </div>
+            ${state.shoppingSortOrder.map((cat) => {
+              const items = grouped[cat] || [];
+              return `
+                <div class="cat-group-title">${CATEGORY_JA[cat] || cat}（${items.length}件）</div>
+                ${items.length === 0
+                  ? `<div class="muted" style="padding-left:8px; margin-bottom:6px;">登録なし</div>`
+                  : items.map((s) => `
+                    <div class="list-row">
+                      <div>
+                        <strong>${escapeHtml(s.name)}</strong>
+                        <span class="pill" style="margin-left:6px;">${formatAmount(s.amount)} ${escapeHtml(s.unit)}</span>
+                      </div>
+                      <button type="button" class="gear-btn" title="残量・単位を変更" aria-label="残量・単位を変更"
+                        onclick="openStockEditModal('${s.id}')">⚙️</button>
                     </div>
-                    <button type="button" class="gear-btn" title="残量・単位を変更" aria-label="残量・単位を変更"
-                      onclick="openStockEditModal('${s.id}')">⚙️</button>
+                  `).join("")
+                }
+              `;
+            }).join("")}
+          </div>
+        `;
+      }
+
+      if (state.categorySection === "dish") {
+        const activeMainTag = state.expandedDishTag || state.dishTags[0] || "主菜";
+        const mainMatches = state.recipes.filter((r) => Array.isArray(r.tags) && r.tags.includes(activeMainTag));
+        const subFiltered = state.selectedSubTagFilter === "すべて"
+          ? mainMatches
+          : mainMatches.filter((r) => (r.subTag || "和食") === state.selectedSubTagFilter);
+
+        return `
+          ${backBar}
+          <div class="card">
+            <h2 class="card-title" style="margin-bottom:8px;">🍽️ 料理カテゴリー別レシピ</h2>
+            <div class="muted" style="margin-bottom:8px;">料理カテゴリーを押すと関連レシピが出て、サブカテゴリーでも絞り込めます</div>
+
+            <div class="row" style="gap:6px; margin-bottom:12px;">
+              ${state.dishTags.map((tag) => {
+                const count = state.recipes.filter((r) => Array.isArray(r.tags) && r.tags.includes(tag)).length;
+                const isSelected = activeMainTag === tag;
+                return `
+                  <button type="button" class="tag-chip ${isSelected ? "active" : ""}"
+                    onclick="toggleExpandedDishTag('${escapeJsSingle(tag)}')">
+                    ${escapeHtml(tag)}（${count}）
+                  </button>
+                `;
+              }).join("")}
+            </div>
+
+            <div style="padding-top:10px; border-top:1px dashed var(--border);">
+              <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+                <strong>「${escapeHtml(activeMainTag)}」のレシピ（${subFiltered.length}件）</strong>
+              </div>
+
+              <div class="row" style="gap:6px; margin-bottom:12px;">
+                ${["すべて", ...state.subTags].map((st) => `
+                  <button type="button" class="tag-chip ${state.selectedSubTagFilter === st ? "active" : ""}"
+                    onclick="state.selectedSubTagFilter = '${escapeJsSingle(st)}'; saveState(); render();">
+                    ${escapeHtml(st)}
+                  </button>
+                `).join("")}
+              </div>
+
+              ${subFiltered.length === 0
+                ? `<p class="muted">この条件に合うレシピはまだありません。</p>`
+                : subFiltered.map((r) => `
+                  <div class="recipe-card clickable-area" onclick="openRecipeDetailModal('${r.id}')">
+                    <div class="row" style="align-items:flex-start;">
+                      ${r.photo ? `<img src="${r.photo}" alt="${escapeHtml(r.name)}" class="thumb-sm" />` : ""}
+                      <div style="flex:1;">
+                        <strong>${escapeHtml(r.name)}</strong>
+                        <span class="pill ok" style="margin-left:6px;">${escapeHtml(r.subTag || "和食")}</span>
+                        <span class="pill" style="margin-left:4px;">基準 ${escapeHtml(String(r.baseServings || 2))}人分</span>
+                        <div class="muted" style="margin-top:4px;">
+                          ${(r.ingredients || []).map((i) => `${escapeHtml(i.name)} ${formatAmount(i.amount)}${escapeHtml(i.unit)}`).join(" / ")}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 `).join("")
               }
-            `;
-          }).join("")}
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">料理カテゴリー別 レシピ</h2>
-            <span class="muted">タップでレシピ表示</span>
+            </div>
           </div>
-          ${dishGroupsHtml}
+        `;
+      }
+
+      // ingredient section
+      const allIngs = collectAllIngredientNames();
+      const chosenIng = state.selectedIngredientName && allIngs.includes(state.selectedIngredientName)
+        ? state.selectedIngredientName
+        : (allIngs[0] || "");
+      const related = chosenIng ? findRelatedRecipes(chosenIng) : [];
+
+      return `
+        ${backBar}
+        <div class="card">
+          <h2 class="card-title" style="margin-bottom:8px;">🥕 材料レシピ（材料から逆引き）</h2>
+          <div class="muted" style="margin-bottom:8px;">材料を選ぶと、その材料を使うレシピが下に表示されます</div>
+
+          ${allIngs.length === 0
+            ? `<p class="muted">材料データがありません。</p>`
+            : `
+              <div class="row" style="gap:6px; margin-bottom:12px;">
+                ${allIngs.map((name) => `
+                  <button type="button" class="tag-chip ${chosenIng === name ? "active" : ""}"
+                    onclick="state.selectedIngredientName = '${escapeJsSingle(name)}'; saveState(); render();">
+                    ${escapeHtml(name)}
+                  </button>
+                `).join("")}
+              </div>
+
+              <div style="padding-top:10px; border-top:1px dashed var(--border);">
+                <strong style="display:block; margin-bottom:8px;">「${escapeHtml(chosenIng)}」を使うレシピ（${related.length}件）</strong>
+                ${related.length === 0
+                  ? `<p class="muted">この材料を使うレシピはまだ登録されていません。</p>`
+                  : related.map((r) => `
+                    <div class="recipe-card clickable-area" onclick="openRecipeDetailModal('${r.id}')">
+                      <div class="row" style="align-items:flex-start;">
+                        ${r.photo ? `<img src="${r.photo}" alt="${escapeHtml(r.name)}" class="thumb-sm" />` : ""}
+                        <div style="flex:1;">
+                          <strong>${escapeHtml(r.name)}</strong>
+                          <span class="pill" style="margin-left:6px;">基準 ${escapeHtml(String(r.baseServings || 2))}人分</span>
+                          ${r.subTag ? `<span class="pill ok" style="margin-left:4px;">${escapeHtml(r.subTag)}</span>` : ""}
+                          <div class="muted" style="margin-top:4px;">
+                            ${(r.ingredients || []).map((i) => `${escapeHtml(i.name)} ${formatAmount(i.amount)}${escapeHtml(i.unit)}`).join(" / ")}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  `).join("")
+                }
+              </div>
+            `
+          }
         </div>
       `;
     }
@@ -2246,7 +2497,7 @@
             <div>
               <strong>${locked ? "🔒 買い物中ロックモード" : "✏️ 編集モード"}</strong>
               <div class="muted" style="font-size:0.78rem;">
-                ${locked ? "他のタブや編集ボタンをロック中。買うもの一覧を大きく表示しています" : "追加・単位変更・削除ができます"}
+                ${locked ? "他の欄や編集ボタンをロック中。買うもの一覧を大きく表示しています" : "追加・単位変更・削除ができます"}
               </div>
             </div>
             <div class="row" style="gap:4px;">
@@ -2397,7 +2648,7 @@
       showToast(`${checkedItems.length}件を在庫に追加しました`);
     }
 
-    // ==================== STOCK TAB (増減幅1/10/100＋2段階削除＋直近2手Undo) ====================
+    // ==================== STOCK TAB ====================
     function renderStockTab() {
       const step = state.stockStepSize || 1;
       const unitOpts = UNITS.map((u) => `<option value="${u}">${u}</option>`).join("");
@@ -2550,7 +2801,7 @@
             <input id="edit-st-amt" type="number" step="any" min="0" value="${s.amount}" />
           </div>
           <div>
-            <label class="field-label">単位</label>
+            <label class="field-label">単位（共通換算対応）</label>
             <select id="edit-st-unit">
               ${UNITS.map((u) => `<option value="${u}" ${s.unit === u ? "selected" : ""}>${u}</option>`).join("")}
             </select>
@@ -2579,9 +2830,19 @@
         showToast("食材名を入れてね");
         return;
       }
+      const nextAmt = Math.max(0, Number(document.getElementById("edit-st-amt").value) || 0);
+      const nextUnit = document.getElementById("edit-st-unit").value;
+
+      // g<->kg や ml<->L へ単位を切り替えた場合、残量も共通換算で合わせる
+      if (s.unit !== nextUnit) {
+        const conv = convertUnit(nextAmt, s.unit, nextUnit);
+        s.amount = conv !== null ? Math.round(conv * 100) / 100 : nextAmt;
+      } else {
+        s.amount = nextAmt;
+      }
+
       s.name = name;
-      s.amount = Math.max(0, Number(document.getElementById("edit-st-amt").value) || 0);
-      s.unit = document.getElementById("edit-st-unit").value;
+      s.unit = nextUnit;
       s.category = document.getElementById("edit-st-cat").value;
       saveState();
       closeModal();
