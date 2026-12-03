@@ -33,7 +33,7 @@
 
     body {
       margin: 0;
-      padding: 0 0 100px;
+      padding: 0 0 96px;
       background: var(--bg);
       color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
@@ -62,7 +62,7 @@
       gap: 8px;
       flex-wrap: wrap;
       padding: 10px 14px;
-      background: rgba(247, 244, 238, 0.95);
+      background: rgba(247, 244, 238, 0.94);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--line);
     }
@@ -533,8 +533,11 @@
 
   <script>
     const UNITS = ["g", "kg", "ml", "L", "大さじ", "小さじ", "個", "本", "枚", "束", "缶", "玉", "丁", "パック"];
-    const SHOP_AISLES = ["野菜・果物", "肉・魚", "冷蔵・乳製品", "調味料・乾物", "その他"];
 
+    // 買い物リスト側の売り場・調達分類（「作り置き」は除外）
+    const SHOP_AISLES = ["野菜・果物", "肉・魚", "冷蔵・乳製品", "冷凍食品", "調味料・乾物", "その他"];
+
+    // 料理分類（「一品完結」「おつまみ」を含み、設定から後から追加可能）
     const DEFAULT_DISH_TYPES = [
       { id: "main", name: "主菜" },
       { id: "side", name: "副菜" },
@@ -545,6 +548,7 @@
       { id: "other", name: "その他" }
     ];
 
+    // 2ブロックのもう片方は料理分類を除いた残り（重複なし）
     const SUB_CATS = [
       { id: "bento", name: "お弁当" },
       { id: "saving", name: "節約・コスパ" },
@@ -564,6 +568,7 @@
       unlocked: { person: false, anniv: false },
       lockConfig: { personPass: "", annivQ: "合言葉は？", annivA: "" },
       dishTypes: structuredClone(DEFAULT_DISH_TYPES),
+      // 設定で登録できる単位換算ルール（例：塩 小さじ 1 → 0.6 g）
       conversions: [
         { id: "cv1", name: "塩", fromQty: "1", fromUnit: "小さじ", toQty: "0.6", toUnit: "g" }
       ],
@@ -586,8 +591,8 @@
         draftIngUnit: "個",
         date: "2026-12-03",
         mealKey: null,
-        invQty: "1",
-        invUnit: "個",
+        invQty: "100",
+        invUnit: "g",
         shopQty: "1",
         shopUnit: "個",
         shopAisle: "野菜・果物",
@@ -660,6 +665,7 @@
     let redoStack = [];
     let scrollKeep = 0;
 
+    // 分数・全角・「半分」などを数値へ変換（1/2 → 0.5、1 1/2 → 1.5）
     function parseQuantity(val) {
       if (typeof val === "number") return Number.isFinite(val) ? val : null;
       let s = String(val ?? "").trim();
@@ -689,12 +695,14 @@
       return Number.isFinite(num) ? num : null;
     }
 
+    // 浮動小数誤差を抑えて読みやすい小数文字列にする
     function formatNum(num) {
       if (!Number.isFinite(num)) return "0";
       const rounded = Math.round(num * 1000) / 1000;
       return String(rounded);
     }
 
+    // 設定された単位換算ルールを適用（例：塩 小さじ2 → 1.2 g）
     function applyConversion(name, qty, unit) {
       const cleanName = (name || "").trim();
       const numQty = parseQuantity(qty);
@@ -721,7 +729,7 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem("recipe_app_v5");
+        const raw = localStorage.getItem("recipe_app_split_v2");
         if (!raw) return structuredClone(INITIAL_STATE);
         const p = JSON.parse(raw);
         return {
@@ -739,13 +747,13 @@
     }
 
     function save() {
-      localStorage.setItem("recipe_app_v5", JSON.stringify(state));
+      localStorage.setItem("recipe_app_split_v2", JSON.stringify(state));
       syncHistoryButtons();
     }
 
     function recordHistory() {
       undoStack.push(JSON.stringify(state));
-      if (undoStack.length > 35) undoStack.shift();
+      if (undoStack.length > 30) undoStack.shift();
       redoStack = [];
       syncHistoryButtons();
     }
@@ -924,6 +932,7 @@
       document.getElementById("modalBox").innerHTML = "";
     }
 
+    // 買い物リストに追加する際、同じ品名＆同じ単位があればまとめる（「作り置き」は除外）
     function mergeIntoShopping(name, qty, unit, aisle = "その他") {
       const cleanName = (name || "").trim();
       if (!cleanName) return;
@@ -954,6 +963,7 @@
       }
     }
 
+    // レシピの全材料を買い物リストへ反映
     function recipeToShopping(recipeId) {
       const r = state.recipes.find((x) => x.id === recipeId);
       if (!r || !r.ings.length) return toast("材料がありません");
@@ -963,6 +973,7 @@
       toast(`「${r.title}」の材料を買い物リストにまとめました`);
     }
 
+    // 買い物リストでチェック済みのものを在庫へ移動（同じ食材＆同じ単位なら在庫に加算）
     function moveCheckedToInventory() {
       const checked = state.shopping.filter((s) => s.done);
       if (!checked.length) return toast("在庫へ入れる項目にチェックを入れてください");
@@ -997,6 +1008,7 @@
       toast(`${checked.length}件を在庫に入れました`);
     }
 
+    // 「作った」を押したときに在庫を減らす（同じ食材＆同じ単位があれば減算）
     function consumeInventoryForRecipe(r) {
       let changed = 0;
       (r.ings || []).forEach((ing) => {
@@ -1527,6 +1539,7 @@
 
     function delInv(id) { recordHistory(); state.inventory = state.inventory.filter((x) => x.id !== id); save(); render(); }
 
+    // 在庫切れのものを真ん中モーダルに複数表示し、選択・量指定して買い物リストへ追加
     function openOutOfStockModal() {
       const oosList = state.inventory.filter(isItemOutOfStock);
       const bg = document.getElementById("modalBg");
