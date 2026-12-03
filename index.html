@@ -33,7 +33,7 @@
 
     body {
       margin: 0;
-      padding: 0 0 96px;
+      padding: 0 0 100px;
       background: var(--bg);
       color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
@@ -62,7 +62,7 @@
       gap: 8px;
       flex-wrap: wrap;
       padding: 10px 14px;
-      background: rgba(247, 244, 238, 0.94);
+      background: rgba(247, 244, 238, 0.95);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--line);
     }
@@ -533,11 +533,8 @@
 
   <script>
     const UNITS = ["g", "kg", "ml", "L", "大さじ", "小さじ", "個", "本", "枚", "束", "缶", "玉", "丁", "パック"];
+    const SHOP_AISLES = ["野菜・果物", "肉・魚", "冷蔵・乳製品", "調味料・乾物", "その他"];
 
-    // 買い物リスト側の売り場・調達分類（「作り置き」は除外）
-    const SHOP_AISLES = ["野菜・果物", "肉・魚", "冷蔵・乳製品", "冷凍食品", "調味料・乾物", "その他"];
-
-    // 料理分類（「一品完結」「おつまみ」を含み、設定から後から追加可能）
     const DEFAULT_DISH_TYPES = [
       { id: "main", name: "主菜" },
       { id: "side", name: "副菜" },
@@ -548,7 +545,6 @@
       { id: "other", name: "その他" }
     ];
 
-    // 2ブロックのもう片方は料理分類を除いた残り（重複なし）
     const SUB_CATS = [
       { id: "bento", name: "お弁当" },
       { id: "saving", name: "節約・コスパ" },
@@ -568,7 +564,6 @@
       unlocked: { person: false, anniv: false },
       lockConfig: { personPass: "", annivQ: "合言葉は？", annivA: "" },
       dishTypes: structuredClone(DEFAULT_DISH_TYPES),
-      // 設定で登録できる単位換算ルール（例：塩 小さじ 1 → 0.6 g）
       conversions: [
         { id: "cv1", name: "塩", fromQty: "1", fromUnit: "小さじ", toQty: "0.6", toUnit: "g" }
       ],
@@ -665,7 +660,6 @@
     let redoStack = [];
     let scrollKeep = 0;
 
-    // 分数・全角・「半分」などを数値へ変換（1/2 → 0.5、1 1/2 → 1.5）
     function parseQuantity(val) {
       if (typeof val === "number") return Number.isFinite(val) ? val : null;
       let s = String(val ?? "").trim();
@@ -676,7 +670,6 @@
         .replace("半分", "0.5")
         .replace("半", "0.5");
 
-      // 帯分数: "1 1/2" や "1と1/2"
       const mixed = s.match(/^(\d+(?:\.\d+)?)\s*(?:と|\s+)\s*(\d+)\s*\/\s*(\d+)$/);
       if (mixed) {
         const w = parseFloat(mixed[1]);
@@ -685,7 +678,6 @@
         return d ? w + n / d : null;
       }
 
-      // 分数: "1/2"
       const frac = s.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+)$/);
       if (frac) {
         const n = parseFloat(frac[1]);
@@ -697,14 +689,12 @@
       return Number.isFinite(num) ? num : null;
     }
 
-    // 浮動小数誤差を抑えて読みやすい小数文字列にする
     function formatNum(num) {
       if (!Number.isFinite(num)) return "0";
       const rounded = Math.round(num * 1000) / 1000;
       return String(rounded);
     }
 
-    // 設定された単位換算ルールを適用（例：塩 小さじ2 → 1.2 g）
     function applyConversion(name, qty, unit) {
       const cleanName = (name || "").trim();
       const numQty = parseQuantity(qty);
@@ -731,7 +721,7 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem("recipe_app_v4");
+        const raw = localStorage.getItem("recipe_app_v5");
         if (!raw) return structuredClone(INITIAL_STATE);
         const p = JSON.parse(raw);
         return {
@@ -749,7 +739,7 @@
     }
 
     function save() {
-      localStorage.setItem("recipe_app_v4", JSON.stringify(state));
+      localStorage.setItem("recipe_app_v5", JSON.stringify(state));
       syncHistoryButtons();
     }
 
@@ -861,8 +851,8 @@
             <button type="button" class="eye-btn" onclick="toggleSecretInput('lockPw', this)">👁️</button>
           </div>
           <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
-            <button onclick="closeModal()">キャンセル</button>
-            <button class="btn-primary" id="unlockPersonBtn">解除</button>
+            <button type="button" onclick="closeModal()">キャンセル</button>
+            <button type="button" class="btn-primary" id="unlockPersonBtn">解除</button>
           </div>
         `;
         document.getElementById("unlockPersonBtn").onclick = () => {
@@ -885,8 +875,8 @@
             <button type="button" class="eye-btn" onclick="toggleSecretInput('lockAns', this)">👁️</button>
           </div>
           <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
-            <button onclick="closeModal()">キャンセル</button>
-            <button class="btn-primary" id="unlockAnnivBtn">解除</button>
+            <button type="button" onclick="closeModal()">キャンセル</button>
+            <button type="button" class="btn-primary" id="unlockAnnivBtn">解除</button>
           </div>
         `;
         document.getElementById("unlockAnnivBtn").onclick = () => {
@@ -913,8 +903,8 @@
         <h3 style="margin:0 0 8px;color:var(--red);">本当に削除しますか？</h3>
         <p style="margin:0 0 14px;">「<strong>${esc(r.title)}</strong>」を削除します。</p>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
-          <button onclick="closeModal()">やめる</button>
-          <button class="btn-danger" onclick="doDeleteRecipe('${id}')">本当に削除しますか？</button>
+          <button type="button" onclick="closeModal()">やめる</button>
+          <button type="button" class="btn-danger" onclick="doDeleteRecipe('${id}')">本当に削除しますか？</button>
         </div>
       `;
     }
@@ -934,10 +924,10 @@
       document.getElementById("modalBox").innerHTML = "";
     }
 
-    // 買い物リストに追加する際、同じ品名＆同じ単位があればまとめる
     function mergeIntoShopping(name, qty, unit, aisle = "その他") {
       const cleanName = (name || "").trim();
       if (!cleanName) return;
+      const cleanAisle = aisle === "作り置き" ? "その他" : (aisle || "その他");
       const conv = applyConversion(cleanName, qty, unit);
       const addNum = parseQuantity(conv.qty);
 
@@ -951,20 +941,19 @@
         } else {
           existing.qty = `${existing.qty} + ${conv.qty}`;
         }
-        if (!existing.aisle && aisle) existing.aisle = aisle;
+        if (!existing.aisle || existing.aisle === "作り置き") existing.aisle = cleanAisle;
       } else {
         state.shopping.push({
           id: "s_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
           name: cleanName,
           qty: addNum !== null ? formatNum(addNum) : String(conv.qty),
           unit: conv.unit,
-          aisle: aisle || "その他",
+          aisle: cleanAisle,
           done: false
         });
       }
     }
 
-    // レシピの全材料を買い物リストへ反映（同一品名・同一単位はまとめる）
     function recipeToShopping(recipeId) {
       const r = state.recipes.find((x) => x.id === recipeId);
       if (!r || !r.ings.length) return toast("材料がありません");
@@ -974,7 +963,6 @@
       toast(`「${r.title}」の材料を買い物リストにまとめました`);
     }
 
-    // 買い物リストでチェック済みのものを在庫へ移動（同じ食材＆同じ単位なら在庫に加算）
     function moveCheckedToInventory() {
       const checked = state.shopping.filter((s) => s.done);
       if (!checked.length) return toast("在庫へ入れる項目にチェックを入れてください");
@@ -1009,7 +997,6 @@
       toast(`${checked.length}件を在庫に入れました`);
     }
 
-    // 「作った」を押したときに在庫を減らす（同じ食材＆同じ単位があれば減算）
     function consumeInventoryForRecipe(r) {
       let changed = 0;
       (r.ings || []).forEach((ing) => {
@@ -1418,8 +1405,8 @@
           </select>
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
-          <button onclick="closeModal()">キャンセル</button>
-          <button class="btn-primary" id="ckSaveBtn">記録して在庫を減らす</button>
+          <button type="button" onclick="closeModal()">キャンセル</button>
+          <button type="button" class="btn-primary" id="ckSaveBtn">記録して在庫を減らす</button>
         </div>
       `;
       document.getElementById("ckSaveBtn").onclick = () => {
@@ -1540,7 +1527,6 @@
 
     function delInv(id) { recordHistory(); state.inventory = state.inventory.filter((x) => x.id !== id); save(); render(); }
 
-    // 在庫切れのものを真ん中モーダルに複数表示し、選択・量指定して買い物リストへ追加
     function openOutOfStockModal() {
       const oosList = state.inventory.filter(isItemOutOfStock);
       const bg = document.getElementById("modalBg");
