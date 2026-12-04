@@ -119,6 +119,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet" />
   <style>
+    button, [role="button"], input[type="checkbox"], summary, [data-cook-step] { touch-action: manipulation; }
+    input[type="date"] { min-width:0; max-width:100%; box-sizing:border-box; }
     :root {
       font-family: 'Noto Sans JP', 'Inter', system-ui, -apple-system, sans-serif;
     }
@@ -1561,6 +1563,7 @@
           }));
 
           this.data.settings.ingredientMaster=this.getAllKnownIngredients();
+          this.reconcileCookCounts();
           this._committedState=JSON.stringify(this.data);
           // One-time migration for the pre-release build with inaccessible initial credentials.
           if (this.migrateSecuritySetup()) this.saveState(false);
@@ -1782,26 +1785,42 @@
         if (imgEl) imgEl.src = '';
       },
 
+      reconcileCookCounts() {
+        const counts=new Map();
+        for(const l of this.data.calendarLogs||[]) if(l.recipeId) counts.set(l.recipeId,(counts.get(l.recipeId)||0)+1);
+        for(const r of this.data.recipes||[]){
+          const n=counts.get(r.id)||0;
+          if(!Number.isFinite(r.cookCountLegacy)) r.cookCountLegacy=Math.max(0,(Number(r.cookCount)||0)-n);
+          r.cookCount=r.cookCountLegacy+n;
+        }
+      },
       saveState(recordHistory = true) {
         const previous=this._committedState;
-        let next;
-        try {
-          this.data.settings.ingredientMaster=this.getAllKnownIngredients();
-          next=JSON.stringify(this.data);
-          localStorage.setItem(this.STORAGE_KEY,next);
-        } catch(e) {
-          if(previous) this.data=JSON.parse(previous);
-          console.error('保存エラー:',e);
-          alert('保存できませんでした。保存済みデータに戻しました。空き容量を確認してください。');
-          throw e;
+        this.data.settings.ingredientMaster=this.getAllKnownIngredients();
+        this.reconcileCookCounts();
+        const next=JSON.stringify(this.data);
+        for(;;){
+          try { localStorage.setItem(this.STORAGE_KEY,next); break; }
+          catch(e){
+            console.error('保存エラー:',e);
+            if(confirm('保存できませんでした。入力内容はこの画面に残っています。再試行しますか？\nキャンセルすると保存済みデータに戻ります。')) continue;
+            this._failedSaveSnapshot=next;
+            if(previous)this.data=JSON.parse(previous);
+            alert('保存を中止しました。入力画面は閉じず、設定の「保存失敗データを退避」から今回の内容をファイルに保存できます。');
+            throw e;
+          }
         }
+        this._failedSaveSnapshot=null;
         this._committedState=next;
-        if (recordHistory && !this.shoppingMode && previous && previous!==next) {
-          this.historyStack.push(previous);
-          if (this.historyStack.length > 30) this.historyStack.shift();
-          this.redoStack = [];
+        if(recordHistory&&!this.shoppingMode&&previous&&previous!==next){
+          this.historyStack.push(previous);if(this.historyStack.length>30)this.historyStack.shift();this.redoStack=[];
         }
         this.updateHeaderBadges();
+      },
+      exportFailedSave(){
+        if(!this._failedSaveSnapshot)return this.showToast('退避する保存失敗データはありません');
+        const url=URL.createObjectURL(new Blob([this._failedSaveSnapshot],{type:'application/json'}));
+        const a=document.createElement('a');a.href=url;a.download='ouchi-unsaved-data.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
       },
 
       protectedSettingsKeys() {
@@ -1871,7 +1890,7 @@
         }
 
         const badge = document.getElementById('nav-shopping-badge');
-        const unbought = (this.data.shoppingList || []).filter(i => !i.checked).length;
+        const unbought = this.shoppingDisplayGroups((this.data.shoppingList || []).filter(i => !i.checked)).length;
         if (badge) {
           if (unbought > 0) {
             badge.textContent = String(unbought);
@@ -2276,14 +2295,19 @@
         const pos = st.checkedIngs.indexOf(idx);
         if (pos >= 0) st.checkedIngs.splice(pos, 1);
         else st.checkedIngs.push(idx);
-        this.renderCookingModeModal();
+        const el=document.querySelector(`[data-cook-ing="${idx}"]`); if(!el)return;
+        const checked=st.checkedIngs.includes(idx);
+        el.className='w-full p-3.5 rounded-2xl border-2 text-left flex items-center justify-between gap-3 '+(checked?'bg-slate-100 border-slate-200 text-slate-400 line-through':'bg-white border-emerald-200 text-slate-900');
+        const label=el.querySelector('span'); if(label)label.textContent=(checked?'✓ ':'')+(this.data.recipes.find(r=>r.id===st.recipeId)?.ingredients[idx]?.name||'');
       },
 
       toggleCookingStep(idx) {
         const st = this._cookingState;
         if (!st) return;
         st.checkedSteps[idx] = !st.checkedSteps[idx];
-        this.renderCookingModeModal();
+        const el=document.querySelector(`[data-cook-step="${idx}"]`);if(!el)return;
+        const done=st.checkedSteps[idx];el.className='p-4 sm:p-5 rounded-2xl border-2 cursor-pointer space-y-3 '+(done?'bg-slate-100/90 border-slate-200 opacity-65':'bg-white border-amber-200/90 hover:border-amber-400');
+        const badge=el.querySelector('span'), text=el.querySelector('p');if(badge){badge.textContent=done?'✓':String(idx+1);badge.classList.toggle('bg-slate-400',done);badge.classList.toggle('bg-amber-500',!done);}if(text){text.classList.toggle('line-through',done);text.classList.toggle('text-slate-500',done);text.classList.toggle('text-slate-900',!done);}
       },
 
       renderCookingModeModal() {
@@ -2308,7 +2332,7 @@
             : String(ing.amount || '');
           const checked = st.checkedIngs.includes(idx);
           return `
-            <button type="button" onclick="app.toggleCookingIng(${idx})"
+            <button type="button" data-cook-ing="${idx}" onclick="app.toggleCookingIng(${idx})"
               class="w-full p-3.5 rounded-2xl border-2 text-left flex items-center justify-between gap-3 transition ${
                 checked ? 'bg-slate-100 border-slate-200 text-slate-400 line-through' : 'bg-white border-emerald-200 text-slate-900'
               }">
@@ -2350,7 +2374,7 @@
                 ${steps.map((stepObj, idx) => {
                   const done = Boolean(st.checkedSteps[idx]);
                   return `
-                    <div onclick="app.toggleCookingStep(${idx})"
+                    <div data-cook-step="${idx}" onclick="app.toggleCookingStep(${idx})"
                       class="p-4 sm:p-5 rounded-2xl border-2 cursor-pointer transition space-y-3 ${
                         done
                           ? 'bg-slate-100/90 border-slate-200 opacity-65'
@@ -3609,13 +3633,13 @@
           if(!g){g={name:r.name,unit:r.unit,rows:[]};groups.push(g);}
           g.rows.push(r);
         }
-        return groups.map(g=>{g.stock=this.data.inventory.filter(i=>this.sameIngredient(i.name,g.name)).reduce((a,i)=>a+(this.convertBetweenUnits(g.name,Math.max(0,Number(i.amount)||0),i.unit,g.unit)||0),0);g.need=g.rows.reduce((a,r)=>a+r.need,0);g.shortage=g.rows.reduce((a,r)=>a+r.shortage,0);g.uncovered=g.rows.reduce((a,r)=>a+r.left,0);g.listed=g.rows.reduce((a,r)=>a+r.listed,0);return g;});
+        return groups.map(g=>{g.stock=this.data.inventory.filter(i=>this.sameIngredient(i.name,g.name)).reduce((a,i)=>a+(this.convertBetweenUnits(g.name,Math.max(0,Number(i.amount)||0),i.unit,g.unit)||0),0);g.need=g.rows.reduce((a,r)=>a+r.need,0);g.shortage=g.rows.reduce((a,r)=>a+r.shortage,0);g.uncovered=g.rows.reduce((a,r)=>a+r.left,0);g.listed=g.rows.reduce((a,r)=>a+r.listed,0);g.purchase=this.data.shoppingList.filter(x=>!x.checked&&this.sameIngredient(x.name,g.name)&&this.planDateVisible(x.date,this._invPlanPeriod||'custom')).reduce((a,x)=>a+(this.convertBetweenUnits(g.name,this.parseQuantityInput(x.amount)||0,x.unit,g.unit)||0),0);return g;});
       },
       toggleInvPlanName(i) {const n=this.getAllKnownIngredients()[i]?.name;if(!n)return;const a=this._invPlanSelected||[];this._invPlanSelected=a.includes(n)?a.filter(x=>x!==n):[...a,n];this._invPickerOpen=true;this.renderPreserveScroll();},
       renderInventoryPlans(showBack) {
         const e=v=>this.escapeHtml(String(v)), q=(n,u)=>e(this.formatQuantityLabel(Number(n.toFixed(6)),u));
         const names=this.getAllKnownIngredients();const chosen=this._invPlanSelected||[];const groups=this.inventoryPlanGroups().filter(g=>(!chosen.length||chosen.some(n=>this.sameIngredient(n,g.name)))&&(!this._invPlanCat||this.guessShoppingCategory(g.name)===this._invPlanCat)&&(!this._invPlanOnly||g.shortage>0.000001)&&(!this._invPlanSearch||g.name.toLowerCase().includes(this._invPlanSearch.toLowerCase())));
-        return `<div class="space-y-2 min-w-0">${showBack&&this.subView?'<button class="p-2 rounded-xl bg-white border text-xs" onclick="app.subView=null;app.render()">← 戻る</button>':''}${this.inventoryPlanTabs()}<div class="flex gap-1 overflow-x-auto text-xs font-bold">${this.planPeriods().map(([v,t])=>`<button class="flex-1 shrink-0 whitespace-nowrap rounded-xl p-2 ${(this._invPlanPeriod||'d'+this.planConfig().days)===v?'bg-emerald-600 text-white':'bg-white border border-slate-200'}" onclick="app._invPlanPeriod='${v}';app.renderPreserveScroll()">${t}</button>`).join('')}</div><div class="flex gap-2"><input id="inv-plan-search" class="min-w-0 flex-1 border border-slate-200 rounded-xl p-2 text-xs" placeholder="材料名で検索" value="${e(this._invPlanSearch||'')}" onkeydown="if(event.key==='Enter'){app._invPlanSearch=this.value;app.renderPreserveScroll()}"><button class="bg-sky-600 text-white rounded-xl px-3 text-xs font-bold" onclick="app._invPlanSearch=document.getElementById('inv-plan-search').value;app.renderPreserveScroll()">検索</button></div><details ${this._invPickerOpen?'open':''} ontoggle="app._invPickerOpen=this.open" class="bg-white border rounded-xl p-2"><summary class="font-bold text-sky-800 text-xs">🥕 登録済み材料から選択（${chosen.length}件選択）</summary><div class="flex flex-wrap gap-1 my-2">${['',...this.data.settings.shoppingCategories].map((c,i)=>`<button class="border rounded-full px-2 py-1 text-xs font-bold ${ (this._invPlanCat||'')===c?'bg-sky-700 text-white':'bg-sky-100 text-sky-800'}" onclick="app._invPlanCat=['',...app.data.settings.shoppingCategories][${i}];app._invPickerOpen=true;app.renderPreserveScroll()">${e(c||'すべて')}</button>`).join('')}</div><div class="flex flex-wrap gap-1 max-h-40 overflow-y-auto">${names.map((k,i)=>!this._invPlanCat||this.guessShoppingCategory(k.name)===this._invPlanCat?`<button class="border rounded-lg p-1 text-xs ${chosen.includes(k.name)?'bg-emerald-100 border-emerald-500 text-emerald-800':'bg-white border-slate-300'}" onclick="app.toggleInvPlanName(${i})">${e(k.name)}</button>`:'').join('')}</div><button class="text-xs text-sky-700 p-2" onclick="app._invPlanSelected=[];app._invPlanCat='';app.renderPreserveScroll()">選択解除</button></details><label class="flex items-center gap-2 text-xs"><input type="checkbox" ${this._invPlanOnly?'checked':''} onchange="app._invPlanOnly=this.checked;app.renderPreserveScroll()">不足する材料のみ表示</label><p class="text-[10px] text-slate-500">🟢 在庫　🔵 購入予定　🔴 追加購入が必要　過去の未確定予定も含む</p>${groups.map(g=>{const days={};for(const r of g.rows){const d=days[r.date]||(days[r.date]={need:0,shortage:0,listed:0});d.need+=r.need;d.shortage+=r.shortage;d.listed+=r.listed;}return `<div class="bg-white border border-slate-200 rounded-2xl p-2.5 space-y-1"><div class="flex justify-between gap-2 text-xs"><b>${e(g.name)}</b><span class="text-slate-500">在庫 ${q(g.stock,g.unit)}${this.data.inventory.filter(i=>this.sameIngredient(i.name,g.name)&&Number(i.amount)>0&&!(this.convertBetweenUnits(g.name,1,i.unit,g.unit)>0)).map(i=>`<br>${e(this.formatQuantityLabel(i.amount,i.unit))}（換算不可）`).join('')}</span></div>${Object.entries(days).map(([date,d])=>`<div class="flex items-center gap-2 text-[10px]"><span class="w-10 shrink-0">${e(date.slice(5).replace('-','/'))}</span><div class="flex-1 h-2 rounded-full bg-rose-300 overflow-hidden flex"><div class="h-full bg-emerald-500" style="width:${Math.max(0,Math.min(100,100*(d.need-d.shortage)/d.need))}%"></div><div class="h-full bg-sky-400" style="width:${100*d.listed/d.need}%"></div></div><span class="shrink-0">${q(d.need,g.unit)}</span></div>`).join('')}<div class="flex justify-between text-xs"><span class="text-slate-500">必要 ${q(g.need,g.unit)}</span><b class="${g.shortage>0.000001?'text-rose-600':'text-emerald-600'}">${g.shortage>0.000001?'在庫不足 '+q(g.shortage,g.unit):'✓ 足りる'}</b></div><div class="flex justify-between text-xs"><span class="text-sky-700">購入予定 ${q(g.listed,g.unit)}</span><b class="${g.uncovered>0.000001?'text-rose-600':'text-emerald-600'}">${g.uncovered>0.000001?`追加購入が必要 ${q(g.uncovered,g.unit)}`:`✓ 追加購入不要`}</b></div><details class="text-[10px] text-slate-500"><summary>献立の内訳</summary>${g.rows.map(r=>`<div>${e(r.date)} ${e(r.title)}：${q(r.need,g.unit)}（追加購入が必要 ${q(r.left,g.unit)}） ${r.left>0.000001?`<button class="text-sky-700 font-bold" onclick="app.openPlanShopping('${r.planId}')">買い物へ</button>`:''}</div>`).join('')}</details></div>`;}).join('')||'<p class="text-center text-xs text-slate-400 py-4">該当する材料はありません</p>'}</div>`;
+        return `<div class="space-y-2 min-w-0">${showBack&&this.subView?'<button class="p-2 rounded-xl bg-white border text-xs" onclick="app.subView=null;app.render()">← 戻る</button>':''}${this.inventoryPlanTabs()}<div class="flex gap-1 overflow-x-auto text-xs font-bold">${this.planPeriods().map(([v,t])=>`<button class="flex-1 shrink-0 whitespace-nowrap rounded-xl p-2 ${(this._invPlanPeriod||'d'+this.planConfig().days)===v?'bg-emerald-600 text-white':'bg-white border border-slate-200'}" onclick="app._invPlanPeriod='${v}';app.renderPreserveScroll()">${t}</button>`).join('')}</div><div class="flex gap-2"><input id="inv-plan-search" class="min-w-0 flex-1 border border-slate-200 rounded-xl p-2 text-xs" placeholder="材料名で検索" value="${e(this._invPlanSearch||'')}" onkeydown="if(event.key==='Enter'){app._invPlanSearch=this.value;app.renderPreserveScroll()}"><button class="bg-sky-600 text-white rounded-xl px-3 text-xs font-bold" onclick="app._invPlanSearch=document.getElementById('inv-plan-search').value;app.renderPreserveScroll()">検索</button></div><details ${this._invPickerOpen?'open':''} ontoggle="app._invPickerOpen=this.open" class="bg-white border rounded-xl p-2"><summary class="font-bold text-sky-800 text-xs">🥕 登録済み材料から選択（${chosen.length}件選択）</summary><div class="flex flex-wrap gap-1 my-2">${['',...this.data.settings.shoppingCategories].map((c,i)=>`<button class="border rounded-full px-2 py-1 text-xs font-bold ${ (this._invPlanCat||'')===c?'bg-sky-700 text-white':'bg-sky-100 text-sky-800'}" onclick="app._invPlanCat=['',...app.data.settings.shoppingCategories][${i}];app._invPickerOpen=true;app.renderPreserveScroll()">${e(c||'すべて')}</button>`).join('')}</div><div class="flex flex-wrap gap-1 max-h-40 overflow-y-auto">${names.map((k,i)=>!this._invPlanCat||this.guessShoppingCategory(k.name)===this._invPlanCat?`<button class="border rounded-lg p-1 text-xs ${chosen.includes(k.name)?'bg-emerald-100 border-emerald-500 text-emerald-800':'bg-white border-slate-300'}" onclick="app.toggleInvPlanName(${i})">${e(k.name)}</button>`:'').join('')}</div><button class="text-xs text-sky-700 p-2" onclick="app._invPlanSelected=[];app._invPlanCat='';app.renderPreserveScroll()">選択解除</button></details><label class="flex items-center gap-2 text-xs"><input type="checkbox" ${this._invPlanOnly?'checked':''} onchange="app._invPlanOnly=this.checked;app.renderPreserveScroll()">不足する材料のみ表示</label><p class="text-[10px] text-slate-500">🟢 在庫　🔵 購入予定　🔴 追加購入が必要　過去の未確定予定も含む</p>${groups.map(g=>{const days={};for(const r of g.rows){const d=days[r.date]||(days[r.date]={need:0,shortage:0,listed:0});d.need+=r.need;d.shortage+=r.shortage;d.listed+=r.listed;}return `<div class="bg-white border border-slate-200 rounded-2xl p-2.5 space-y-1"><div class="flex justify-between gap-2 text-xs"><b>${e(g.name)}</b><span class="text-slate-500">在庫 ${q(g.stock,g.unit)}${this.data.inventory.filter(i=>this.sameIngredient(i.name,g.name)&&Number(i.amount)>0&&!(this.convertBetweenUnits(g.name,1,i.unit,g.unit)>0)).map(i=>`<br>${e(this.formatQuantityLabel(i.amount,i.unit))}（換算不可）`).join('')}</span></div>${Object.entries(days).map(([date,d])=>`<div class="flex items-center gap-2 text-[10px]"><span class="w-10 shrink-0">${e(date.slice(5).replace('-','/'))}</span><div class="flex-1 h-2 rounded-full bg-rose-300 overflow-hidden flex"><div class="h-full bg-emerald-500" style="width:${Math.max(0,Math.min(100,100*(d.need-d.shortage)/d.need))}%"></div><div class="h-full bg-sky-400" style="width:${100*d.listed/d.need}%"></div></div><span class="shrink-0">${q(d.need,g.unit)}</span></div>`).join('')}<div class="flex justify-between text-xs"><span class="text-slate-500">必要 ${q(g.need,g.unit)}</span><b class="${g.shortage>0.000001?'text-rose-600':'text-emerald-600'}">${g.shortage>0.000001?'在庫不足 '+q(g.shortage,g.unit):'✓ 足りる'}</b></div><div class="flex justify-between text-xs"><span class="text-sky-700">購入予定 ${q(g.purchase,g.unit)}</span><b class="${g.uncovered>0.000001?'text-rose-600':'text-emerald-600'}">${g.uncovered>0.000001?`追加購入が必要 ${q(g.uncovered,g.unit)}`:`✓ 追加購入不要`}</b></div><p class="text-[10px] text-slate-500">献立への充当 ${q(g.listed,g.unit)}</p><details class="text-[10px] text-slate-500"><summary>献立の内訳</summary>${g.rows.map(r=>`<div>${e(r.date)} ${e(r.title)}：${q(r.need,g.unit)}（追加購入が必要 ${q(r.left,g.unit)}） ${r.left>0.000001?`<button class="text-sky-700 font-bold" onclick="app.openPlanShopping('${r.planId}')">買い物へ</button>`:''}</div>`).join('')}</details></div>`;}).join('')||'<p class="text-center text-xs text-slate-400 py-4">該当する材料はありません</p>'}</div>`;
       },
       openCalendarEntryChoice() {
         if(this.selectedDate>this.localDay())return this.openMealPlan();
@@ -4056,16 +4080,16 @@
         return log.arrangements || [];
       },
 
-      renderArrangementBadge(arr) {
+      renderArrangementBadge(arr, showName=true) {
         const qtyStr = arr.diffText || this.formatQuantityLabel(arr.amount, arr.unit);
         const detailPart = (qtyStr && arr.type!=='unused' ? ` ${qtyStr}` : '') + (arr.expected!==undefined ? `（元レシピ ${this.formatQuantityLabel(Number(arr.expected.toFixed(6)),arr.unit)}）` : '');
         if (arr.type === 'increase') {
-          return `<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200">＋追加/増量: ${this.escapeHtml(arr.name)}${this.escapeHtml(detailPart)}</span>`;
+          return `<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200">＋追加/増量: ${showName?this.escapeHtml(arr.name):''}${this.escapeHtml(detailPart)}</span>`;
         }
         if (arr.type === 'decrease') {
-          return `<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200">−減らした: ${this.escapeHtml(arr.name)}${this.escapeHtml(detailPart)}</span>`;
+          return `<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200">−減らした: ${showName?this.escapeHtml(arr.name):''}${this.escapeHtml(detailPart)}</span>`;
         }
-        return `<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200">✕使わなかった: ${this.escapeHtml(arr.name)}${this.escapeHtml(detailPart)}</span>`;
+        return `<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200">✕使わなかった: ${showName?this.escapeHtml(arr.name):''}${this.escapeHtml(detailPart)}</span>`;
       },
 
       getMealPlans() { return this.data.settings.mealPlans || (this.data.settings.mealPlans=[]); },
@@ -4081,15 +4105,25 @@
         this._cancelPlanDraft={ids,done,rows:rows.map(x=>x.id)};
         this.openGenericModal(`<div class="p-4 space-y-3"><h3 class="font-bold text-lg">予定を取り消しますか？</h3>${rows.length?'<p class="text-xs">買い物リストから取り除く材料を選択（購入済み・手入力の材料は変更しません）</p>':''}${rows.map((x,i)=>`<label class="flex gap-2 items-center border rounded-xl p-2"><input type="checkbox" id="cancel-plan-item-${i}" checked><span class="flex-1">${e(x.name)}<small class="block text-slate-500">${e(x.date||'')}</small></span><b>${e(this.formatQuantityLabel(x.amount,x.unit))}</b></label>`).join('')}<button class="w-full bg-rose-600 text-white rounded-xl p-3 font-bold" onclick="app.commitPlanCancellation()">予定を取り消す</button><button class="w-full bg-slate-100 rounded-xl p-2" onclick="app.closeGenericModal()">キャンセル</button></div>`);
       },
-      commitPlanCancellation() {const d=this._cancelPlanDraft;if(!d)return;const remove=d.rows.filter((id,i)=>document.getElementById('cancel-plan-item-'+i)?.checked);this.data.shoppingList=this.data.shoppingList.filter(x=>!remove.includes(x.id));for(const x of this.data.shoppingList)if(d.ids.includes(x.planId)){x.planId=null;x.date=null;}this.data.settings.mealPlans=this.getMealPlans().filter(p=>!d.ids.includes(p.id));this.saveState(true);this._dueQueue=d.done;this._cancelPlanDraft=null;this.closeGenericModal();this.renderPreserveScroll();this.nextDuePlan();},
-      openPlanEditShopping(p) {
-        const original=this.data.shoppingList;const linked=original.filter(x=>x.planId===p.id&&!x.checked);if(!linked.length)return false;
-        let needs;try{this.data.shoppingList=original.filter(x=>!linked.includes(x));needs=this.planShoppingCoverage().filter(r=>r.planId===p.id);}finally{this.data.shoppingList=original;}
-        const groups=[];for(const x of linked){let g=groups.find(g=>this.sameIngredient(g.name,x.name)&&g.unit===x.unit);if(!g){g={name:x.name,unit:x.unit,rows:[],amount:0};groups.push(g);}g.rows.push(x);g.amount+=Number(this.parseQuantityInput(x.amount))||0;}
-        for(const g of groups){g.target=0;for(const r of needs){if(!this.sameIngredient(g.name,r.name))continue;const f=this.convertBetweenUnits(g.name,1,r.unit,g.unit);if(!(f>0))continue;g.target+=r.left*f;r.left=0;}g.target=Number(g.target.toFixed(6));}
-        this._planEditShop={id:p.id,date:p.date,groups};const e=v=>this.escapeHtml(String(v));this.openGenericModal(`<div class="p-4 space-y-3"><h3 class="font-bold">買い物リストも変更しますか？</h3><p class="text-xs text-slate-500">未購入の紐づけ材料のみ変更します。献立は保存済みです。</p>${groups.map((g,i)=>`<label class="flex gap-2 border rounded-xl p-2"><input type="checkbox" id="plan-edit-shop-${i}" checked><span>${e(g.name)}：${e(this.formatQuantityLabel(g.amount,g.unit))} → ${e(this.formatQuantityLabel(g.target,g.unit))}<br><small>使用日 ${e(p.date)}</small></span></label>`).join('')}<button class="w-full bg-emerald-600 text-white rounded-xl p-3" onclick="app.commitPlanEditShopping()">選択した変更を反映</button><button class="w-full bg-slate-100 rounded-xl p-2" onclick="app._planEditShop=null;app.closeGenericModal()">買い物リストは変更しない</button></div>`);return true;
+      commitPlanCancellation() {const d=this._cancelPlanDraft;if(!d)return;const remove=d.rows.filter((id,i)=>document.getElementById('cancel-plan-item-'+i)?.checked);this.data.shoppingList=this.data.shoppingList.filter(x=>!remove.includes(x.id));for(const x of this.data.shoppingList)if(d.ids.includes(x.planId)){x.planId=null;x.date=null;}this.data.settings.mealPlans=this.getMealPlans().filter(p=>!d.ids.includes(p.id));this.saveState(true);this._dueQueue=d.done;this._cancelPlanDraft=null;this.closeGenericModal();this.renderPreserveScroll();if(!this.offerRemainingPlanReview())this.nextDuePlan();},
+      offerRemainingPlanReview(){return this.openPlanEditShopping(null);},
+      openPlanEditShopping(p){
+        const plans=this.getMealPlans();const dates=new Map(plans.map(x=>[x.id,x.date]));
+        const original=this.data.shoppingList;
+        const linked=original.filter(x=>!x.checked&&dates.has(x.planId));
+        if(!linked.length)return false;
+        let needs;try{this.data.shoppingList=original.filter(x=>!linked.includes(x));needs=this.planShoppingCoverage();}finally{this.data.shoppingList=original;}
+        const groups=[];
+        for(const x of linked){let g=groups.find(g=>g.planId===x.planId&&this.sameIngredient(g.name,x.name)&&g.unit===x.unit);if(!g){g={planId:x.planId,date:dates.get(x.planId),name:x.name,unit:x.unit,rows:[],amount:0,target:0};groups.push(g);}g.rows.push(x);g.amount+=Number(this.parseQuantityInput(x.amount))||0;}
+        const active=new Set(linked.map(x=>x.planId));if(p)active.add(p.id);
+        for(const r of needs){if(!active.has(r.planId)||r.left<=0.000001)continue;let g=groups.find(g=>g.planId===r.planId&&this.sameIngredient(g.name,r.name)&&this.convertBetweenUnits(r.name,1,r.unit,g.unit)>0);if(!g){g={planId:r.planId,date:r.date,name:r.name,unit:r.unit,rows:[],amount:0,target:0};groups.push(g);}g.target+=r.left*this.convertBetweenUnits(r.name,1,r.unit,g.unit);}
+        for(const g of groups)g.target=Number(g.target.toFixed(6));
+        const changed=groups.filter(g=>Math.abs(g.amount-g.target)>0.000001||g.rows.some(x=>x.date!==g.date));
+        if(!changed.length)return false;
+        this._planEditShop={groups:changed};const e=v=>this.escapeHtml(String(v));
+        this.openGenericModal(`<div class="p-4 space-y-3"><h3 class="font-bold">献立の購入予定をまとめて見直す</h3><p class="text-xs text-slate-500">未購入の献立連動分だけが対象です。手入力・購入済みの材料は変更しません。選択を外すと元の購入量が残るため、不足表示も変わります。</p>${changed.map((g,i)=>`<label class="flex gap-2 border rounded-xl p-2"><input type="checkbox" id="plan-edit-shop-${i}" checked><span>${e(plans.find(p=>p.id===g.planId)?.dishTitle||'')} ${e(g.date)}<br>${e(g.name)}：${e(this.formatQuantityLabel(g.amount,g.unit))} → ${e(this.formatQuantityLabel(g.target,g.unit))}</span></label>`).join('')}<button class="w-full bg-emerald-600 text-white rounded-xl p-3" onclick="app.commitPlanEditShopping()">選択した変更を反映</button><button class="w-full bg-slate-100 rounded-xl p-2" onclick="app._planEditShop=null;app.closeGenericModal();app.nextDuePlan()">変更しない</button></div>`);return true;
       },
-      commitPlanEditShopping(){const d=this._planEditShop;if(!d)return;for(const [i,g] of d.groups.entries()){if(!document.getElementById('plan-edit-shop-'+i)?.checked)continue;const ids=g.rows.map(x=>x.id);this.data.shoppingList=this.data.shoppingList.filter(x=>!ids.includes(x.id));if(g.target>0)this.data.shoppingList.push({...g.rows[0],amount:String(g.target),date:d.date});}this.saveState(true);this._planEditShop=null;this.closeGenericModal();this.renderPreserveScroll();this.showToast('買い物リストを更新しました');},
+      commitPlanEditShopping(){const d=this._planEditShop;if(!d)return;for(const [i,g] of d.groups.entries()){if(!document.getElementById('plan-edit-shop-'+i)?.checked)continue;const ids=g.rows.map(x=>x.id);this.data.shoppingList=this.data.shoppingList.filter(x=>!ids.includes(x.id));if(g.target>0)this.data.shoppingList.push({... (g.rows[0]||{id:'shop_'+Date.now()+'_'+Math.random().toString(36).slice(2),name:g.name,unit:g.unit,category:this.guessShoppingCategory(g.name),checked:false}),amount:String(g.target),date:g.date,planId:g.planId});}this.saveState(true);this._planEditShop=null;this.closeGenericModal();this.renderPreserveScroll();this.showToast('買い物リストを更新しました');this.nextDuePlan();},
       planNeeds() {const available=this.data.inventory.map(i=>({...i,left:Math.max(0,Number(i.amount)||0)}));const result=[];for(const p of [...this.getMealPlans()].sort((a,b)=>a.date.localeCompare(b.date)||MEAL_SCENE_OPTIONS.indexOf(a.mealTime)-MEAL_SCENE_OPTIONS.indexOf(b.mealTime))){for(const r of p.adjustedIngredients||[]){if(r.disabled)continue;const need=Math.max(0,this.parseQuantityInput(r.amount)||0);let left=need;for(const i of available){if(!this.sameIngredient(i.name,r.name))continue;const f=this.convertBetweenUnits(r.name,1,i.unit,r.unit);if(!(f>0))continue;const take=Math.min(left,i.left*f);left-=take;i.left-=take/f;}result.push({...r,planId:p.id,date:p.date,title:p.dishTitle,need,shortage:Number(left.toFixed(6))});}}return result;},
       planShoppingCoverage() {
         const needs=this.planNeeds().map(r=>({...r,left:r.shortage,listed:0,sharedListed:0,purchasedListed:0}));
@@ -4247,7 +4281,7 @@
           const isUnused = matchingArrs.some(a => a.type === 'unused') || (this.parseQuantityInput(ing.amount) <= 0);
           const hasChange = matchingArrs.length > 0;
           const baseQty = this.escapeHtml(this.formatQuantityLabel(ing.amount, ing.unit));
-          const changeBadges = matchingArrs.map(a => this.renderArrangementBadge(a)).join(' ');
+          const changeBadges = matchingArrs.map(a => this.renderArrangementBadge(a,false)).join(' ');
 
           return `
             <li class="py-2 flex flex-wrap items-center justify-between gap-2 px-2 rounded-xl ${
@@ -4275,7 +4309,7 @@
               <span class="font-bold text-slate-800">${this.escapeHtml(arr.name)}</span>
               <div class="flex items-center gap-1.5">
                 ${qtyStr ? `<span class="text-slate-600 font-bold">${this.escapeHtml(qtyStr)}</span>` : ''}
-                ${this.renderArrangementBadge(arr)}
+                ${this.renderArrangementBadge(arr,false)}
               </div>
             </li>
           `;
@@ -4421,7 +4455,7 @@
         const e=x=>this.escapeHtml(String(x));
         const fresh=mode==='save' && ingredients!==null;
         const usage=(ingredients||[]).filter(i=>!i.disabled).map(i=>`<div class="flex justify-between gap-2"><span>${e(i.name)}</span><b>${e(this.formatQuantityLabel(i.amount,i.unit))}</b></div>`).join('');
-        overlay.innerHTML=`<div class="bg-white rounded-3xl w-full max-w-lg max-h-[85vh] flex flex-col shadow-2xl overflow-hidden"><div class="p-4 border-b border-slate-100 flex items-center justify-between"><h3 class="font-extrabold text-lg text-slate-800">🧊 ${mode==='delete'?'在庫を戻しますか？':fresh?'在庫に反映しますか？':'在庫を調整しますか？'}</h3><button type="button" data-action="cancel" class="w-9 h-9 rounded-full bg-slate-100 font-bold">✕</button></div><div class="p-4 overflow-y-auto space-y-3 text-sm"><p class="text-slate-600">選択した食材だけ反映します。献立の使用量は変わりません。</p>${fresh?`<div class="bg-slate-50 border rounded-2xl p-3 space-y-1"><b>実際に使用した材料</b>${usage||'材料なし'}</div>`:''}${rows.map((r,i)=>`<div class="border border-slate-200 rounded-2xl p-3 space-y-2"><label class="flex items-center gap-2 font-bold"><input type="checkbox" data-select="${i}" checked> ${e(r.name)}（${r.delta<0?'戻す':'減らす'}）</label>${r.stockBefore!==undefined?`<p class="text-xs text-slate-500">現在の在庫：${e(this.formatQuantityLabel(r.stockBefore,r.unit))}</p>`:''}<div class="flex items-center justify-between"><span>調整量</span><button type="button" class="border border-amber-200 rounded-xl px-4 py-2 bg-amber-50 text-amber-800 font-bold" data-qty="${i}">${e(r.amount)} ${e(r.unit)} ▾</button><input type="hidden" data-amount="${i}" value="${e(r.amount)}"></div></div>`).join('')||'<p class="text-slate-500">調整可能な在庫はありません。</p>'}</div><div class="p-4 border-t space-y-2"><button type="button" data-action="apply" class="w-full py-3 rounded-2xl bg-emerald-600 text-white font-extrabold shadow-md">${fresh?'在庫を減らして記録する':'在庫に反映する'}</button><button type="button" data-action="skip" class="w-full py-3 rounded-2xl bg-slate-100 text-slate-700 font-bold">${fresh?'在庫を減らさず記録する':'在庫を変更しない'}</button></div></div>`;
+        overlay.innerHTML=`<div class="bg-white rounded-3xl w-full max-w-lg max-h-[85vh] flex flex-col shadow-2xl overflow-hidden"><div class="p-4 border-b border-slate-100 flex items-center justify-between"><h3 class="font-extrabold text-lg text-slate-800">🧊 ${mode==='delete'?'在庫を戻しますか？':fresh?'在庫に反映しますか？':'在庫を調整しますか？'}</h3><button type="button" data-action="cancel" class="w-9 h-9 rounded-full bg-slate-100 font-bold">✕</button></div><div class="p-4 overflow-y-auto space-y-3 text-sm"><p class="text-slate-600">${mode==='delete'?'選択した材料の実際に減らした在庫を戻します。献立記録は削除されます。':'選択した食材だけ反映します。献立の使用量は変わりません。'}</p>${fresh?`<div class="bg-slate-50 border rounded-2xl p-3 space-y-1"><b>実際に使用した材料</b>${usage||'材料なし'}</div>`:''}${rows.map((r,i)=>`<div class="border border-slate-200 rounded-2xl p-3 space-y-2"><label class="flex items-center gap-2 font-bold"><input type="checkbox" data-select="${i}" checked> ${e(r.name)}（${r.delta<0?'戻す':'減らす'}）</label>${r.stockBefore!==undefined?`<p class="text-xs text-slate-500">現在の在庫：${e(this.formatQuantityLabel(r.stockBefore,r.unit))}</p>`:''}<div class="flex items-center justify-between"><span>調整量</span><button type="button" class="border border-amber-200 rounded-xl px-4 py-2 bg-amber-50 text-amber-800 font-bold" data-qty="${i}">${e(r.amount)} ${e(r.unit)} ▾</button><input type="hidden" data-amount="${i}" value="${e(r.amount)}"></div></div>`).join('')||'<p class="text-slate-500">在庫の増減は必要ありません。</p>'}</div><div class="p-4 border-t space-y-2"><button type="button" data-action="apply" class="w-full py-3 rounded-2xl bg-emerald-600 text-white font-extrabold shadow-md">${fresh?'在庫を減らして記録する':'在庫に反映する'}</button><button type="button" data-action="skip" class="w-full py-3 rounded-2xl bg-slate-100 text-slate-700 font-bold">${fresh?'在庫を減らさず記録する':'在庫を変更しない'}</button></div></div>`;
         document.body.appendChild(overlay);
         rows.forEach((r,i)=>{const btn=overlay.querySelector(`[data-qty="${i}"]`),inp=overlay.querySelector(`[data-amount="${i}"]`);btn.onclick=()=>this.openDrumPicker({title:r.name+' の在庫調整量',initialAmount:inp.value,initialUnit:r.unit,showUnit:false,onConfirm:(n)=>{inp.value=String(n);btn.textContent=n+' '+r.unit+' ▾';}});});
         overlay.querySelector('[data-action=cancel]').onclick=()=>overlay.remove();
@@ -4620,7 +4654,7 @@
             <button type="button" onclick="app.closeGenericModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold">✕</button>
           </div>
           <div id="calendar-record-scroll" class="p-4 overflow-y-auto space-y-4 text-xs">
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-2 gap-3 [&>div]:min-w-0">
               <div>
                 <label class="font-bold text-slate-600 block mb-1">日付</label>
                 <input type="date" ${this._planMode?'':`max="${this.localDay()}"`} value="${d.date}" onchange="app._calendarDraft.date=this.value" class="w-full p-2 rounded-xl border border-slate-200 bg-slate-50 font-bold" />
@@ -4653,13 +4687,13 @@
 
             <div class="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-2">
               <div>
-                <span class="font-bold text-slate-800 block">👥 何人分作ったか</span>
+                <span class="font-bold text-slate-800 block">👥 ${this._planMode?'何人分作るか':'何人分作ったか'}</span>
                 <span class="text-[10px] text-slate-500">人数変更で分量を自動再計算します（1〜${MAX_SERVINGS}人）</span>
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1 shrink-0 whitespace-nowrap">
                 <button type="button" onclick="app.setCalendarDraftServings(${curServings - 1})"
                   class="w-8 h-8 rounded-xl bg-white border border-amber-300 text-amber-800 font-extrabold text-base active:scale-95">−</button>
-                <input type="number" min="1" step="1" value="${curServings}" onchange="app.setCalendarDraftServings(this.value)" class="w-16 border rounded-xl p-1 text-center">人分
+                <input type="number" min="1" step="1" value="${curServings}" onchange="app.setCalendarDraftServings(this.value)" class="w-12 border rounded-xl p-1 text-center"><span class="whitespace-nowrap">人分</span>
                 <button type="button" onclick="app.setCalendarDraftServings(${curServings + 1})"
                   class="w-8 h-8 rounded-xl bg-white border border-amber-300 text-amber-800 font-extrabold text-base active:scale-95">＋</button>
               </div>
@@ -4961,9 +4995,9 @@
               photoIds: d.photoIds, stockLedger
             };
           }
-          this._editingCalendarLogId = null;
           this.selectedDate = d.date;
           this.saveState(true);
+          this._editingCalendarLogId = null;
           this.closeGenericModal();
           this.renderPreserveScroll();
           this.showToast('✅ この日の献立記録を更新しました');
@@ -4985,6 +5019,7 @@
           photoIds: d.photoIds, stockLedger
         });
 
+        
         if (d.recipeId && Object.keys(cleanRatings).length > 0) {
           const rec = this.data.recipes.find(r => r.id === d.recipeId);
           if (rec) {
@@ -4992,9 +5027,10 @@
           }
         }
 
-        if(this._planCompleting){this.data.settings.mealPlans=this.getMealPlans().filter(p=>p.id!==this._planCompleting);this._planCompleting=null;}
+        if(this._planCompleting){this.data.settings.mealPlans=this.getMealPlans().filter(p=>p.id!==this._planCompleting);}
         this.selectedDate = d.date;
         this.saveState(true);
+        this._planCompleting=null;
         this.closeGenericModal();
         this.renderPreserveScroll();
         this.showToast('✅ カレンダーに保存しました');
@@ -5329,9 +5365,10 @@
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 20</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 22</span></h2>${this._failedSaveSnapshot?'<button class="bg-amber-100 p-2 rounded-xl" onclick="app.exportFailedSave()">保存失敗データを退避</button>':''}
 
             ${this.renderPlanSettings()}
+            ${this.renderMasterSettings()}
             <!-- 3. 料理カテゴリー追加・編集 -->
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
               <h3 class="font-bold text-sm text-slate-800">🍽️ 料理カテゴリー（分類）の追加・編集</h3>
@@ -6299,7 +6336,7 @@
           : '';
 
         this.askMealStock(this.mealStockPlan(this._cookedIngredients),[],(stockLedger)=>{
-        rec.cookCount = (Number(rec.cookCount) || 0) + 1;
+
         if (rec.tags && rec.tags.planned) {
           rec.tags.planned = false;
         }
@@ -6448,7 +6485,7 @@
             customCategories: [],
             ingredients: [{ name: '', amount: this.getUnitConfig(defU).defaultAmount, unit: defU }],
             steps: [{ text: '', imageId: null }],
-            cookCount: 0,
+            cookCount: 0, cookCountLegacy: 0,
             createdAt: Date.now()
           };
         }
@@ -6658,6 +6695,7 @@
                 <span class="font-extrabold text-slate-800">🥕 材料</span>
                 <button type="button" onclick="app.addDraftIngredient()" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">＋ 材料を追加</button>
               </div>
+              <details class="border border-emerald-200 rounded-xl p-2" ${this._recipePickerOpen?'open':''} ontoggle="app._recipePickerOpen=this.open"><summary class="font-bold text-emerald-800">🥕 登録済み材料から選ぶ</summary><input class="w-full border rounded-lg p-2 my-2" placeholder="材料名を検索" oninput="app.filterRecipeIngredientChoices(this.value)"><div class="max-h-48 overflow-y-auto space-y-2">${this.data.settings.shoppingCategories.map(c=>`<div><b class="text-sky-800 bg-sky-50 rounded px-2">${this.escapeHtml(c)}</b><div class="flex flex-wrap gap-1 mt-1">${this.getAllKnownIngredients().map((k,i)=>this.guessShoppingCategory(k.name)===c?`<button type="button" data-recipe-choice class="border rounded-lg p-2 bg-white" onclick="app.addKnownRecipeIngredient(${i})">${this.escapeHtml(k.name)}</button>`:'').join('')}</div></div>`).join('')}</div></details>
               <div class="space-y-1.5">
                 ${(d.ingredients || []).map((ing, idx) => `
                   <div class="flex items-center gap-1.5">
@@ -6750,6 +6788,10 @@
         this.renderRecipeFormModal();
       },
 
+      filterRecipeIngredientChoices(q){document.querySelectorAll('[data-recipe-choice]').forEach(el=>el.hidden=!el.textContent.toLowerCase().includes(q.toLowerCase()));},
+      addKnownRecipeIngredient(i){const k=this.getAllKnownIngredients()[i];if(!k)return;this._recipePickerOpen=true;this._draftRecipe.ingredients.push({name:k.name,amount:String(k.amount||1),unit:k.unit});this.renderRecipeFormModal();},
+      removeMasterIngredient(i){const k=(this.data.settings.ingredientMaster||[])[i];if(!k||!confirm(k.name+' を材料候補から削除しますか？ レシピや在庫は削除しません。'))return;this.data.settings.ingredientMaster=this.data.settings.ingredientMaster.filter(x=>x.name!==k.name);this.saveState(true);this.renderPreserveScroll();},
+      renderMasterSettings(){return `<details class="bg-white rounded-2xl border p-4"><summary class="font-bold">🥕 材料マスター管理</summary><p class="text-slate-500 my-2">現在レシピ・献立・在庫・買い物で使用中の材料は候補に残ります。</p><div class="max-h-64 overflow-y-auto">${(this.data.settings.ingredientMaster||[]).map((k,i)=>`<div class="flex justify-between border-b py-2"><span>${this.escapeHtml(k.name)}</span><button class="text-rose-600" onclick="app.removeMasterIngredient(${i})">削除</button></div>`).join('')}</div></details>`;},
       addDraftIngredient() {
         const defU = this.data.settings.units[0] || 'g';
         this._draftRecipe.ingredients.push({
