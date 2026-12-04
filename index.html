@@ -1566,7 +1566,7 @@
 
         for(const log of [...(this.data.calendarLogs||[]),...this.getMealPlans()]) for(const ing of log.adjustedIngredients||[]) if(ing.name&&!map.has(ing.name)) map.set(ing.name,{name:ing.name,amount:ing.amount||this.getUnitConfig(ing.unit||defUnit).defaultAmount,unit:ing.unit||defUnit,category:this.guessShoppingCategory(ing.name)});
         for(const ing of this.data.settings.ingredientMaster||[]) if(ing.name&&!map.has(ing.name)) map.set(ing.name,ing);
-        return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+        return Array.from(map.values()).map(k=>{const unit=this.masterUnit(k.name);return {...k,category:this.guessShoppingCategory(k.name),...(unit?{unit,amount:this.getUnitConfig(unit).defaultAmount}:{})};}).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
       },
 
       async init() {
@@ -3803,7 +3803,7 @@
         const e=x=>this.escapeHtml(String(x??'')),d=this._suggestionOptions||(this._suggestionOptions={servings:2,date:this.localDay(),days:3,sort:'stock',only:false});
         const rows=this.suggestionRows(d.servings,d.date,d.days).map(x=>({...x,saleCount:x.rows.filter(r=>r.missing>1e-7&&this.suggestionSaleRows(r.name,d.date).length).length})).filter(x=>!d.only||(!x.missing&&x.rows.length)).sort((a,b)=>d.sort==='sale'?b.saleCount-a.saleCount||a.missing-b.missing:d.sort==='expiry'?b.urgent-a.urgent||a.missing-b.missing:d.sort==='cost'?(a.cost.complete?a.cost.total:Infinity)-(b.cost.complete?b.cost.total:Infinity)||a.missing-b.missing:a.missing-b.missing||b.urgent-a.urgent);
         this._suggestionResults=rows;
-        this.openGenericModal(`<div class="p-4 space-y-3"><h3 class="font-bold text-lg">🥘 在庫から献立提案</h3><p class="text-xs text-slate-500">現在の在庫から試算。指定日までの登録済み献立の使用予定を差し引いた保守的な試算です。期限経過品は除外します。期限内でも保存状態を確認してください。</p><label>作る日<input id="sg-date" type="date" class="w-full border rounded-xl p-2" value="${e(d.date)}"></label><label>何人分</label><div class="flex gap-2 items-center"><button class="w-10 h-10 shrink-0 rounded-xl bg-white border border-amber-300 text-amber-800 font-extrabold text-base active:scale-95" onclick="app.changeSuggestionServings(-1)">−</button><input id="sg-servings" type="number" inputmode="numeric" aria-label="人数分" min="1" step="any" class="w-20 h-10 border border-slate-200 bg-slate-50 rounded-xl text-center font-bold" value="${d.servings}"><button class="w-10 h-10 shrink-0 rounded-xl bg-white border border-amber-300 text-amber-800 font-extrabold text-base active:scale-95" onclick="app.changeSuggestionServings(1)">＋</button></div><label>期限が近いとみなす日数<input id="sg-days" type="number" min="0" step="1" class="w-full border rounded-xl p-2" value="${d.days}"></label><label>並び順<select id="sg-sort" class="w-full border rounded-xl p-2">${[['stock','不足材料が少ない順'],['expiry','期限が近い材料を使う順'],['cost','材料費が安い順'],['sale','不足材料に特売候補が多い順']].map(([v,t])=>`<option value="${v}" ${d.sort===v?'selected':''}>${t}</option>`).join('')}</select></label><label class="flex gap-2"><input id="sg-only" type="checkbox" ${d.only?'checked':''}>在庫だけで作れる料理</label><button class="w-full bg-emerald-600 text-white rounded-xl p-3 font-bold" onclick="app.refreshMealSuggestions()">条件を反映</button>${this.renderSuggestionLeftovers(d)}${rows.map((x,i)=>`<div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-2"><b>${e(x.r.title)}</b><p class="text-xs ${x.missing?'text-rose-700':'text-emerald-700'}">${!x.rows.length?'材料未登録':x.missing?'不足・数量不明 '+x.missing+'種類':'在庫で足りる見込み'} ｜ 期限が近い材料 ${x.urgent}種類</p><p class="text-xs">材料費試算：${x.cost.rows.some(r=>r.cost!==null)?x.cost.total+'円'+(x.cost.complete?'':'（判明分のみ）'):'未計算'}</p>${this.renderSuggestionSales(x,d.date)}<details><summary class="text-xs font-bold">材料の内訳</summary>${x.rows.map(r=>`<p class="text-xs">${e(r.name)}：${r.unknown?'数量不明':e(this.formatQuantityLabel(r.amount,r.unit))+(r.missing>1e-7?' ／ 不足 '+e(this.formatQuantityLabel(r.missing,r.unit)):' ／ 足りる見込み')}${r.soon?' ／ 期限が近い在庫あり':''}</p>`).join('')}</details><div class="flex gap-2"><button class="bg-slate-100 rounded-xl p-2" onclick="app.openSuggestedRecipe(${i},false)">レシピを見る</button><button class="bg-sky-100 text-sky-800 rounded-xl p-2 font-bold" onclick="app.openSuggestedRecipe(${i},true)">献立予定へ</button></div></div>`).join('')||'<p>該当するレシピはありません</p>'}<button class="w-full p-2" onclick="app.closeGenericModal()">閉じる</button></div>`);
+        this.openGenericModal(`<div class="shrink-0 p-4 border-b border-slate-200 flex items-center justify-between gap-3"><h3 class="font-bold text-lg">🥘 在庫から献立提案</h3><button type="button" aria-label="閉じる" class="shrink-0 w-9 h-9 rounded-full bg-slate-100 font-bold" onclick="app.closeGenericModal()">✕</button></div><div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 space-y-3 text-sm price-detail-form" style="-webkit-overflow-scrolling:touch;touch-action:pan-y"><p class="text-xs text-slate-500">現在の在庫から試算。指定日までの登録済み献立の使用予定を差し引いた保守的な試算です。期限経過品は除外します。期限内でも保存状態を確認してください。</p><label>作る日<input id="sg-date" type="date" class="block w-full min-w-0 border border-slate-200 bg-slate-50 rounded-xl p-2" value="${e(d.date)}"></label><label>何人分</label><div class="flex gap-2 items-center"><button class="w-10 h-10 shrink-0 rounded-xl bg-white border border-amber-300 text-amber-800 font-extrabold text-base active:scale-95" onclick="app.changeSuggestionServings(-1)">−</button><input id="sg-servings" type="number" inputmode="numeric" aria-label="人数分" min="1" step="any" class="w-20 h-10 border border-slate-200 bg-slate-50 rounded-xl text-center font-bold" value="${d.servings}"><button class="w-10 h-10 shrink-0 rounded-xl bg-white border border-amber-300 text-amber-800 font-extrabold text-base active:scale-95" onclick="app.changeSuggestionServings(1)">＋</button></div><label>期限が近いとみなす日数<input id="sg-days" type="number" min="0" step="1" class="block w-full min-w-0 border border-slate-200 bg-slate-50 rounded-xl p-2" value="${d.days}"></label><label>並び順<select id="sg-sort" class="block w-full min-w-0 border border-slate-200 bg-slate-50 rounded-xl p-2">${[['stock','不足材料が少ない順'],['expiry','期限が近い材料を使う順'],['cost','材料費が安い順'],['sale','不足材料に特売候補が多い順']].map(([v,t])=>`<option value="${v}" ${d.sort===v?'selected':''}>${t}</option>`).join('')}</select></label><label class="flex gap-2"><input id="sg-only" type="checkbox" ${d.only?'checked':''}>在庫だけで作れる料理</label><button class="w-full bg-emerald-600 text-white rounded-xl p-3 font-bold" onclick="app.refreshMealSuggestions()">条件を反映</button>${this.renderSuggestionLeftovers(d)}${rows.map((x,i)=>`<div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-2"><b>${e(x.r.title)}</b><p class="text-xs ${x.missing?'text-rose-700':'text-emerald-700'}">${!x.rows.length?'材料未登録':x.missing?'不足・数量不明 '+x.missing+'種類':'在庫で足りる見込み'} ｜ 期限が近い材料 ${x.urgent}種類</p><p class="text-xs">材料費試算：${x.cost.rows.some(r=>r.cost!==null)?x.cost.total+'円'+(x.cost.complete?'':'（判明分のみ）'):'未計算'}</p>${this.renderSuggestionSales(x,d.date)}<details><summary class="text-xs font-bold">材料の内訳</summary>${x.rows.map(r=>`<p class="text-xs">${e(r.name)}：${r.unknown?'数量不明':e(this.formatQuantityLabel(r.amount,r.unit))+(r.missing>1e-7?' ／ 不足 '+e(this.formatQuantityLabel(r.missing,r.unit)):' ／ 足りる見込み')}${r.soon?' ／ 期限が近い在庫あり':''}</p>`).join('')}</details><div class="flex gap-2"><button class="bg-slate-100 rounded-xl p-2" onclick="app.openSuggestedRecipe(${i},false)">レシピを見る</button><button class="bg-sky-100 text-sky-800 rounded-xl p-2 font-bold" onclick="app.openSuggestedRecipe(${i},true)">献立予定へ</button></div></div>`).join('')||'<p>該当するレシピはありません</p>'}<button class="w-full p-2" onclick="app.closeGenericModal()">閉じる</button></div>`);
       },
       refreshMealSuggestions(delta=0){const q=Number(document.getElementById('sg-servings').value)+delta,days=Number(document.getElementById('sg-days').value),date=document.getElementById('sg-date').value;if(!(q>0)||!Number.isFinite(q)||!Number.isInteger(days)||days<0||!date)return this.showToast('人数・日付・日数を確認してください');this._suggestionOptions={servings:q,days,date,sort:document.getElementById('sg-sort').value,only:document.getElementById('sg-only').checked};this.openMealSuggestions();},
       changeSuggestionServings(delta){this.refreshMealSuggestions(delta);},
@@ -5469,6 +5469,9 @@
                   <input id="shop-name-inp" type="text" placeholder="買うもの・食材名"
                     onkeydown="if(event.key==='Enter'){event.preventDefault();app.addShoppingManual();}"
                     class="flex-1 min-w-0 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold" />
+                  <select id="shop-cat-sel" onchange="app.filterShopMaterials()" class="min-w-0 flex-1 px-2 py-1.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-[11px]">
+                    <option value="">自動・すべて</option>${cats.map(c => `<option value="${this.escapeHtml(c)}">${this.escapeHtml(c)}</option>`).join('')}
+                  </select>
                   <button type="button" onclick="app._shopMatPickerOpen=!app._shopMatPickerOpen; app.renderPreserveScroll();"
                     class="px-2.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold flex-1 min-w-0">
                     🥕 材料から選ぶ
@@ -5479,19 +5482,19 @@
                   <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
                     <div class="flex items-center justify-between gap-1.5">
                       <input type="text" value="${this.escapeHtml(this._shopMatSearch)}"
-                        oninput="app._shopMatSearch=this.value; app.renderPreserveScroll();"
+                        oninput="app._shopMatSearch=this.value; app.filterShopMaterials();"
                         placeholder="登録済みの材料名で検索..."
                         class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-white text-[11px]" />
                       <button type="button" onclick="app._shopMatPickerOpen=false; app.renderPreserveScroll();"
                         class="px-2 py-1 rounded-lg bg-white text-slate-600 font-bold text-[11px] border border-slate-200 shrink-0">閉じる</button>
                     </div>
                     <div class="flex flex-wrap gap-1 max-h-28 overflow-y-auto">
-                      ${filteredKnown.length === 0
+                      ${knownIngs.length === 0
                         ? '<span class="text-[11px] text-slate-500">該当する材料がありません</span>'
-                        : filteredKnown.map(m => `
-                          <button type="button" onclick="app.selectMaterialForShopping('${this.escapeHtml(m.name)}', '${this.escapeHtml(m.category)}', '${this.escapeHtml(m.amount)}', '${this.escapeHtml(m.unit)}')"
+                        : knownIngs.map(m => `
+                          <button type="button" data-shop-material="${this.escapeHtml(m.name)}" data-category="${this.escapeHtml(m.category)}" onclick="app.selectMaterialForShoppingIndex(${knownIngs.indexOf(m)})"
                             class="px-2 py-1 rounded-lg bg-white hover:bg-amber-50 text-slate-800 border border-emerald-200 font-bold text-[11px]">
-                            ${this.escapeHtml(m.name)}（${this.escapeHtml(this.formatQuantityLabel(m.amount, m.unit))}）
+                            ${this.escapeHtml(m.name)}（${this.escapeHtml(m.unit)}）
                           </button>
                         `).join('')}
                     </div>
@@ -5499,9 +5502,7 @@
                 ` : ''}
 
                 <div class="flex items-center gap-1.5 min-w-0">
-                  <select id="shop-cat-sel" class="min-w-0 flex-1 px-2 py-1.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-[11px]">
-                    ${cats.map(c => `<option value="${this.escapeHtml(c)}">${this.escapeHtml(c)}</option>`).join('')}
-                  </select>
+
                   <button type="button" onclick="app.openShopDraftDrum()"
                     class="px-2.5 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[11px] shrink-0">
                     <span id="shop-draft-qty-label">${this.escapeHtml(this.formatQuantityLabel(this._shopDraftAmount, this._shopDraftUnit))}</span>
@@ -5546,6 +5547,8 @@
         `;
       },
 
+      filterShopMaterials(){const c=document.getElementById('shop-cat-sel')?.value,q=(this._shopMatSearch||'').toLowerCase();document.querySelectorAll('[data-shop-material]').forEach(el=>el.hidden=!( (!c||el.dataset.category===c)&&el.dataset.shopMaterial.toLowerCase().includes(q)));},
+      selectMaterialForShoppingIndex(i){const k=this.getAllKnownIngredients()[i];if(k)this.selectMaterialForShopping(k.name,k.category,k.amount,k.unit);},
       selectMaterialForShopping(name, category, amount, unit) {
         const nameInp = document.getElementById('shop-name-inp');
         const catSel = document.getElementById('shop-cat-sel');
@@ -5605,7 +5608,7 @@
         const name = (nameInp ? nameInp.value : '').trim();
         if (!name) return;
 
-        const chosenCat = catSel ? catSel.value : this.guessShoppingCategory(name);
+        const chosenCat = catSel?.value || this.guessShoppingCategory(name);
         await this.mergeIntoShoppingList(name, chosenCat, this._shopDraftAmount || '1', this._shopDraftUnit);
         this.saveState(true);
         if (nameInp) nameInp.value = '';
@@ -5740,7 +5743,7 @@
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 80</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 82</span></h2>
 <details class="settings-group bg-white border border-slate-200 rounded-2xl" ${this._settingsGroups?.['recipe']?'open':''} ontoggle="if(this.isConnected){app._settingsGroups=app._settingsGroups||{};app._settingsGroups['recipe']=this.open}"><summary class="flex items-center gap-3 p-3 cursor-pointer"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0" style="background:#fff1dc">🍳</span><span class="flex-1 min-w-0"><span class="block font-bold text-sm text-slate-800">レシピ・材料</span><span class="block text-[11px] text-slate-500 mt-1">単位・器具・カテゴリー・数量</span></span><span class="settings-chevron text-slate-400">›</span></summary><div class="p-2 space-y-3 border-t border-slate-100">${this.renderMasterSettings()}<!-- 3. 料理カテゴリー追加・編集 -->
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
               <h3 class="font-bold text-sm text-slate-800">🍽️ 料理カテゴリー（分類）の追加・編集</h3>
@@ -5849,12 +5852,6 @@
             </div>
 
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
-              <h3 class="font-bold text-sm text-slate-800">🥕 同じ材料名・別名の設定</h3>
-              <p class="text-slate-500">同じ材料の名前をカンマで区切って登録します。先頭を代表名として照合します。元の表記は残します。</p>
-              <textarea id="ingredient-alias-names" class="w-full p-2 rounded-xl border" placeholder="小松菜、コマツナ、こまつな"></textarea>
-              <button type="button" onclick="app.saveIngredientAliases()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">登録</button>
-              ${(s.ingredientAliases||[]).map((g,i)=>`<div class="flex gap-2 p-2 bg-slate-50 rounded-xl"><span class="flex-1">${this.escapeHtml(g.join(' ／ '))}</span><button onclick="app.removeIngredientAliases(${i})" class="text-rose-500">削除</button></div>`).join('')}
-            </div><div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
               <h3 class="font-bold text-sm text-slate-800">🔢 数量のクイック選択設定</h3>
               <p class="text-slate-500">数字をカンマで区切って、表示したい順に入力してください。</p>
               <input id="quick-number-settings" value="${this.getDrumQuickNumbers().join(', ')}" class="w-full p-2 rounded-xl border border-slate-200" />
@@ -5905,14 +5902,7 @@
               </div>
             </div>
 
-            <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
-              <h3 class="font-bold text-sm text-slate-800">🥕 材料ごとの買い物カテゴリー設定</h3>
-              <p class="text-slate-500">登録すると今後の自動分類と現在の買い物リストに反映します。</p>
-              <details class="border border-sky-200 rounded-xl bg-sky-50"><summary class="p-2 font-bold text-sky-800">🥕 登録済みの全材料から選択（${this.getAllKnownIngredients().length}種）</summary><div class="flex flex-wrap gap-1 max-h-40 overflow-y-auto p-2">${this.getAllKnownIngredients().map((r,i)=>`<button type="button" class="px-2 py-1 rounded-lg bg-white border border-sky-200 font-bold" onclick="document.getElementById('ingredient-category-name').value=app.getAllKnownIngredients()[${i}].name">${this.escapeHtml(r.name)}</button>`).join('')}</div></details>
-              <input id="ingredient-category-name" placeholder="材料名（自由入力可）" class="w-full p-2 rounded-xl border border-slate-200" />
-              <div class="flex gap-2"><select id="ingredient-category-value" class="flex-1 min-w-0 p-2 rounded-xl border border-slate-200">${s.shoppingCategories.map(c=>`<option value="${this.escapeHtml(c)}">${this.escapeHtml(c)}</option>`).join('')}</select><button onclick="app.saveIngredientCategory()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">保存</button></div>
-              ${(s.ingredientCategoryOverrides||[]).map((r,i)=>`<div class="flex items-center gap-2 bg-slate-50 rounded-xl p-2"><span class="flex-1">${this.escapeHtml(r.name)} → ${this.escapeHtml(r.category)}</span><button onclick="app.removeIngredientCategory(${i})" class="text-rose-500">削除</button></div>`).join('')}
-            </div>
+            
             </div></details>
 <details class="settings-group bg-white border border-slate-200 rounded-2xl" ${this._settingsGroups?.['store']?'open':''} ontoggle="if(this.isConnected){app._settingsGroups=app._settingsGroups||{};app._settingsGroups['store']=this.open}"><summary class="flex items-center gap-3 p-3 cursor-pointer"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0" style="background:#fff0dc">🏪</span><span class="flex-1 min-w-0"><span class="block font-bold text-sm text-slate-800">店舗・特売</span><span class="block text-[11px] text-slate-500 mt-1">店舗登録・価格・特売条件</span></span><span class="settings-chevron text-slate-400">›</span></summary><div class="p-2 space-y-3 border-t border-slate-100"><button type="button" onclick="app._priceReturn='closeGenericModal';app.openPriceSettings()" class="w-full flex items-center gap-3 bg-white border border-slate-200 rounded-2xl p-3 text-left font-bold text-slate-800 text-sm active:scale-[0.99]"><span class="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl bg-amber-100 text-xl" aria-hidden="true">🏷️</span><span class="flex-1 min-w-0">店舗・価格・特売設定</span><span class="text-slate-400" aria-hidden="true">›</span></button></div></details>
 <details class="settings-group bg-white border border-slate-200 rounded-2xl" ${this._settingsGroups?.['money']?'open':''} ontoggle="if(this.isConnected){app._settingsGroups=app._settingsGroups||{};app._settingsGroups['money']=this.open}"><summary class="flex items-center gap-3 p-3 cursor-pointer"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0" style="background:#fff5ce">💰</span><span class="flex-1 min-w-0"><span class="block font-bold text-sm text-slate-800">食費・金額入力</span><span class="block text-[11px] text-slate-500 mt-1">予算・税率・金額ボタン</span></span><span class="settings-chevron text-slate-400">›</span></summary><div class="p-2 space-y-3 border-t border-slate-100"><button type="button" onclick="app.openMoneySettings()" class="w-full flex items-center gap-3 bg-white border border-slate-200 rounded-2xl p-3 text-left font-bold text-slate-800 text-sm"><span class="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl bg-emerald-100 text-xl">💰</span><span class="flex-1">金額入力・税率設定</span><span class="text-slate-400">›</span></button><button class="w-full bg-white border border-amber-200 rounded-xl p-3 font-bold text-amber-800" onclick="app.openCurrentFoodBudget()">👛 食費予算設定</button><!-- 4. コスパ・節約の基準金額設定 -->
@@ -7178,7 +7168,14 @@
       filterRecipeIngredientChoices(q){document.querySelectorAll('[data-recipe-choice]').forEach(el=>el.hidden=!el.textContent.toLowerCase().includes(q.toLowerCase()));},
       addKnownRecipeIngredient(i){const k=this.getAllKnownIngredients()[i];if(!k)return;this._recipePickerOpen=true;this._draftRecipe.ingredients.push({name:k.name,amount:String(k.amount||1),unit:k.unit});this.renderRecipeFormModal();},
       removeMasterIngredient(i){const k=(this.data.settings.ingredientMaster||[])[i];if(!k||!confirm(k.name+' を材料候補から削除しますか？ レシピや在庫は削除しません。'))return;this.data.settings.ingredientMaster=this.data.settings.ingredientMaster.filter(x=>x.name!==k.name);this.saveState(true);this.renderPreserveScroll();},
-      renderMasterSettings(){return `<details class="bg-white rounded-2xl border p-4"><summary class="font-bold">🥕 材料マスター管理</summary><p class="text-slate-500 my-2">現在レシピ・献立・在庫・買い物で使用中の材料は候補に残ります。</p><div class="max-h-64 overflow-y-auto">${(this.data.settings.ingredientMaster||[]).map((k,i)=>`<div class="flex justify-between border-b py-2"><span>${this.escapeHtml(k.name)}</span><button class="text-rose-600" onclick="app.removeMasterIngredient(${i})">削除</button></div>`).join('')}</div></details>`;},
+      masterUnit(name){const key=this.ingredientAliasKey(name);const r=(this.data.settings.ingredientPreferredUnits||[]).find(x=>this.ingredientAliasKey(x.name)===key);return r&&this.data.settings.units.includes(r.unit)?r.unit:'';},
+      masterRows(){const m=new Map();for(const k of this.getAllKnownIngredients()){const name=this.ingredientAliasKey(k.name);if(!m.has(name))m.set(name,{...k,name,category:this.guessShoppingCategory(name),aliases:(this.data.settings.ingredientAliases||[]).find(g=>g[0]===name)||[name]});}return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name,'ja'));},
+      renderMasterSettings(){return `<button class="w-full bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-left font-bold text-emerald-800" onclick="app.openMasterList()">🥕 材料マスター管理　›</button>`;},
+      openMasterList(){const e=x=>this.escapeHtml(String(x??''));this.openGenericModal(`<div class="p-4 border-b flex justify-between shrink-0"><b>🥕 材料マスター管理</b><button onclick="app.closeGenericModal()">✕</button></div><div class="p-3 space-y-2 shrink-0"><input id="master-q" class="w-full border rounded-xl p-2" placeholder="材料名・別名で検索" value="${e(this._masterQ||'')}" oninput="app._masterQ=this.value;app.filterMasterRows()"><select id="master-cat" class="w-full border rounded-xl p-2" onchange="app._masterCat=this.value;app.filterMasterRows()"><option value="">すべてのカテゴリー</option>${this.data.settings.shoppingCategories.map(c=>`<option ${c===this._masterCat?'selected':''}>${e(c)}</option>`).join('')}</select><label><input type="checkbox" ${this._masterUnset?'checked':''} onchange="app._masterUnset=this.checked;app.filterMasterRows()"> おすすめ単位が未設定のみ</label></div><div id="master-list" class="overflow-y-auto min-h-0 flex-1 p-3"></div>`);this.filterMasterRows();document.getElementById('master-list').scrollTop=this._masterScroll||0;},
+      filterMasterRows(){const el=document.getElementById('master-list');if(!el)return;const e=x=>this.escapeHtml(String(x??''));this._masterRows=this.masterRows().filter(k=>(!this._masterCat||k.category===this._masterCat)&&(!this._masterUnset||!this.masterUnit(k.name))&&k.aliases.some(n=>n.toLowerCase().includes((this._masterQ||'').toLowerCase())));el.innerHTML=this._masterRows.map((k,i)=>`<button class="w-full flex items-center gap-2 border-b p-3 text-left" onclick="app.openMasterItem(${i})"><span class="flex-1"><b>${e(k.name)}</b><small class="block text-slate-500">${e(k.category)}${k.aliases.length>1?' ・別名'+(k.aliases.length-1)+'件':''}</small></span><span class="bg-amber-50 text-amber-800 rounded-lg p-2">${e(k.unit)}</span> ›</button>`).join('')||'<p>該当する材料がありません</p>';},
+      openMasterItem(i){const k=this._masterRows[i];if(!k)return;this._masterScroll=document.getElementById('master-list').scrollTop;this._masterItem=k;const e=x=>this.escapeHtml(String(x??''));this.openGenericModal(`<div class="p-4 border-b flex justify-between shrink-0"><button onclick="app.openMasterList()">← 戻る</button><b>${e(k.name)}の設定</b><button onclick="app.closeGenericModal()">✕</button></div><div class="p-4 overflow-y-auto min-h-0 space-y-3"><label>代表名<input id="master-name" class="w-full border rounded-xl p-2" value="${e(k.name)}"></label><label>別名（読点で区切る）<textarea id="master-alias" class="w-full border rounded-xl p-2">${e(k.aliases.slice(1).join('、'))}</textarea></label><label>カテゴリー<select id="master-category" class="w-full border rounded-xl p-2">${this.data.settings.shoppingCategories.map(c=>`<option ${c===k.category?'selected':''}>${e(c)}</option>`).join('')}</select></label><label>おすすめ単位<select id="master-unit" class="w-full border rounded-xl p-2"><option value="">自動</option>${this.data.settings.units.map(u=>`<option ${u===this.masterUnit(k.name)?'selected':''}>${e(u)}</option>`).join('')}</select></label><p class="text-xs text-slate-500">過去の分量・単位は変更しません。</p><button class="w-full bg-emerald-600 text-white rounded-xl p-3 font-bold" onclick="app.saveMasterItem()">保存する</button><button class="w-full text-rose-600 p-2" onclick="app.deleteMasterItem()">材料候補から削除</button></div>`);},
+      saveMasterItem(){const k=this._masterItem,s=this.data.settings,v=id=>document.getElementById(id).value.trim(),name=v('master-name'),unit=v('master-unit'),category=v('master-category');if(!name)return this.showToast('材料名を入力してください');const names=[...new Set([name,...v('master-alias').split(/[,、\n]+/).map(x=>x.trim()).filter(Boolean),...(name!==k.name?[k.name]:[])])];const groups=s.ingredientAliases||[],overlap=groups.filter(g=>g.some(n=>names.includes(n)||k.aliases.includes(n)));if(overlap.some(g=>!g.includes(k.name))&&!confirm('既存の別名グループも統合しますか？'))return;const merged=[...new Set([...names,...overlap.filter(g=>!g.includes(k.name)).flat()])];const affected=new Set([...k.aliases,...merged]);s.ingredientPreferredUnits=(s.ingredientPreferredUnits||[]).filter(r=>!affected.has(r.name));s.ingredientCategoryOverrides=(s.ingredientCategoryOverrides||[]).filter(r=>![...affected].some(n=>this.ingredientCategoryKey(n)===this.ingredientCategoryKey(r.name)));s.ingredientAliases=[...groups.filter(g=>!overlap.includes(g)),...(merged.length>1?[merged]:[])];if(unit)s.ingredientPreferredUnits.push({name,unit});s.ingredientCategoryOverrides.push({name,category});for(const r of this.data.shoppingList)if(this.sameIngredient(r.name,name))r.category=category;this.saveState(true);this.openMasterList();},
+      deleteMasterItem(){const k=this._masterItem;if(!confirm('材料候補から削除しますか？ 使用中の材料は残ります。'))return;this.data.settings.ingredientMaster=(this.data.settings.ingredientMaster||[]).filter(x=>!k.aliases.includes(x.name));this.saveState(true);this.openMasterList();},
       addDraftIngredient() {
         const defU = this.data.settings.units[0] || 'g';
         this._draftRecipe.ingredients.push({
