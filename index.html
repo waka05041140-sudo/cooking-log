@@ -1463,7 +1463,7 @@
                   budgetBasis: (parsed.settings && parsed.settings.budgetBasis === 'total') ? 'total' : 'perServing',
                   masterPasscode: parsed.settings?.masterPasscode || '',
                   personPasscode: parsed.settings?.personPasscode || '',
-                  securitySetupDone: Boolean(parsed.settings?.securitySetupDone || parsed.settings?.masterPasscode),
+                  securitySetupDone: Boolean(parsed.settings?.securitySetupDone && parsed.settings?.masterPasscode && parsed.settings?.personPasscode && parsed.settings?.annivSecretWord && parsed.settings?.recoverySecretWord),
                   personUseLock: (parsed.settings && typeof parsed.settings.personUseLock === 'boolean')
                     ? parsed.settings.personUseLock
                     : true,
@@ -4143,14 +4143,14 @@
       openRepeatMeal(logId) {
         const log=this.data.calendarLogs.find(l=>l.id===logId); if(!log)return;
         const rec=this.data.recipes.find(r=>r.id===log.recipeId);
-        this.openGenericModal(`<div class="p-4 space-y-3"><h3 class="font-bold">もう一度作る</h3><button class="w-full p-3 bg-amber-100 rounded-xl" onclick="app.repeatMealShopping('${logId}',true)">前回のアレンジで作る</button>${rec?`<button class="w-full p-3 bg-amber-100 rounded-xl" onclick="app.repeatMealShopping('${logId}',false)">元のレシピで作る（アレンジなし）</button>`:''}<button onclick="app.onCalendarLogTap('${logId}')">戻る</button></div>`);
+        this.openGenericModal(`<div class="p-4 space-y-3"><h3 class="font-bold">買い物へ</h3><button class="w-full p-3 bg-amber-100 rounded-xl" onclick="app.repeatMealShopping('${logId}',true)">前回のアレンジで作る</button>${rec?`<button class="w-full p-3 bg-amber-100 rounded-xl" onclick="app.repeatMealShopping('${logId}',false)">元のレシピで作る（アレンジなし）</button>`:''}<button onclick="app.onCalendarLogTap('${logId}')">戻る</button></div>`);
       },
       repeatMealShopping(logId, arranged) {
         const log=this.data.calendarLogs.find(l=>l.id===logId);if(!log)return;
-        if(!arranged){this.openAddRecipeToShoppingModal(log.recipeId);if(this._addShopDraft){this._addShopDraft.servings=Number(log.servings)||1;this.renderAddRecipeToShoppingModal();}return;}
+        if(!arranged){this.openAddRecipeToShoppingModal(log.recipeId);if(this._addShopDraft){this._addShopDraft.fullAmount=true;this.renderAddRecipeToShoppingModal();}return;}
         const base=Number(log.servings)||1;
         if(!Array.isArray(log.adjustedIngredients)){this.showToast('前回の使用量が記録されていません');return;}
-        this._addShopDraft={title:'前回のアレンジで作る',base,servings:base,rows:log.adjustedIngredients.filter(i=>!i.disabled&&this.parseQuantityInput(i.amount)>0).map(i=>({...i,selected:true,original:i.amount,manual:false}))};
+        this._addShopDraft={title:'前回のアレンジで作る',base,servings:base,fullAmount:true,rows:log.adjustedIngredients.filter(i=>!i.disabled&&this.parseQuantityInput(i.amount)>0).map(i=>({...i,selected:true,original:i.amount,manual:false}))};
         this.renderAddRecipeToShoppingModal();
       },
 
@@ -4188,7 +4188,7 @@
                   class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs">
                   ✏️ この日の献立だけ編集
                 </button>
-                <button type="button" onclick="app.openRepeatMeal('${log.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-100 font-bold">もう一度作る</button>
+                <button type="button" onclick="app.openRepeatMeal('${log.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-100 font-bold">買い物へ</button>
                 ${rec ? `
                   <button type="button" onclick="app.closeGenericModal(); app.openRecipeFormModal('${rec.id}');"
                     class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs">
@@ -5169,173 +5169,6 @@
           <div class="space-y-4 text-xs min-w-0 max-w-full">
             <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理</h2>
 
-            <!-- 1. 統合セキュリティ設定（1つのロックでまとめて保護） -->
-            <div class="bg-white rounded-2xl p-4 border-2 ${isLocked ? 'border-indigo-300 bg-indigo-50/20' : 'border-indigo-200'} space-y-3 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <h3 class="font-extrabold text-sm text-indigo-950 truncate">🔐 セキュリティ・秘密カテゴリのロック</h3>
-                  <p class="text-[11px] text-slate-500 mt-0.5">
-                    ${isFirstSetup
-                      ? '初回のみ4種類の認証情報を設定してください。'
-                      : (isLocked
-                        ? '現在はロック中です。解除すると暗証番号・合言葉・人別・記念日設定を編集できます。'
-                        : 'ロック解除済みです。暗証番号・記念日合言葉・初期化認証番号をまとめて管理できます。')}
-                  </p>
-                </div>
-                ${!isFirstSetup ? (
-                  isLocked
-                    ? `<button type="button" onclick="app.requireSecurityUnlock(() => { app.render(); }, 'セキュリティ設定のロック解除')"
-                        class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-2xs shrink-0">
-                        🔓 ロック解除
-                      </button>`
-                    : `<button type="button" onclick="app.lockSecurity(); app.render(); app.showToast('🔒 ロックしました');"
-                        class="px-3.5 py-2 rounded-xl bg-slate-800 text-white font-bold text-xs shrink-0">
-                        🔒 ロックする
-                      </button>`
-                ) : ''}
-              </div>
-
-              ${isFirstSetup ? `
-                <div class="space-y-2">
-                  ${[['setup-person','人別カテゴリー暗証番号'],['setup-anniv','記念日・イベント合言葉'],['setup-master','設定ロック暗証番号'],['setup-recovery','設定ロック復旧合言葉']].map(([id,label]) => `<label class="block font-bold">${label}<input id="${id}" type="password" autocomplete="off" class="w-full p-2 border rounded-xl"></label>`).join('')}
-                  <button onclick="app.setupSecurityCredentials()" class="w-full p-2 bg-indigo-600 text-white rounded-xl font-bold">初期設定を保存</button>
-                </div>
-              ` : isLocked ? `
-                <div class="p-3 rounded-xl bg-slate-100 border border-slate-200 text-center space-y-1.5">
-                  <p class="font-bold text-slate-700">🔒 ロック中（人別暗証番号・記念日合言葉・初期化認証番号は保護されています）</p>
-                  <button type="button" onclick="app.requireSecurityUnlock(() => { app.render(); }, 'セキュリティ設定のロック解除')"
-                    class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs shadow-2xs">
-                    暗証番号または合言葉で解除する
-                  </button>
-                </div>
-              ` : `
-                <div class="space-y-3 pt-2 border-t border-indigo-100">
-                  <!-- ロック用暗証番号（人別カテゴリ・設定変更・全データ初期化共通） -->
-                  <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
-                    <div class="flex items-center justify-between">
-                      <span class="font-extrabold text-indigo-950">🔑 設定ロック暗証番号（設定・初期化用）</span>
-                      <button type="button" onclick="app.revealSecretFields.securityPasscode=!app.revealSecretFields.securityPasscode; app.renderPreserveScroll();"
-                        class="text-[11px] font-bold text-indigo-700 underline">
-                        ${this.revealSecretFields.securityPasscode ? '● 隠す' : '👁 表示'}
-                      </button>
-                    </div>
-                    <div class="flex gap-2">
-                      <input id="sec-pass-inp" type="${this.revealSecretFields.securityPasscode ? 'text' : 'password'}" autocomplete="off"
-                        value="${this.escapeHtml(unifiedPw)}" placeholder="設定ロック暗証番号"
-                        class="flex-1 min-w-0 p-2 rounded-xl border border-slate-200 bg-white font-bold" />
-                      <button type="button" onclick="app.saveUnifiedPasscode()"
-                        class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0">
-                        保存
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- 忘れたとき用の合言葉 -->
-                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                    <div class="flex items-center justify-between">
-                      <span class="font-extrabold text-slate-800">🛟 暗証番号を忘れたとき用の合言葉</span>
-                      <button type="button" onclick="app.revealSecretFields.recoverySecretWord=!app.revealSecretFields.recoverySecretWord; app.renderPreserveScroll();"
-                        class="text-[11px] font-bold text-indigo-700 underline">
-                        ${this.revealSecretFields.recoverySecretWord ? '● 隠す' : '👁 表示'}
-                      </button>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                      <input id="rec-q-inp" type="text" value="${this.escapeHtml(s.recoveryQuestion || '')}" placeholder="質問（例：最初のペットの名前は？）"
-                        class="w-full p-2 rounded-xl border border-slate-200 bg-white font-bold" />
-                      <input id="rec-w-inp" type="${this.revealSecretFields.recoverySecretWord ? 'text' : 'password'}" autocomplete="off"
-                        value="${this.escapeHtml(s.recoverySecretWord || '')}" placeholder="合言葉の答え"
-                        class="w-full p-2 rounded-xl border border-slate-200 bg-white font-bold" />
-                    </div>
-                    <button type="button" onclick="app.saveRecoverySecret()"
-                      class="w-full py-2 rounded-xl bg-slate-800 text-white font-bold">
-                      忘れた用合言葉を保存
-                    </button>
-                  </div>
-
-                  <!-- 記念日・イベントカテゴリの合言葉 -->
-                  <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2">
-                    <div class="flex items-center justify-between">
-                      <span class="font-extrabold text-rose-950">🎉 記念日・イベントカテゴリの合言葉</span>
-                      <button type="button" onclick="app.revealSecretFields.annivSecretWord=!app.revealSecretFields.annivSecretWord; app.renderPreserveScroll();"
-                        class="text-[11px] font-bold text-rose-700 underline">
-                        ${this.revealSecretFields.annivSecretWord ? '● 隠す' : '👁 表示'}
-                      </button>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                      <input id="anniv-q-inp" type="text" value="${this.escapeHtml(s.annivQuestion || '')}" placeholder="質問（例：二人の記念日は？）"
-                        class="w-full p-2 rounded-xl border border-slate-200 bg-white font-bold" />
-                      <input id="anniv-w-inp" type="${this.revealSecretFields.annivSecretWord ? 'text' : 'password'}" autocomplete="off"
-                        value="${this.escapeHtml(s.annivSecretWord || '')}" placeholder="合言葉（空欄でロックなし）"
-                        class="w-full p-2 rounded-xl border border-slate-200 bg-white font-bold" />
-                    </div>
-                    <label class="flex gap-2"><input type="checkbox" ${s.annivUseLock !== false ? 'checked' : ''} onchange="app.data.settings.annivUseLock=this.checked; app.annivUnlocked=!this.checked; app.saveState(true); app.renderPreserveScroll();">記念日・イベントのロックを使う</label>
-                    <button type="button" onclick="app.saveAnnivSecret()"
-                      class="w-full py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold">
-                      記念日の合言葉を保存
-                    </button>
-                  </div>
-                </div>
-              `}
-            </div>
-
-            ${!isFirstSetup && !isLocked ? `
-            <!-- 2. 「人別カテゴリー」の表示・ロック有無・評価段階設定 -->
-            <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 min-w-0">
-              <div class="flex items-center justify-between">
-                <h3 class="font-bold text-sm text-slate-800">👤 人別カテゴリーの表示・評価設定</h3>
-                <button type="button" onclick="app.revealSecretFields.personNames=!app.revealSecretFields.personNames; app.renderPreserveScroll();"
-                  class="text-[11px] font-bold text-indigo-700 underline">
-                  ${this.revealSecretFields.personNames ? '● 名前を隠す' : '👁 名前を表示'}
-                </button>
-              </div>
-
-              <label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <input type="checkbox" ${s.hidePersonCategory ? 'checked' : ''}
-                  onchange="app.data.settings.hidePersonCategory=this.checked; app.saveState(true); app.renderPreserveScroll();"
-                  class="w-4 h-4 accent-indigo-600 rounded" />
-                <span>カテゴリー画面で「人別カテゴリー」を表示しない（非表示にする）</span>
-              </label>
-
-              <label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <input type="checkbox" ${s.personUseLock !== false ? 'checked' : ''}
-                  onchange="app.data.settings.personUseLock=this.checked; app.saveState(true); app.renderPreserveScroll();"
-                  class="w-4 h-4 accent-indigo-600 rounded" />
-                <span>人別カテゴリーを開くときに暗証番号ロックを使う（OFFならロックなしで表示）</span>
-              </label>
-
-              <div class="flex gap-2"><input id="person-pin-inp" type="password" value="${this.escapeHtml(s.personPasscode || '')}" class="flex-1 min-w-0 p-2 border rounded-xl" placeholder="人別暗証番号"><button onclick="app.savePersonPin()" class="p-2 bg-indigo-600 text-white rounded-xl">保存</button></div>
-              <div class="p-2.5 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-1.5">
-                <span class="font-bold text-indigo-950 block">⭐ 人別カテゴリの感想・評価の段階数</span>
-                <div class="grid grid-cols-2 gap-2">
-                  <button type="button" onclick="app.setPersonRatingScale(5)"
-                    class="py-2 rounded-xl font-bold border transition ${maxScale === 5 ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'}">
-                    ★ 5段階評価（1〜5）
-                  </button>
-                  <button type="button" onclick="app.setPersonRatingScale(10)"
-                    class="py-2 rounded-xl font-bold border transition ${maxScale === 10 ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'}">
-                    💯 10段階評価（1〜10点）
-                  </button>
-                </div>
-              </div>
-
-              <div class="space-y-1.5">
-                <span class="font-bold text-slate-600 block">メンバー登録・編集（カテゴリー一番下に表示されます）</span>
-                <div class="flex flex-wrap gap-1.5">
-                  ${s.personCategories.map((p, idx) => `
-                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold">
-                      ${this.revealSecretFields.personNames ? this.escapeHtml(p) : '●'.repeat(Math.min(6, Math.max(2, p.length)))}
-                      <button type="button" onclick="app.removeSettingItemWithConfirm('personCategories', ${idx}, 'メンバー')" class="text-rose-500 font-bold ml-1">✕</button>
-                    </span>
-                  `).join('')}
-                </div>
-                <div class="flex gap-1.5">
-                  <input id="new-person-inp" type="text" placeholder="追加するメンバー名" class="flex-1 min-w-0 p-2 rounded-xl border border-slate-200 bg-slate-50" />
-                  <button type="button" onclick="app.addSettingItem('personCategories', 'new-person-inp')" class="px-3 py-2 rounded-xl bg-indigo-600 text-white font-bold shrink-0">追加</button>
-                </div>
-              </div>
-            </div>
-
-            ` : ''}
             <!-- 3. 料理カテゴリー追加・編集 -->
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
               <h3 class="font-bold text-sm text-slate-800">🍽️ 料理カテゴリー（分類）の追加・編集</h3>
@@ -5508,6 +5341,173 @@
               </div>
             </div>
 
+            <!-- 1. 統合セキュリティ設定（1つのロックでまとめて保護） -->
+            <div class="bg-white rounded-2xl p-4 border-2 ${isLocked ? 'border-indigo-300 bg-indigo-50/20' : 'border-indigo-200'} space-y-3 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <h3 class="font-extrabold text-sm text-indigo-950 truncate">🔐 セキュリティ・秘密カテゴリのロック</h3>
+                  <p class="text-[11px] text-slate-500 mt-0.5">
+                    ${isFirstSetup
+                      ? '初回のみ4種類の認証情報を設定してください。'
+                      : (isLocked
+                        ? '現在はロック中です。解除すると暗証番号・合言葉・人別・記念日設定を編集できます。'
+                        : 'ロック解除済みです。暗証番号・記念日合言葉・初期化認証番号をまとめて管理できます。')}
+                  </p>
+                </div>
+                ${!isFirstSetup ? (
+                  isLocked
+                    ? `<button type="button" onclick="app.requireSecurityUnlock(() => { app.render(); }, 'セキュリティ設定のロック解除')"
+                        class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-2xs shrink-0">
+                        🔓 ロック解除
+                      </button>`
+                    : `<button type="button" onclick="app.lockSecurity(); app.render(); app.showToast('🔒 ロックしました');"
+                        class="px-3.5 py-2 rounded-xl bg-slate-800 text-white font-bold text-xs shrink-0">
+                        🔒 ロックする
+                      </button>`
+                ) : ''}
+              </div>
+
+              ${isFirstSetup ? `
+                <div class="space-y-2">
+                  ${[['setup-person','人別カテゴリー暗証番号'],['setup-anniv','記念日・イベント合言葉'],['setup-master','設定ロック暗証番号'],['setup-recovery','設定ロック復旧合言葉']].map(([id,label]) => `<label class="block font-bold">${label}<input id="${id}" type="password" autocomplete="off" class="w-full p-2 border rounded-xl"></label>`).join('')}
+                  <button onclick="app.setupSecurityCredentials()" class="w-full p-2 bg-indigo-600 text-white rounded-xl font-bold">初期設定を保存</button>
+                </div>
+              ` : isLocked ? `
+                <div class="p-3 rounded-xl bg-slate-100 border border-slate-200 text-center space-y-1.5">
+                  <p class="font-bold text-slate-700">🔒 ロック中（人別暗証番号・記念日合言葉・初期化認証番号は保護されています）</p>
+                  <button type="button" onclick="app.requireSecurityUnlock(() => { app.render(); }, 'セキュリティ設定のロック解除')"
+                    class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs shadow-2xs">
+                    暗証番号または合言葉で解除する
+                  </button>
+                </div>
+              ` : `
+                <div class="space-y-3 pt-2 border-t border-indigo-100">
+                  <!-- ロック用暗証番号（人別カテゴリ・設定変更・全データ初期化共通） -->
+                  <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <span class="font-extrabold text-indigo-950">🔑 設定ロック暗証番号（設定・初期化用）</span>
+                      <button type="button" onclick="app.revealSecretFields.securityPasscode=!app.revealSecretFields.securityPasscode; app.renderPreserveScroll();"
+                        class="text-[11px] font-bold text-indigo-700 underline">
+                        ${this.revealSecretFields.securityPasscode ? '● 隠す' : '👁 表示'}
+                      </button>
+                    </div>
+                    <div class="flex gap-2">
+                      <input id="sec-pass-inp" type="${this.revealSecretFields.securityPasscode ? 'text' : 'password'}" autocomplete="off"
+                        value="${this.escapeHtml(unifiedPw)}" placeholder="設定ロック暗証番号"
+                        class="flex-1 min-w-0 p-2 rounded-xl border border-slate-200 bg-white font-bold" />
+                      <button type="button" onclick="app.saveUnifiedPasscode()"
+                        class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0">
+                        保存
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- 忘れたとき用の合言葉 -->
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <span class="font-extrabold text-slate-800">🛟 暗証番号を忘れたとき用の合言葉</span>
+                      <button type="button" onclick="app.revealSecretFields.recoverySecretWord=!app.revealSecretFields.recoverySecretWord; app.renderPreserveScroll();"
+                        class="text-[11px] font-bold text-indigo-700 underline">
+                        ${this.revealSecretFields.recoverySecretWord ? '● 隠す' : '👁 表示'}
+                      </button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      <input id="rec-q-inp" type="text" value="${this.escapeHtml(s.recoveryQuestion || '')}" placeholder="質問（例：最初のペットの名前は？）"
+                        class="w-full p-2 rounded-xl border border-slate-200 bg-white font-bold" />
+                      <input id="rec-w-inp" type="${this.revealSecretFields.recoverySecretWord ? 'text' : 'password'}" autocomplete="off"
+                        value="${this.escapeHtml(s.recoverySecretWord || '')}" placeholder="合言葉の答え"
+                        class="w-full p-2 rounded-xl border border-slate-200 bg-white font-bold" />
+                    </div>
+                    <button type="button" onclick="app.saveRecoverySecret()"
+                      class="w-full py-2 rounded-xl bg-slate-800 text-white font-bold">
+                      忘れた用合言葉を保存
+                    </button>
+                  </div>
+
+                  <!-- 記念日・イベントカテゴリの合言葉 -->
+                  <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <span class="font-extrabold text-rose-950">🎉 記念日・イベントカテゴリの合言葉</span>
+                      <button type="button" onclick="app.revealSecretFields.annivSecretWord=!app.revealSecretFields.annivSecretWord; app.renderPreserveScroll();"
+                        class="text-[11px] font-bold text-rose-700 underline">
+                        ${this.revealSecretFields.annivSecretWord ? '● 隠す' : '👁 表示'}
+                      </button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      <input id="anniv-q-inp" type="text" value="${this.escapeHtml(s.annivQuestion || '')}" placeholder="質問（例：二人の記念日は？）"
+                        class="w-full p-2 rounded-xl border border-slate-200 bg-white font-bold" />
+                      <input id="anniv-w-inp" type="${this.revealSecretFields.annivSecretWord ? 'text' : 'password'}" autocomplete="off"
+                        value="${this.escapeHtml(s.annivSecretWord || '')}" placeholder="合言葉（空欄でロックなし）"
+                        class="w-full p-2 rounded-xl border border-slate-200 bg-white font-bold" />
+                    </div>
+                    <label class="flex gap-2"><input type="checkbox" ${s.annivUseLock !== false ? 'checked' : ''} onchange="app.data.settings.annivUseLock=this.checked; app.annivUnlocked=!this.checked; app.saveState(true); app.renderPreserveScroll();">記念日・イベントのロックを使う</label>
+                    <button type="button" onclick="app.saveAnnivSecret()"
+                      class="w-full py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold">
+                      記念日の合言葉を保存
+                    </button>
+                  </div>
+                </div>
+              `}
+            </div>
+
+            ${!isFirstSetup && !isLocked ? `
+            <!-- 2. 「人別カテゴリー」の表示・ロック有無・評価段階設定 -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 min-w-0">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-sm text-slate-800">👤 人別カテゴリーの表示・評価設定</h3>
+                <button type="button" onclick="app.revealSecretFields.personNames=!app.revealSecretFields.personNames; app.renderPreserveScroll();"
+                  class="text-[11px] font-bold text-indigo-700 underline">
+                  ${this.revealSecretFields.personNames ? '● 名前を隠す' : '👁 名前を表示'}
+                </button>
+              </div>
+
+              <label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <input type="checkbox" ${s.hidePersonCategory ? 'checked' : ''}
+                  onchange="app.data.settings.hidePersonCategory=this.checked; app.saveState(true); app.renderPreserveScroll();"
+                  class="w-4 h-4 accent-indigo-600 rounded" />
+                <span>カテゴリー画面で「人別カテゴリー」を表示しない（非表示にする）</span>
+              </label>
+
+              <label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <input type="checkbox" ${s.personUseLock !== false ? 'checked' : ''}
+                  onchange="app.data.settings.personUseLock=this.checked; app.saveState(true); app.renderPreserveScroll();"
+                  class="w-4 h-4 accent-indigo-600 rounded" />
+                <span>人別カテゴリーを開くときに暗証番号ロックを使う（OFFならロックなしで表示）</span>
+              </label>
+
+              <div class="flex gap-2"><input id="person-pin-inp" type="password" value="${this.escapeHtml(s.personPasscode || '')}" class="flex-1 min-w-0 p-2 border rounded-xl" placeholder="人別暗証番号"><button onclick="app.savePersonPin()" class="p-2 bg-indigo-600 text-white rounded-xl">保存</button></div>
+              <div class="p-2.5 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-1.5">
+                <span class="font-bold text-indigo-950 block">⭐ 人別カテゴリの感想・評価の段階数</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" onclick="app.setPersonRatingScale(5)"
+                    class="py-2 rounded-xl font-bold border transition ${maxScale === 5 ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'}">
+                    ★ 5段階評価（1〜5）
+                  </button>
+                  <button type="button" onclick="app.setPersonRatingScale(10)"
+                    class="py-2 rounded-xl font-bold border transition ${maxScale === 10 ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'}">
+                    💯 10段階評価（1〜10点）
+                  </button>
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <span class="font-bold text-slate-600 block">メンバー登録・編集（カテゴリー一番下に表示されます）</span>
+                <div class="flex flex-wrap gap-1.5">
+                  ${s.personCategories.map((p, idx) => `
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold">
+                      ${this.revealSecretFields.personNames ? this.escapeHtml(p) : '●'.repeat(Math.min(6, Math.max(2, p.length)))}
+                      <button type="button" onclick="app.removeSettingItemWithConfirm('personCategories', ${idx}, 'メンバー')" class="text-rose-500 font-bold ml-1">✕</button>
+                    </span>
+                  `).join('')}
+                </div>
+                <div class="flex gap-1.5">
+                  <input id="new-person-inp" type="text" placeholder="追加するメンバー名" class="flex-1 min-w-0 p-2 rounded-xl border border-slate-200 bg-slate-50" />
+                  <button type="button" onclick="app.addSettingItem('personCategories', 'new-person-inp')" class="px-3 py-2 rounded-xl bg-indigo-600 text-white font-bold shrink-0">追加</button>
+                </div>
+              </div>
+            </div>
+
+            ` : ''}
             <!-- 8. バックアップ & 全データ初期化 -->
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 min-w-0">
               <h3 class="font-bold text-sm text-slate-800">💾 データバックアップ・復元・初期化</h3>
@@ -5937,6 +5937,7 @@
         this._cookedMealTime = MEAL_SCENE_OPTIONS.includes(rec.scene) ? rec.scene : '夜';
         this._cookedServings = String(baseServings);
         this._cookedBaseServings = baseServings;
+        this._cookedCostManual = false;
         this._cookedCost = (rec.estimatedCost !== undefined && rec.estimatedCost !== '') ? String(rec.estimatedCost) : '';
         this._cookedIngredients = JSON.parse(JSON.stringify(rec.ingredients || [])).map(ing => ({
           ...ing,
@@ -5967,6 +5968,7 @@
         const rec = this.data.recipes.find(r => r.id === this._cookedTargetId);
         const baseS = Math.max(1, Number(rec && rec.servings) || this._cookedBaseServings || 1);
         this._cookedServings = String(nextS);
+        if (!this._cookedCostManual && rec && rec.estimatedCost !== undefined && rec.estimatedCost !== null && rec.estimatedCost !== "") this._cookedCost = String(Math.round(Number(rec.estimatedCost)*nextS/baseS));
 
         if (rec && Array.isArray(rec.ingredients)) {
           this._cookedIngredients.forEach(ing => {
@@ -6001,6 +6003,12 @@
         });
       },
 
+      addCookedIngredient(name, amount, unit) {
+        name=String(name||'').trim(); if(!name)return this.showToast('材料名を入力してください');
+        this.openDrumPicker({title:name+' の使用量',initialAmount:amount,initialUnit:unit,showUnit:true,onConfirm:(num,u)=>{this._cookedIngredients.push({name,amount:String(num),unit:u,disabled:num<=0,manualEdited:true});this.renderCookedModal();}});
+      },
+      addCookedKnown(i) {const k=this.getAllKnownIngredients()[i];if(k)this.addCookedIngredient(k.name,k.amount,k.unit);},
+      addCookedFree() {const name=document.getElementById('cooked-free-name').value;const u=this.data.settings.units[0]||'g';this.addCookedIngredient(name,this.getUnitConfig(u).defaultAmount,u);},
       renderCookedModal() {
         const rec = this.data.recipes.find(r => r.id === this._cookedTargetId);
         const modal = document.getElementById('cooked-modal');
@@ -6054,7 +6062,7 @@
           <div>
             <label class="font-bold text-slate-600 block mb-1">💰 かかった費用（合計円・任意）</label>
             <input type="number" min="0" step="10" value="${this.escapeHtml(this._cookedCost)}"
-              oninput="app._cookedCost=this.value" placeholder="未入力なら不明"
+              oninput="app._cookedCost=this.value;app._cookedCostManual=true" placeholder="未入力なら不明"
               class="w-full p-2 rounded-xl border border-slate-200 bg-slate-50 font-bold" />
           </div>
 
@@ -6076,6 +6084,9 @@
             </div>
           </div>
 
+          <div class="space-y-2 border rounded-xl p-2"><select class="w-full border rounded-xl p-2" onchange="if(this.value!=='')app.addCookedKnown(Number(this.value));this.value=''">
+          <option value="">登録済み材料から追加</option>${this.getAllKnownIngredients().map((k,i)=>`<option value="${i}">${this.escapeHtml(k.name)}</option>`).join('')}</select>
+          <div class="flex gap-2"><input id="cooked-free-name" class="flex-1 min-w-0 border rounded-xl p-2" placeholder="材料名を自由入力"><button type="button" class="bg-amber-100 rounded-xl p-2" onclick="app.addCookedFree()">＋追加</button></div></div>
           <button type="button" onclick="app.commitCookedRecord()"
             class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md">
             ✅ 作ったことを記録する
@@ -6153,18 +6164,21 @@
           }
           if(r===row){shortage=left;break;}
         }
-        return {need, amount:String(Math.max(0,Number(shortage.toFixed(6))))};
+        return {need, amount:String(Math.max(0,Number((d.fullAmount?need:shortage).toFixed(6))))};
       },
+      editShoppingDraftQty(i) {const r=this._addShopDraft.rows[i];const suggestion=r.original!==undefined?this.shoppingDraftSuggestion(r):null;this.openDrumPicker({title:r.name+' の購入量',initialAmount:r.manual||!suggestion?r.amount:suggestion.amount,initialUnit:r.unit,showUnit:false,onConfirm:(n,u)=>{r.amount=String(n);r.unit=u;r.manual=true;this.renderAddRecipeToShoppingModal();}});},
       renderAddRecipeToShoppingModal() {
+        const scroll=document.getElementById('shopping-draft-scroll');const top=scroll?scroll.scrollTop:0;
         const d=this._addShopDraft, e=v=>this.escapeHtml(String(v??''));
         const known=this.getAllKnownIngredients();
         this.openGenericModal(`
           <div class="p-4 border-b flex justify-between"><h3 class="font-bold">🛒 ${e(d.title)}</h3><button onclick="app.closeGenericModal()">✕</button></div>
-          <div class="p-4 overflow-y-auto space-y-3 text-sm">
+          <div id="shopping-draft-scroll" class="p-4 overflow-y-auto space-y-3 text-sm">
           ${d.base ? `<label>何人分 <input type="number" min="1" step="1" value="${d.servings}" class="border rounded w-20" onchange="app.changeShoppingDraftServings(this.value)"> 人分</label>`:''}
-          ${d.rows.map((r,i)=>{const suggestion=r.original!==undefined?this.shoppingDraftSuggestion(r):null; const stocks=this.data.inventory.filter(x=>x.name.trim()===r.name.trim()); return `<div class="border rounded-xl p-2 space-y-1"><label class="flex gap-2 items-center"><input type="checkbox" ${r.selected?'checked':''} onchange="app._addShopDraft.rows[${i}].selected=this.checked;app.renderAddRecipeToShoppingModal()"> <b>${e(r.name)}</b></label><div class="text-xs text-slate-600">在庫：${stocks.length?stocks.map(x=>e(this.formatQuantityLabel(x.amount,x.unit))).join(' / '):'未登録'} ${suggestion?' / 必要：'+e(this.formatQuantityLabel(suggestion.need,r.unit)):''}</div><label>購入量 <input class="border rounded w-24 p-1" value="${e(r.manual || !suggestion ? r.amount : suggestion.amount)}" oninput="app._addShopDraft.rows[${i}].amount=this.value;app._addShopDraft.rows[${i}].manual=true"> ${e(r.unit)}</label></div>`}).join('')}
+          ${d.rows.map((r,i)=>{const suggestion=r.original!==undefined?this.shoppingDraftSuggestion(r):null; const stocks=this.data.inventory.filter(x=>x.name.trim()===r.name.trim()); return `<div class="border rounded-xl p-2 space-y-1"><label class="flex gap-2 items-center"><input type="checkbox" ${r.selected?'checked':''} onchange="app._addShopDraft.rows[${i}].selected=this.checked;app.renderAddRecipeToShoppingModal()"> <b>${e(r.name)}</b></label><div class="text-xs text-slate-600">在庫：${stocks.length?stocks.map(x=>e(this.formatQuantityLabel(x.amount,x.unit))).join(' / '):'未登録'} ${suggestion?' / 必要：'+e(this.formatQuantityLabel(suggestion.need,r.unit)):''}</div><label>購入量 <button type="button" class="border rounded-xl p-2 bg-amber-50" onclick="app.editShoppingDraftQty(${i})">${e(r.manual || !suggestion ? r.amount : suggestion.amount)} ${e(r.unit)} ▾</button></label></div>`}).join('')}
           <div class="border rounded-xl p-2 space-y-2"><select id="draft-known" class="border rounded w-full" onchange="if(this.value!==''){app.addShoppingDraftKnown(Number(this.value))}"><option value="">登録済み材料から追加</option>${known.map((k,i)=>`<option value="${i}">${e(k.name)}</option>`).join('')}</select><input id="draft-free-name" placeholder="自由入力の食材名" class="border rounded w-full p-1"><select id="draft-free-unit" class="border rounded">${this.data.settings.units.map(u=>`<option>${e(u)}</option>`).join('')}</select><button class="bg-slate-100 rounded p-2" onclick="app.addShoppingDraftFree()">追加</button></div>
           <button class="w-full bg-amber-500 text-white rounded-xl p-3 font-bold" onclick="app.commitAddRecipeToShopping()">選択した材料を買い物リストへ追加</button></div>`);
+        document.getElementById("shopping-draft-scroll").scrollTop=top;
       },
       changeShoppingDraftServings(raw) {
         const n=Number(raw);
@@ -6548,6 +6562,7 @@
       },
 
       moveDraftStep(idx, dir) {
+        const scroll=document.getElementById("recipe-form-scroll");const top=scroll?scroll.scrollTop:0;
         const steps = this._draftRecipe.steps;
         const target = idx + dir;
         if (target < 0 || target >= steps.length) return;
@@ -6555,6 +6570,7 @@
         steps[idx] = steps[target];
         steps[target] = tmp;
         this.renderRecipeFormModal();
+        document.getElementById("recipe-form-scroll").scrollTop=top;
       },
 
       handleRecipeMainPhoto(event) {
