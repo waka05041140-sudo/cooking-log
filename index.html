@@ -4037,6 +4037,23 @@
       renderPlanCard(p) {return `<div class="p-3 rounded-2xl border ${this.planDue(p)?'bg-amber-50 border-amber-200':'bg-sky-50 border-sky-200'} space-y-2"><div class="font-bold text-xs">${this.planDue(p)?'確認待ち':'📅 予定'}・${this.escapeHtml(p.date)}・${this.escapeHtml(p.mealTime)}・${this.escapeHtml(String(p.servings))}人分</div><div class="font-bold">${this.escapeHtml(p.dishTitle)}</div><div class="flex flex-wrap gap-2 text-xs font-bold"><button class="bg-emerald-600 text-white rounded-xl p-2" onclick="app.completeMealPlan('${p.id}')">作った</button><button class="bg-white rounded-xl p-2" onclick="app.openMealPlan(null,'${p.id}')">編集・日付変更</button><button class="bg-white rounded-xl p-2" onclick="app.openPlanShopping('${p.id}')">買い物へ</button><button class="text-rose-600 p-2" onclick="app.removeMealPlan('${p.id}')">取り消す</button></div></div>`;},
       renderPlanSettings() {const c=this.planConfig();return `<div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2"><h3 class="font-bold text-sm">📅 献立予定・買い物期間</h3><select id="plan-mode" class="w-full border rounded-xl p-2">${[['meal','食事時間帯の終了後'],['daily','毎日まとめて確認'],['manual','手動のみ']].map(([v,t])=>`<option value="${v}" ${c.mode===v?'selected':''}>${t}</option>`).join('')}</select>${MEAL_SCENE_OPTIONS.map((t,i)=>`<div class="flex items-center gap-2"><span class="w-16">${t}</span><input class="border rounded-xl p-1 min-w-0 flex-1" type="time" id="plan-start-${i}" value="${c.times[t]?.[0]||''}">〜<input class="border rounded-xl p-1 min-w-0 flex-1" type="time" id="plan-end-${i}" value="${c.times[t]?.[1]||''}"></div>`).join('')}<label>一括確認時刻 <input type="time" id="plan-daily" value="${c.daily}"></label><div>買い物表示期間 <input type="number" min="1" id="plan-days" value="${c.days}" class="w-16 border rounded-xl p-1"> 日以内</div><button class="w-full bg-emerald-600 text-white rounded-xl p-2 font-bold" onclick="app.savePlanSettings()">保存</button></div>`;},
       savePlanSettings() {const get=id=>document.getElementById(id).value;const times=Object.fromEntries(MEAL_SCENE_OPTIONS.map((t,i)=>[t,[get('plan-start-'+i),get('plan-end-'+i)]]));const days=Number(get('plan-days'));if(!Number.isSafeInteger(days)||days<1||Object.values(times).some(t=>Boolean(t[0])!==Boolean(t[1]))||!get('plan-daily'))return this.showToast('時間帯と日数を確認してください');this.data.settings.planConfig={mode:get('plan-mode'),daily:get('plan-daily'),days,times};this.saveState(true);this.renderPreserveScroll();},
+      openDuePlanReview() {
+        const plans=this.getMealPlans().filter(p=>this.planDue(p));
+        const e=v=>this.escapeHtml(String(v??''));
+        this.openGenericModal(`<div class="p-4 border-b flex justify-between"><h3 class="font-bold">献立予定の一括確認</h3><button onclick="app.closeGenericModal()">✕</button></div><div class="overflow-y-auto p-4 space-y-3">${plans.map((p,i)=>`<div class="border rounded-xl p-3 space-y-2"><div class="text-xs text-slate-500">${e(p.date)}・${e(p.mealTime)}</div><div class="font-bold">${e(p.dishTitle)}</div><select id="due-plan-${i}" class="w-full border rounded-xl p-2 text-sm"><option value="hold">保留</option><option value="done">作った</option><option value="cancel">作らなかった</option></select></div>`).join('')}</div><div class="p-4 border-t"><button class="w-full bg-emerald-600 text-white rounded-xl p-3 font-bold" onclick="app.applyDuePlanReview()">確認を進める</button></div>`);
+        this._dueReviewIds=plans.map(p=>p.id);
+      },
+      applyDuePlanReview() {
+        const choices=(this._dueReviewIds||[]).map((id,i)=>({id,value:document.getElementById('due-plan-'+i)?.value}));
+        const cancel=choices.filter(x=>x.value==='cancel').map(x=>x.id);
+        if(cancel.length&&!confirm('選択した予定を取り消しますか？ 買い物リストは変更しません。'))return;
+        this.data.settings.mealPlans=this.getMealPlans().filter(p=>!cancel.includes(p.id));
+        this._dueQueue=choices.filter(x=>x.value==='done').map(x=>x.id);
+        this.saveState(true);this.closeGenericModal();this.renderPreserveScroll();this.nextDuePlan();
+      },
+      nextDuePlan() {
+        while(this._dueQueue?.length){const id=this._dueQueue.shift();if(this.getMealPlans().some(p=>p.id===id)){this.completeMealPlan(id);return;}}
+      },
       renderCalendarTab() {
         const [year, month] = this.calendarMonth.split('-').map(Number);
         const firstDay = new Date(year, month - 1, 1).getDay();
@@ -4069,7 +4086,7 @@
 
         return `
           <div class="space-y-4 min-w-0 max-w-full">
-            ${this.getMealPlans().filter(p=>this.planDue(p)&&p.date!==this.selectedDate).map(p=>this.renderPlanCard(p)).join('')}
+            ${this.getMealPlans().some(p=>this.planDue(p))?`<button class="w-full rounded-xl border border-amber-200 bg-amber-50 p-3 font-bold text-amber-800" onclick="app.openDuePlanReview()">確認待ちの献立をまとめて確認（${this.getMealPlans().filter(p=>this.planDue(p)).length}件）</button>`:''}
             <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-2xs min-w-0">
               <div class="flex items-center justify-between mb-3">
                 <button type="button" onclick="app.changeMonth(-1)" class="px-3 py-1.5 rounded-xl bg-slate-100 font-bold text-xs">◀ 前月</button>
@@ -4914,12 +4931,33 @@
         this.closeGenericModal();
         this.renderPreserveScroll();
         this.showToast('✅ カレンダーに保存しました');
+        if(this._dueQueue?.length)this.nextDuePlan();
         };
         if(existing && !Array.isArray(previous)){this.showToast('過去の在庫減算履歴がないため在庫は変更しません');finish(undefined);}
         else this.askMealStock(this.mealStockPlan(d.adjustedIngredients,previous,existing ? (existing.adjustedIngredients || []) : null),previous||[],finish,'save',existing?null:d.adjustedIngredients);
       },
 
       // 要望4: 買い物リスト上部をコンパクト化し、登録済み材料マスタから選べる機能を追加
+      shoppingDisplayGroups(items) {
+        const groups=[];
+        for(const item of this.groupSameNames(items)) {
+          let g=groups.find(g=>this.sameIngredient(g[0].name,item.name)&&g[0].unit===item.unit&&g.some(x=>x.date)&&item.date&&g.every(x=>x.date!==item.date));
+          if(g)g.push(item);else groups.push([item]);
+        }
+        return groups;
+      },
+      renderShoppingDisplayGroup(group) {
+        const e=v=>this.escapeHtml(String(v??''));
+        const row=item=>`<div class="py-2 flex items-center justify-between gap-2 min-w-0"><label class="flex items-center gap-2.5 flex-1 min-w-0"><input type="checkbox" onchange="app.toggleShoppingItem('${item.id}')" class="w-5 h-5 accent-emerald-600 rounded shrink-0"><span class="font-bold text-sm text-slate-800">${e(item.name)}${item.date?`<small class="block text-slate-500">${e(item.date)} 使用予定</small>`:''}</span></label><button onclick="app.editShoppingQtyWithDrum('${item.id}')" class="text-xs font-extrabold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200">${e(this.formatQuantityLabel(item.amount,item.unit))}</button><button onclick="app.deleteShoppingItemWithConfirm('${item.id}')" class="text-slate-400 text-xs px-1.5 py-1 font-bold">✕</button></div>`;
+        if(group.length===1)return row(group[0]);
+        const first=group[0], total=Number(group.reduce((n,x)=>n+this.parseQuantityInput(x.amount),0).toFixed(6));
+        const ids=group.map(x=>x.id);
+        return `<div class="py-2 space-y-1"><div class="flex items-center gap-2"><input type="checkbox" class="w-5 h-5 accent-emerald-600" onchange="app.checkShoppingGroup(${e(JSON.stringify(ids))})"><span class="flex-1 font-bold text-sm">${e(first.name)}</span><span class="font-extrabold text-amber-800 text-sm">合計 ${e(this.formatQuantityLabel(total,first.unit))}</span></div><details class="pl-7"><summary class="text-xs text-slate-500 cursor-pointer">使用予定日・数量の内訳（${group.length}件）</summary>${group.map(row).join('')}</details></div>`;
+      },
+      checkShoppingGroup(ids) {
+        for(const item of this.data.shoppingList)if(ids.includes(item.id))item.checked=true;
+        this.saveState(!this.shoppingMode);this.renderPreserveScroll();
+      },
       renderShoppingTab() {
         const mode=this._planShopFilter||'all';const today=this.localDay();const end=new Date(today+'T00:00:00');end.setDate(end.getDate()+this.planConfig().days-1);const unbought = this.data.shoppingList.filter(i => !i.checked && (!i.date||mode==='all'||i.date<=(mode==='today'?today:this.localDay(end))));
         const bought = this.data.shoppingList.filter(i => i.checked);
@@ -4931,7 +4969,7 @@
           : knownIngs;
 
         const groupedHtml = cats.map(cat => {
-          const items = this.groupSameNames(unbought.filter(i => (unbought.find(x=>this.sameIngredient(x.name,i.name))?.category || i.category) === cat));
+          const items = this.shoppingDisplayGroups(unbought.filter(i => (unbought.find(x=>this.sameIngredient(x.name,i.name))?.category || i.category) === cat));
           if (items.length === 0) return '';
           return `
             <div class="bg-white rounded-2xl p-3 border border-slate-200/90 shadow-2xs space-y-2 min-w-0">
@@ -4940,21 +4978,8 @@
                 <span class="text-[11px] font-bold text-slate-400">${items.length}点</span>
               </div>
               <div class="divide-y divide-slate-100">
-                ${items.map(item => `
-                  <div class="py-2 flex items-center justify-between gap-2 min-w-0">
-                    <label class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
-                      <input type="checkbox" onchange="app.toggleShoppingItem('${item.id}')" class="w-5 h-5 accent-emerald-600 rounded shrink-0" />
-                      <span class="font-bold text-sm text-slate-800 truncate">${this.escapeHtml(item.name)}${item.date?`<small class="block text-slate-500">${this.escapeHtml(item.date)} 使用予定</small>`:''}</span>
-                    </label>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                      <button type="button" onclick="app.editShoppingQtyWithDrum('${item.id}')"
-                        class="text-xs font-extrabold text-amber-800 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-xl border border-amber-200 transition">
-                        ${this.escapeHtml(this.formatQuantityLabel(item.amount, item.unit))}
-                      </button>
-                      <button type="button" onclick="app.deleteShoppingItemWithConfirm('${item.id}')" class="text-slate-400 hover:text-rose-500 text-xs px-1.5 py-1 font-bold">✕</button>
-                    </div>
-                  </div>
-                `).join('')}
+                ${items.map(group => this.renderShoppingDisplayGroup(group)).join('')}
+
               </div>
             </div>
           `;
@@ -5237,7 +5262,7 @@
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 10</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 11</span></h2>
 
             ${this.renderPlanSettings()}
             <!-- 3. 料理カテゴリー追加・編集 -->
@@ -5890,6 +5915,7 @@
       },
 
       closeGenericModal() {
+        if(this._planCompleting){this._dueQueue=[];this._planCompleting=null;}
         const modal = document.getElementById('generic-modal');
         if (modal) modal.classList.add('hidden');
       },
