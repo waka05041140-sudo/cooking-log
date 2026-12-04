@@ -1,5 +1,2077 @@
 <!DOCTYPE html>
+<html lang="ja"><!DOCTYPE html>
 <html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="おうちレシピ" />
+  <title>おうちレシピ＆在庫管理</title>
+  <link id="apple-touch-icon-link" rel="apple-touch-icon" href="" />
+  <link id="favicon-link" rel="icon" type="image/png" href="" />
+  <script>
+    (function generateAppIcons() {
+      try {
+        const size = 512;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const grad = ctx.createLinearGradient(0, 0, size, size);
+        grad.addColorStop(0, '#fef3c7');
+        grad.addColorStop(1, '#fed7aa');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath();
+        ctx.moveTo(290, 225);
+        ctx.lineTo(385, 145);
+        ctx.lineTo(480, 225);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(315, 222, 140, 145);
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(315, 222, 140, 145);
+
+        ctx.fillStyle = '#fdba74';
+        ctx.fillRect(365, 290, 42, 77);
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(340, 242, 34, 34);
+        ctx.fillRect(398, 242, 34, 34);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.roundRect(105, 248, 86, 115, 24);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(148, 205, 42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(138, 200, 5, 0, Math.PI * 2);
+        ctx.arc(162, 200, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(150, 212, 14, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(124, 152, 26, 0, Math.PI * 2);
+        ctx.arc(148, 142, 30, 0, Math.PI * 2);
+        ctx.arc(172, 152, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillRect(114, 156, 68, 22);
+        ctx.strokeRect(114, 156, 68, 22);
+
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(185, 275);
+        ctx.lineTo(235, 295);
+        ctx.stroke();
+
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(218, 286, 10, 32);
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(244, 290);
+        ctx.lineTo(256, 322);
+        ctx.lineTo(234, 322);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.roundRect(206, 312, 62, 68, 12);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(237, 312, 16, Math.PI, 0);
+        ctx.stroke();
+
+        const dataUrl = canvas.toDataURL('image/png');
+        const touchLink = document.getElementById('apple-touch-icon-link');
+        const favLink = document.getElementById('favicon-link');
+        if (touchLink) touchLink.href = dataUrl;
+        if (favLink) favLink.href = dataUrl;
+      } catch (_) {}
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      font-family: 'Noto Sans JP', 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
+      max-width: 100vw;
+      overflow-x: hidden;
+    }
+    body {
+      font-family: 'Noto Sans JP', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: 3.5rem;
+      padding-bottom: 5rem;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .drum-wheel {
+      height: 132px;
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      -webkit-overflow-scrolling: touch;
+    }
+    .drum-wheel::-webkit-scrollbar {
+      display: none;
+    }
+    .drum-item {
+      height: 44px;
+      scroll-snap-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      transition: transform 0.12s ease, opacity 0.12s ease, color 0.12s ease;
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.95); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.16s ease-out forwards;
+    }
+    .footer-safe {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-amber-200 selection:text-amber-900">
+
+  <!-- 上部ヘッダー -->
+  <header id="top-header" class="fixed top-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/90 shadow-2xs">
+    <div class="max-w-3xl mx-auto px-3 h-14 flex items-center justify-between gap-2 min-w-0">
+      <button type="button" onclick="app.switchTab('categories')" class="flex items-center gap-2 min-w-0 text-left">
+        <span class="w-11 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shadow-2xs shrink-0 overflow-hidden" title="おうちへお買い物">
+          <svg class="w-10 h-9" viewBox="0 0 64 52" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M37 22L48.5 12L60 22H37Z" fill="#FB923C" stroke="#EA580C" stroke-width="1.6" stroke-linejoin="round"/>
+            <rect x="40" y="22" width="17" height="19" rx="1.5" fill="#FFF7ED" stroke="#EA580C" stroke-width="1.6"/>
+            <rect x="46.5" y="30" width="4.5" height="11" rx="0.8" fill="#FDBA74"/>
+            <rect x="42.5" y="24.5" width="3.5" height="3.5" rx="0.5" fill="#7DD3FC"/>
+            <circle cx="13.5" cy="12.5" r="3.4" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+            <circle cx="17" cy="11" r="3.8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+            <circle cx="20.5" cy="12.5" r="3.4" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+            <rect x="12.5" y="13.5" width="9" height="3" rx="1" fill="#FFFFFF" stroke="#334155" stroke-width="1.4"/>
+            <circle cx="17" cy="21" r="4.8" fill="#FDE68A" stroke="#334155" stroke-width="1.5"/>
+            <circle cx="18.3" cy="20.4" r="0.8" fill="#1E293B"/>
+            <path d="M16.5 22.6C17.3 23.4 18.6 23.4 19.3 22.6" stroke="#1E293B" stroke-width="1.2" stroke-linecap="round"/>
+            <rect x="12" y="26.5" width="10" height="11.5" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+            <path d="M15 38L13.5 44M19 38L21.5 44" stroke="#334155" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M21 29.5L27.5 32" stroke="#334155" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M27.5 30.5L26.5 26.5" stroke="#16A34A" stroke-width="2" stroke-linecap="round"/>
+            <path d="M30.5 30.5L32 27" stroke="#F97316" stroke-width="2" stroke-linecap="round"/>
+            <path d="M25.5 32.5H33.5L34.3 41.5C34.4 42.3 33.8 43 33 43H26C25.2 43 24.6 42.3 24.7 41.5L25.5 32.5Z" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M27.3 32.5V30.8C27.3 29.8 28.2 29 29.5 29C30.8 29 31.7 29.8 31.7 30.8V32.5" stroke="#0284C7" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span id="header-view-title" class="font-extrabold text-sm sm:text-base text-slate-800 truncate">カテゴリー</span>
+      </button>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-undo" type="button" onclick="app.undo()" title="戻す"
+          class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-35 text-slate-700 font-bold text-xs transition active:scale-95">
+          ↩ 戻す
+        </button>
+        <button id="btn-redo" type="button" onclick="app.redo()" title="やり直す"
+          class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-35 text-slate-700 font-bold text-xs transition active:scale-95">
+          ↪ やり直す
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メイン領域 -->
+  <main id="main-container" class="max-w-3xl w-full mx-auto px-3 pt-3 pb-8 min-h-[calc(100vh-8.5rem)] min-w-0"></main>
+
+  <!-- 下部6タブ -->
+  <nav id="bottom-nav" class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 footer-safe shadow-[0_-2px_10px_rgba(0,0,0,0.04)]">
+    <div class="max-w-3xl mx-auto grid grid-cols-6 h-16">
+      <button type="button" onclick="app.switchTab('calendar')" data-tab="calendar" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 hover:text-amber-600 transition">
+        <span class="text-lg leading-none">📅</span>
+        <span class="text-[10px] font-bold tracking-tight">カレンダー</span>
+      </button>
+      <button type="button" onclick="app.switchTab('recipes')" data-tab="recipes" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 hover:text-amber-600 transition">
+        <span class="text-lg leading-none">📖</span>
+        <span class="text-[10px] font-bold tracking-tight">レシピ</span>
+      </button>
+      <button type="button" onclick="app.switchTab('categories')" data-tab="categories" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-amber-600 transition">
+        <span class="text-lg leading-none">🗂️</span>
+        <span class="text-[10px] font-bold tracking-tight">カテゴリー</span>
+      </button>
+      <button type="button" onclick="app.switchTab('shopping')" data-tab="shopping" class="nav-btn relative flex flex-col items-center justify-center gap-0.5 text-slate-500 hover:text-amber-600 transition">
+        <span class="text-lg leading-none">🛒</span>
+        <span class="text-[10px] font-bold tracking-tight">買い物</span>
+        <span id="nav-shopping-badge" class="hidden absolute top-1.5 right-2.5 bg-rose-500 text-white text-[9px] font-bold px-1.5 rounded-full">0</span>
+      </button>
+      <button type="button" onclick="app.switchTab('inventory')" data-tab="inventory" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 hover:text-amber-600 transition">
+        <span class="text-lg leading-none">🧊</span>
+        <span class="text-[10px] font-bold tracking-tight">在庫</span>
+      </button>
+      <button type="button" onclick="app.switchTab('settings')" data-tab="settings" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 hover:text-amber-600 transition">
+        <span class="text-lg leading-none">⚙️</span>
+        <span class="text-[10px] font-bold tracking-tight">設定</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 写真トリミングモーダル -->
+  <div id="photo-crop-modal" class="hidden fixed inset-0 z-[96] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-md w-full p-4 shadow-2xl animate-pop my-auto space-y-3.5 text-xs">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-sm text-slate-800">✂️ 写真の比率・切り取り位置</h3>
+        <button type="button" onclick="app.closePhotoCropModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold">✕</button>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" data-crop-ratio="free" onclick="app.setCropRatio('free')" class="crop-ratio-btn px-2.5 py-1 rounded-xl font-bold border bg-amber-500 text-white border-amber-500">元比率</button>
+        <button type="button" data-crop-ratio="1:1" onclick="app.setCropRatio('1:1')" class="crop-ratio-btn px-2.5 py-1 rounded-xl font-bold border bg-slate-50 text-slate-700 border-slate-200">1:1（正方形）</button>
+        <button type="button" data-crop-ratio="4:3" onclick="app.setCropRatio('4:3')" class="crop-ratio-btn px-2.5 py-1 rounded-xl font-bold border bg-slate-50 text-slate-700 border-slate-200">4:3（横長）</button>
+        <button type="button" data-crop-ratio="3:4" onclick="app.setCropRatio('3:4')" class="crop-ratio-btn px-2.5 py-1 rounded-xl font-bold border bg-slate-50 text-slate-700 border-slate-200">3:4（縦長）</button>
+      </div>
+      <div class="flex justify-center bg-slate-900 rounded-2xl p-3">
+        <div id="crop-preview-frame" class="relative overflow-hidden rounded-xl border-2 border-amber-400 bg-slate-800 flex items-center justify-center" style="width: 240px; height: 240px;">
+          <img id="crop-preview-img" src="" alt="切り取りプレビュー" class="select-none pointer-events-none" />
+        </div>
+      </div>
+      <div class="space-y-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+        <div>
+          <div class="flex justify-between font-bold text-slate-600 mb-1"><span>左右の切り取り位置</span><span id="crop-pos-x-label">中央</span></div>
+          <input id="crop-pos-x" type="range" min="0" max="100" value="50" oninput="app.updateCropPosition()" class="w-full accent-amber-500" />
+        </div>
+        <div>
+          <div class="flex justify-between font-bold text-slate-600 mb-1"><span>上下の切り取り位置</span><span id="crop-pos-y-label">中央</span></div>
+          <input id="crop-pos-y" type="range" min="0" max="100" value="50" oninput="app.updateCropPosition()" class="w-full accent-amber-500" />
+        </div>
+        <div>
+          <div class="flex justify-between font-bold text-slate-600 mb-1"><span>拡大率</span><span id="crop-zoom-label">100%</span></div>
+          <input id="crop-zoom" type="range" min="100" max="200" value="100" oninput="app.updateCropPosition()" class="w-full accent-amber-500" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" onclick="app.closePhotoCropModal()" class="py-2.5 rounded-2xl bg-slate-100 text-slate-700 font-bold">キャンセル</button>
+        <button type="button" onclick="app.applyCroppedPhoto()" class="py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold shadow-md">この形で決定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 写真拡大ライトボックス -->
+  <div id="photo-lightbox-modal" onclick="app.closePhotoLightbox()" class="hidden fixed inset-0 z-[95] bg-slate-950/90 backdrop-blur-xs flex items-center justify-center p-4 animate-pop">
+    <div onclick="event.stopPropagation()" class="relative max-w-2xl w-full flex flex-col items-center gap-3">
+      <div class="w-full flex items-center justify-between text-white px-1">
+        <span id="lightbox-caption" class="text-xs font-bold text-slate-200 truncate">写真プレビュー</span>
+        <button type="button" onclick="app.closePhotoLightbox()" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-sm flex items-center justify-center">✕</button>
+      </div>
+      <img id="lightbox-img" src="" alt="拡大写真" class="max-h-[78vh] max-w-full w-auto object-contain rounded-2xl shadow-2xl border border-white/15 bg-slate-900" />
+    </div>
+  </div>
+
+  <!-- 2段階確認モーダル -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-pop text-center my-auto space-y-4">
+      <div class="w-14 h-14 mx-auto rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-2xl font-bold">⚠️</div>
+      <div class="space-y-1.5">
+        <h3 id="confirm-title" class="text-lg font-extrabold text-slate-800">本当に削除しますか？</h3>
+        <p id="confirm-message" class="text-xs text-slate-600 leading-relaxed"></p>
+      </div>
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <button type="button" onclick="app.closeConfirmModal()" class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">やめる</button>
+        <button id="confirm-ok-btn" type="button" class="py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md transition">削除する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3段階認証モーダル -->
+  <div id="reset-auth-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-pop my-auto space-y-4">
+      <div class="text-center space-y-1">
+        <div class="w-14 h-14 mx-auto rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-2xl font-extrabold">🛡️</div>
+        <span id="reset-step-badge" class="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">3段階認証：ステップ 1 / 3</span>
+        <h3 id="reset-auth-title" class="text-base font-extrabold text-slate-800">全データ初期化の確認</h3>
+        <p id="reset-auth-desc" class="text-xs text-slate-600 leading-relaxed"></p>
+      </div>
+      <div id="reset-auth-input-wrap" class="hidden space-y-1.5">
+        <label id="reset-auth-input-label" class="block text-xs font-bold text-slate-700"></label>
+        <input id="reset-auth-input" type="password" autocomplete="off"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();app.advanceResetAuthStep();}"
+          class="w-full px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-rose-500 focus:outline-none bg-slate-50 font-bold text-sm text-center" />
+        <p id="reset-auth-error" class="hidden text-xs font-bold text-rose-600 text-center"></p>
+      </div>
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <button type="button" onclick="app.closeResetAuthModal()" class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">キャンセル</button>
+        <button id="reset-auth-next-btn" type="button" onclick="app.advanceResetAuthStep()" class="py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md transition">次へ（1/3）</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- パスワード解除モーダル -->
+  <div id="passcode-modal" class="hidden fixed inset-0 z-[88] bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-pop text-center my-auto space-y-4">
+      <div class="w-14 h-14 mx-auto rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl">🔒</div>
+      <h3 id="passcode-modal-title" class="text-lg font-extrabold text-slate-800">ロック解除</h3>
+      <div id="passcode-normal-area">
+        <form onsubmit="app.submitPasscode(event)" class="space-y-4">
+          <input type="text" name="username" value="ouchi-recipe-lock" autocomplete="username" class="hidden" readonly />
+          <div class="relative">
+            <input id="passcode-input" type="password" autocomplete="current-password" placeholder="暗証番号・パスワードを入力"
+              class="w-full text-center text-base font-bold py-3 px-10 rounded-2xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none bg-slate-50" />
+            <button type="button" onclick="app.togglePasscodeModalVisibility()" title="表示切替" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-sm font-bold px-1">👁</button>
+          </div>
+          <p id="passcode-error" class="hidden text-xs font-bold text-rose-600">暗証番号・パスワードが違います</p>
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <button type="button" onclick="app.closePasscodeModal()" class="py-3 rounded-2xl bg-slate-100 text-slate-700 font-bold text-sm">キャンセル</button>
+            <button type="submit" class="py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md">解除する</button>
+          </div>
+        </form>
+        <button id="btn-show-recovery" type="button" onclick="app.toggleRecoveryMode(true)" class="mt-3 text-[11px] font-bold text-indigo-600 underline">忘れた？（合言葉で解除）</button>
+      </div>
+      <div id="passcode-recovery-area" class="hidden space-y-3 text-left">
+        <p id="recovery-question-label" class="text-xs font-extrabold text-rose-700 text-center bg-rose-50 p-2.5 rounded-xl border border-rose-200"></p>
+        <input id="recovery-answer-input" type="text" autocomplete="off" placeholder="合言葉を入力" class="w-full text-center text-sm font-bold py-2.5 px-4 rounded-2xl border-2 border-slate-200 focus:border-rose-500 focus:outline-none bg-slate-50" />
+        <p id="recovery-error" class="hidden text-xs font-bold text-rose-600 text-center">合言葉が違います</p>
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button type="button" onclick="app.toggleRecoveryMode(false)" class="py-2.5 rounded-2xl bg-slate-100 text-slate-700 font-bold text-xs">パスワード入力へ</button>
+          <button type="button" onclick="app.submitRecoveryWord()" class="py-2.5 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-md">合言葉で解除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 記念日 質問＆愛言葉モーダル -->
+  <div id="anniv-lock-modal" class="hidden fixed inset-0 z-[88] bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-pop text-center my-auto">
+      <div class="w-14 h-14 mx-auto mb-3 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-2xl">💌</div>
+      <h3 id="anniv-question-text" class="text-base font-extrabold text-slate-800 mb-3">記念日の愛言葉は？</h3>
+      <form onsubmit="app.submitAnnivWord(event)" class="space-y-4">
+        <input id="anniv-word-input" type="text" autocomplete="off" placeholder="愛言葉を入力" class="w-full text-center text-base font-bold py-3 px-4 rounded-2xl border-2 border-slate-200 focus:border-rose-500 focus:outline-none bg-slate-50" />
+        <p id="anniv-word-error" class="hidden text-xs font-bold text-rose-600">愛言葉が違います</p>
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <button type="button" onclick="app.closeAnnivLockModal()" class="py-3 rounded-2xl bg-slate-100 text-slate-700 font-bold text-sm">キャンセル</button>
+          <button type="submit" class="py-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm shadow-md">開く</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 汎用モーダル -->
+  <div id="generic-modal" class="hidden fixed inset-0 z-[75] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div id="generic-modal-body" class="bg-white w-full sm:max-w-2xl max-h-[85vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-pop my-auto"></div>
+  </div>
+
+  <!-- 料理中モードモーダル -->
+  <div id="cooking-mode-modal" class="hidden fixed inset-0 z-[70] bg-amber-50/98 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div id="cooking-mode-card" class="bg-white w-full max-w-xl max-h-[88vh] rounded-3xl border-2 border-amber-300 shadow-2xl flex flex-col overflow-hidden my-auto"></div>
+  </div>
+
+  <!-- 「作った」モーダル -->
+  <div id="cooked-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div id="cooked-modal-card" class="bg-white rounded-3xl max-w-md w-full max-h-[86vh] flex flex-col shadow-2xl animate-pop my-auto overflow-hidden">
+      <div class="p-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h3 class="text-base font-extrabold text-slate-800">✅ 作った</h3>
+        <button type="button" onclick="app.closeCookedModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold text-xs">✕</button>
+      </div>
+      <div id="cooked-modal-body" class="p-4 overflow-y-auto space-y-4 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ドラムロールピッカー -->
+  <div id="drum-modal" class="hidden fixed inset-0 z-[80] bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl animate-pop my-auto space-y-3.5">
+      <div class="text-center">
+        <h3 id="drum-modal-title" class="text-base font-extrabold text-slate-800">数量と単位を選択</h3>
+        <p class="text-[10px] text-slate-400 mt-0.5">数字タップ・クイック選択・ドラムロールですぐ変更できます</p>
+      </div>
+      <div class="space-y-2">
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-bold text-slate-500 shrink-0">数字（最大5000）:</span>
+          <input id="drum-direct-num" type="number" step="any" min="0" max="5000" inputmode="decimal"
+            onfocus="this.select()" oninput="app.onDrumDirectNumberInput(this.value)"
+            class="flex-1 min-w-0 px-3 py-2 rounded-xl border-2 border-amber-400 bg-amber-50/60 font-extrabold text-sm text-slate-800 focus:outline-none focus:border-amber-600" />
+        </div>
+        <div id="drum-quick-chips" class="flex flex-wrap gap-1"></div>
+      </div>
+      <div class="relative rounded-2xl bg-slate-100/90 p-2 border border-slate-200">
+        <div class="pointer-events-none absolute inset-x-2 top-1/2 -translate-y-1/2 h-[44px] rounded-xl bg-amber-500/15 border-y-2 border-amber-500/60 z-10"></div>
+        <div class="grid grid-cols-3 gap-1.5 relative z-20">
+          <div class="flex flex-col items-center"><span class="text-[10px] font-bold text-slate-400 mb-1">数量</span><div id="wheel-int" onscroll="app.onWheelScroll('int')" class="drum-wheel w-full text-center"></div></div>
+          <div class="flex flex-col items-center"><span class="text-[10px] font-bold text-slate-400 mb-1">小数</span><div id="wheel-dec" onscroll="app.onWheelScroll('dec')" class="drum-wheel w-full text-center"></div></div>
+          <div id="wheel-unit-col" class="flex flex-col items-center"><span class="text-[10px] font-bold text-slate-400 mb-1">単位</span><div id="wheel-unit" onscroll="app.onWheelScroll('unit')" class="drum-wheel w-full text-center"></div></div>
+        </div>
+      </div>
+      <div id="drum-preview-badge" class="text-center text-sm font-extrabold text-amber-800 bg-amber-50 border border-amber-200 py-2 rounded-2xl">100g</div>
+      <div class="grid grid-cols-2 gap-3">
+        <button type="button" onclick="app.closeDrumPicker()" class="py-3 rounded-2xl bg-slate-100 text-slate-700 font-bold text-sm">キャンセル</button>
+        <button type="button" onclick="app.confirmDrumPicker()" class="py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-md">決定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト -->
+  <div id="toast" class="hidden fixed bottom-20 inset-x-0 z-[100] flex justify-center px-4 pointer-events-none">
+    <div id="toast-text" class="bg-slate-900/95 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg animate-pop"></div>
+  </div>
+
+  <script>
+    const ImageDB = {
+      dbName: 'OuchiRecipeImageDB_v4',
+      storeName: 'images',
+      db: null,
+      init() {
+        return new Promise((resolve) => {
+          try {
+            if (!window.indexedDB) return resolve(null);
+            const req = indexedDB.open(this.dbName, 1);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains(this.storeName)) db.createObjectStore(this.storeName);
+            };
+            req.onsuccess = (e) => { this.db = e.target.result; resolve(this.db); };
+            req.onerror = () => resolve(null);
+          } catch (_) { resolve(null); }
+        });
+      },
+      async saveImage(id, dataUrl) {
+        if (!this.db) await this.init();
+        if (!this.db) return id;
+        return new Promise((resolve) => {
+          try {
+            const tx = this.db.transaction(this.storeName, 'readwrite');
+            tx.objectStore(this.storeName).put(dataUrl, id);
+            tx.oncomplete = () => resolve(id);
+            tx.onerror = () => resolve(id);
+          } catch (_) { resolve(id); }
+        });
+      },
+      async getImage(id) {
+        if (!id) return null;
+        if (!this.db) await this.init();
+        if (!this.db) return null;
+        return new Promise((resolve) => {
+          try {
+            const tx = this.db.transaction(this.storeName, 'readonly');
+            const req = tx.objectStore(this.storeName).get(id);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          } catch (_) { resolve(null); }
+        });
+      }
+    };
+
+    const ORDERED_UNITS = ['g', 'kg', 'ml', 'L', '大さじ', '小さじ', '個', '本', '枚', '束', '玉', '丁', '缶', 'パック'];
+    const DEFAULT_DISH_CATEGORIES = ['主菜', '副菜', '汁物', '主食', '一品完結', 'デザート', 'その他'];
+    const MEAL_SCENE_OPTIONS = ['朝', '昼', '夜', 'おやつ', 'おつまみ'];
+    const PERSON_RATING_OPTIONS = [
+      { key: 'great', label: '😍 大好評', badgeClass: 'bg-rose-100 text-rose-800 border-rose-200', activeClass: 'bg-rose-500 text-white border-rose-500' },
+      { key: 'good', label: '👍 良かった', badgeClass: 'bg-amber-100 text-amber-800 border-amber-200', activeClass: 'bg-amber-500 text-white border-amber-500' },
+      { key: 'normal', label: '🙂 普通', badgeClass: 'bg-sky-100 text-sky-800 border-sky-200', activeClass: 'bg-sky-600 text-white border-sky-600' },
+      { key: 'meh', label: '🤔 イマイチ', badgeClass: 'bg-slate-200 text-slate-700 border-slate-300', activeClass: 'bg-slate-700 text-white border-slate-700' }
+    ];
+    const BUDGET_BANDS = [
+      { key: 'b300', label: '〜300円', min: 0, max: 300 },
+      { key: 'b500', label: '〜500円', min: 301, max: 500 },
+      { key: 'b800', label: '〜800円', min: 501, max: 800 },
+      { key: 'b1000', label: '〜1000円', min: 801, max: 1000 },
+      { key: 'b1500', label: '〜1500円', min: 1001, max: 1500 },
+      { key: 'b2000', label: '〜2000円', min: 1501, max: 2000 },
+      { key: 'b3000', label: '〜3000円', min: 2001, max: 3000 },
+      { key: 'bhigh', label: '3001円〜', min: 3001, max: Infinity }
+    ];
+    const DRUM_MAX_INT = 5000;
+    const DRUM_QUICK_NUMBERS = [1, 2, 3, 5, 50, 100, 200, 300, 500, 800, 1000, 2000, 5000];
+
+    const app = {
+      STORAGE_KEY: 'ouchi_recipe_manager_state_v12',
+      activeTab: 'categories',
+      subView: null,
+      filters: {
+        keywordInput: '', keyword: '', dishCategory: 'すべて', time: 'すべて', scene: 'すべて',
+        methods: [], season: 'すべて', budgetBands: [], selectedIngredients: [], inventoryHighlightNames: [],
+        showNearMiss: true, tagWantToTry: false, tagPlanned: false, tagRepeat: false, tagStandard: false,
+        tagBento: false, tagMealPrep: false, tagBudget: false, tagAnniversary: false,
+        personTag: 'すべて', personRatingFilter: 'all', customCategory: 'すべて', sortBy: 'kana'
+      },
+      _cropState: { rawDataUrl: '', natW: 1, natH: 1, ratio: 'free', posX: 50, posY: 50, zoom: 100, onComplete: null },
+      shoppingMode: false,
+      calendarMonth: new Date().toISOString().slice(0, 7),
+      selectedDate: new Date().toISOString().slice(0, 10),
+      personUnlocked: false,
+      annivUnlocked: false,
+      recoveryUnlocked: false,
+      passwordChangeUnlocked: false,
+      revealSecretFields: { personPasscode: false, masterPasscode: false, recoverySecretWord: false, annivSecretWord: false },
+      _passcodeMode: 'person',
+      _passcodeCallback: null,
+      _annivCallback: null,
+      _confirmCallback: null,
+      _resetStep: 1,
+      _drumState: { exactNum: 100, intVal: 100, decVal: '0', unitVal: 'g', showUnit: true, onConfirm: null },
+      _cookingState: null,
+      _cookedTargetId: null,
+      _cookedDate: new Date().toISOString().slice(0, 10),
+      _cookedMealTime: '夜',
+      _cookedServings: '1',
+      _cookedBaseServings: 1,
+      _cookedCost: '',
+      _cookedCustomMode: false,
+      _cookedIngredients: [],
+      _cookedNewIngName: '',
+      _cookedNewIngAmount: '1',
+      _cookedNewIngUnit: '個',
+      _calendarDraft: null,
+      _draftRecipe: null,
+      _isEditingRecipe: false,
+      _recipeNewIngName: '',
+      _recipeNewIngAmount: '100',
+      _recipeNewIngUnit: 'g',
+      _recipeNewStepText: '',
+      _invNewName: '',
+      _invNewAmount: '1',
+      _invNewUnit: '個',
+      _shopNewName: '',
+      _shopNewCat: '野菜',
+      _shopNewAmount: '1',
+      _shopNewUnit: '個',
+      _pendingInventoryConfirmItems: [],
+      historyStack: [],
+      redoStack: [],
+      data: {
+        recipes: [],
+        inventory: [],
+        shoppingList: [],
+        calendarLogs: [],
+        settings: {
+          units: [...ORDERED_UNITS],
+          dishCategories: [...DEFAULT_DISH_CATEGORIES],
+          budgetMaxCost: 600,
+          budgetBasis: 'perServing',
+          unitConversions: [
+            { id: 'uc_kg_g', ingredient: '', fromUnit: 'kg', toUnit: 'g', factor: 1000 },
+            { id: 'uc_l_ml', ingredient: '', fromUnit: 'L', toUnit: 'ml', factor: 1000 },
+            { id: 'uc_tbsp_ml', ingredient: '', fromUnit: '大さじ', toUnit: 'ml', factor: 15 },
+            { id: 'uc_tsp_ml', ingredient: '', fromUnit: '小さじ', toUnit: 'ml', factor: 5 }
+          ],
+          shoppingCategories: ['野菜', '調味料', '魚類', '肉類', '乳製品', '卵・大豆製品', '加工品・乾物', '冷凍・作り置き', 'その他'],
+          appliances: ['火を使わない', 'レンジ', '炊飯器', 'フライパン1つ', 'フライパン2つ', 'グリル', 'オーブン', 'ホットプレート', 'たこ焼き器'],
+          customCategories: ['週末のごちそう', '子ども人気'],
+          personCategories: ['家族1', '家族2', '家族みんな'],
+          masterPasscode: '',
+          personPasscode: '',
+          recoveryQuestion: '合言葉を入力してください',
+          recoverySecretWord: '',
+          hidePersonCategory: false,
+          annivQuestion: '記念日の愛言葉は？',
+          annivSecretWord: ''
+        }
+      },
+
+      escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      },
+      maskSecretValue(val, revealed = false) {
+        const s = String(val || '');
+        if (!s) return '未設定';
+        if (revealed) return this.escapeHtml(s);
+        return '●'.repeat(Math.min(10, Math.max(4, s.length)));
+      },
+      parseQuantityInput(raw) {
+        if (typeof raw === 'number') return isNaN(raw) ? 0 : raw;
+        const str = String(raw || '').trim().replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xfee0)).replace(/．/g, '.').replace(/／/g, '/');
+        if (!str) return 0;
+        const mixedMatch = str.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)$/);
+        if (mixedMatch) {
+          const w = parseFloat(mixedMatch[1]), n = parseFloat(mixedMatch[2]), d = parseFloat(mixedMatch[3]);
+          return d ? w + n / d : w;
+        }
+        const fracMatch = str.match(/^(\d+)\s*\/\s*(\d+)$/);
+        if (fracMatch) {
+          const n = parseFloat(fracMatch[1]), d = parseFloat(fracMatch[2]);
+          return d ? n / d : 0;
+        }
+        const num = parseFloat(str);
+        return isNaN(num) ? 0 : num;
+      },
+      showToast(msg) {
+        const box = document.getElementById('toast'), txt = document.getElementById('toast-text');
+        if (!box || !txt) return;
+        txt.textContent = msg;
+        box.classList.remove('hidden');
+        clearTimeout(this._toastTimer);
+        this._toastTimer = setTimeout(() => box.classList.add('hidden'), 2200);
+      },
+      getDishCategories() {
+        const cats = this.data.settings.dishCategories;
+        return Array.isArray(cats) && cats.length > 0 ? cats : [...DEFAULT_DISH_CATEGORIES];
+      },
+      getBudgetThreshold() {
+        const val = Number(this.data.settings.budgetMaxCost);
+        return (!isNaN(val) && val > 0) ? val : 600;
+      },
+      getBudgetBasis() {
+        return this.data.settings.budgetBasis === 'total' ? 'total' : 'perServing';
+      },
+      getBudgetBasisLabel() {
+        return this.getBudgetBasis() === 'total' ? '1食合計' : '1人あたり';
+      },
+      getRecipeEvaluatedCost(recipe) {
+        if (!recipe) return null;
+        const basis = this.getBudgetBasis(), rawCost = Number(recipe.estimatedCost);
+        if (recipe.estimatedCost !== '' && recipe.estimatedCost !== null && recipe.estimatedCost !== undefined && !isNaN(rawCost) && rawCost >= 0) {
+          if (basis === 'total') return Math.round(rawCost);
+          return Math.round(rawCost / Math.max(1, Number(recipe.servings) || 1));
+        }
+        return null;
+      },
+      isRecipeBudgetFriendly(recipe) {
+        const evaluated = this.getRecipeEvaluatedCost(recipe);
+        return evaluated !== null ? evaluated <= this.getBudgetThreshold() : false;
+      },
+      matchesBudgetBands(costVal, selectedBandKeys) {
+        if (!Array.isArray(selectedBandKeys) || selectedBandKeys.length === 0) return true;
+        if (costVal === null || costVal === undefined || isNaN(costVal)) return false;
+        const cost = Number(costVal);
+        return selectedBandKeys.some(key => {
+          const band = BUDGET_BANDS.find(b => b.key === key);
+          return band ? (cost >= band.min && cost <= band.max) : false;
+        });
+      },
+      toggleBudgetBand(bandKey) {
+        this.filters.budgetBands = this.filters.budgetBands || [];
+        const idx = this.filters.budgetBands.indexOf(bandKey);
+        if (idx >= 0) this.filters.budgetBands.splice(idx, 1);
+        else this.filters.budgetBands.push(bandKey);
+        this.renderPreserveScroll();
+      },
+      getUnitConfig(unit) {
+        const map = { 'g': { defaultAmount: '100' }, 'kg': { defaultAmount: '1' }, 'ml': { defaultAmount: '100' }, 'L': { defaultAmount: '1' }, '大さじ': { defaultAmount: '1' }, '小さじ': { defaultAmount: '2' } };
+        return map[unit] || { defaultAmount: '1' };
+      },
+      formatQuantityLabel(amount, unit) {
+        if (amount === undefined || amount === null || amount === '') return unit || '';
+        const num = this.parseQuantityInput(amount);
+        const displayNum = (String(amount).includes('/') || isNaN(num)) ? String(amount) : String(num);
+        if (!unit) return displayNum;
+        if (unit === '大さじ' || unit === '小さじ') return `${unit}${displayNum}`;
+        return `${displayNum}${unit}`;
+      },
+      normalizeQuantity(amount, unit) {
+        let val = this.parseQuantityInput(amount);
+        if (isNaN(val) || val < 0) val = 0;
+        if (unit === 'g' && val >= 1000) return { amount: Number((val / 1000).toFixed(2)), unit: 'kg' };
+        if (unit === 'ml' && val >= 1000) return { amount: Number((val / 1000).toFixed(2)), unit: 'L' };
+        return { amount: Number(val.toFixed(2)), unit };
+      },
+      convertIngredientForShopping(name, amount, unit) {
+        const cleanName = (name || '').trim();
+        let num = this.parseQuantityInput(amount);
+        if (num <= 0) num = 1;
+        let curUnit = unit || (this.data.settings.units[0] || '個');
+        const rules = this.data.settings.unitConversions || [];
+        const rule = rules.find(r => r.ingredient && r.ingredient.trim() === cleanName && r.fromUnit === curUnit)
+          || rules.find(r => (!r.ingredient || r.ingredient.trim() === '') && r.fromUnit === curUnit);
+        if (rule && Number(rule.factor) > 0) {
+          num = Number((num * Number(rule.factor)).toFixed(3));
+          curUnit = rule.toUnit;
+        }
+        return { amount: String(Number(num.toFixed(2))), unit: curUnit };
+      },
+      mergeIntoShoppingList(name, category, amountStr, unit) {
+        const cleanName = (name || '').trim();
+        if (!cleanName || this.parseQuantityInput(amountStr) <= 0) return;
+        const converted = this.convertIngredientForShopping(cleanName, amountStr, unit);
+        const addVal = this.parseQuantityInput(converted.amount) || 0;
+        if (addVal <= 0) return;
+        const existing = this.data.shoppingList.find(item => !item.checked && item.name === cleanName && item.unit === converted.unit);
+        if (existing) {
+          existing.amount = String(Number(((this.parseQuantityInput(existing.amount) || 0) + addVal).toFixed(2)));
+        } else {
+          this.data.shoppingList.push({
+            id: 'shop_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            name: cleanName, category: category || this.guessShoppingCategory(cleanName),
+            amount: converted.amount, unit: converted.unit, checked: false, manualEdited: false
+          });
+        }
+      },
+      guessShoppingCategory(name) {
+        const n = (name || '').toLowerCase(), cats = this.data.settings.shoppingCategories;
+        const findCat = (t) => cats.includes(t) ? t : (cats[0] || 'その他');
+        if (['鶏', '豚', '牛', '肉', 'ひき肉', 'ベーコン', 'ハム', 'ソーセージ'].some(k => n.includes(k))) return findCat('肉類');
+        if (['鮭', 'さば', '鯖', 'まぐろ', 'えび', 'いか', 'たこ', '魚', 'しらす', 'ツナ'].some(k => n.includes(k))) return findCat('魚類');
+        if (['牛乳', 'チーズ', 'ヨーグルト', 'バター', '生クリーム'].some(k => n.includes(k))) return findCat('乳製品');
+        if (['卵', 'たまご', '豆腐', '納豆', '油揚げ', '厚揚げ'].some(k => n.includes(k))) return findCat('卵・大豆製品');
+        if (['醤油', 'しょうゆ', 'みりん', '酒', '味噌', 'みそ', '砂糖', '塩', '油', 'マヨネーズ', 'ケチャップ', 'だし'].some(k => n.includes(k))) return findCat('調味料');
+        return findCat('野菜');
+      },
+      getSortedInventory(list = this.data.inventory) {
+        return [...(list || [])].sort((a, b) => {
+          const aZero = Number(a.amount) <= 0 ? 0 : 1, bZero = Number(b.amount) <= 0 ? 0 : 1;
+          if (aZero !== bZero) return aZero - bZero;
+          return (a.name || '').localeCompare(b.name || '', 'ja');
+        });
+      },
+      getInventoryStockForIngredient(name, unit) {
+        const cleanName = (name || '').trim();
+        if (!cleanName) return null;
+        const exact = this.data.inventory.find(i => i.name === cleanName && i.unit === unit);
+        if (exact) return { amount: Number(exact.amount) || 0, unit: exact.unit, item: exact };
+        const anyMatch = this.data.inventory.find(i => i.name === cleanName && (Number(i.amount) || 0) > 0);
+        if (anyMatch) return { amount: Number(anyMatch.amount) || 0, unit: anyMatch.unit, item: anyMatch };
+        return { amount: 0, unit, item: null };
+      },
+      getEffectivePersonPasscode() {
+        const s = this.data.settings;
+        return (s.personPasscode || s.masterPasscode || '').trim();
+      },
+      getEffectiveMasterPasscode() {
+        const s = this.data.settings;
+        return (s.masterPasscode || s.personPasscode || '').trim();
+      },
+      async init() {
+        try {
+          await ImageDB.init();
+          this.renderDrumQuickChips();
+          const saved = localStorage.getItem(this.STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            this.data = {
+              ...this.data, ...parsed,
+              settings: {
+                ...this.data.settings, ...(parsed.settings || {}),
+                budgetMaxCost: (parsed.settings && Number(parsed.settings.budgetMaxCost) > 0) ? Number(parsed.settings.budgetMaxCost) : 600,
+                budgetBasis: (parsed.settings && parsed.settings.budgetBasis === 'total') ? 'total' : 'perServing',
+                units: (parsed.settings && Array.isArray(parsed.settings.units) && parsed.settings.units.length > 0) ? parsed.settings.units : [...ORDERED_UNITS],
+                dishCategories: (parsed.settings && Array.isArray(parsed.settings.dishCategories) && parsed.settings.dishCategories.length > 0) ? parsed.settings.dishCategories : [...DEFAULT_DISH_CATEGORIES],
+                personCategories: (parsed.settings && Array.isArray(parsed.settings.personCategories) && parsed.settings.personCategories.length > 0) ? parsed.settings.personCategories : ['家族1', '家族2', '家族みんな'],
+                customCategories: (parsed.settings && Array.isArray(parsed.settings.customCategories)) ? parsed.settings.customCategories : ['週末のごちそう', '子ども人気']
+              }
+            };
+          } else {
+            this.seedSampleData();
+            this.saveState(false);
+          }
+          this.personUnlocked = !Boolean(this.getEffectivePersonPasscode());
+          this.annivUnlocked = !Boolean((this.data.settings.annivSecretWord || '').trim());
+          this.recoveryUnlocked = !Boolean(this.getEffectiveMasterPasscode());
+          this.passwordChangeUnlocked = !Boolean(this.getEffectiveMasterPasscode());
+        } catch (err) {
+          this.seedSampleData();
+        }
+        this.updateHeaderBadges();
+        this.render();
+      },
+      renderDrumQuickChips() {
+        const box = document.getElementById('drum-quick-chips');
+        if (!box) return;
+        box.innerHTML = DRUM_QUICK_NUMBERS.map(q => `<button type="button" onclick="app.setDrumQuickNumber(${q})" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 font-bold text-[11px] transition">${q}</button>`).join('');
+      },
+      seedSampleData() {
+        const today = new Date().toISOString().slice(0, 10);
+        this.data.recipes = [
+          {
+            id: 'rec_1', title: '鶏むね肉のしっとり照り焼きチキン', mainImageId: null, url: '', dishCategory: '主菜', time: '20分', scene: '夜',
+            methods: ['フライパン1つ'], season: '通年', servings: 2, estimatedCost: 700,
+            tags: { wantToTry: false, planned: true, repeat: true, standard: true, bento: true, mealPrep: true, budget: true, anniversary: false },
+            personTags: ['家族1', '家族みんな'], personRatings: { '家族1': { rating: 'great', note: '甘辛ダレがご飯に合うと好評' } },
+            customCategories: ['子ども人気'],
+            ingredients: [{ name: '鶏むね肉', amount: '300', unit: 'g' }, { name: '醤油', amount: '2', unit: '大さじ' }, { name: 'みりん', amount: '2', unit: '大さじ' }],
+            steps: [
+              { text: '鶏むね肉をそぎ切りにし、片栗粉を薄くまぶす。', imageId: null },
+              { text: 'フライパンに油を熱し、両面に焼き色をつける。', imageId: null },
+              { text: '醤油とみりんを合わせて加え、とろみがつくまで絡める。', imageId: null }
+            ],
+            cookCount: 12, createdAt: Date.now() - 86400000 * 5
+          },
+          {
+            id: 'rec_2', title: 'レンジで簡単！ふわとろ卵とほうれん草のスープ', mainImageId: null, url: '', dishCategory: '汁物', time: '10分', scene: '朝',
+            methods: ['レンジ'], season: '冬', servings: 2, estimatedCost: 320,
+            tags: { wantToTry: true, planned: false, repeat: true, standard: true, bento: false, mealPrep: false, budget: true, anniversary: false },
+            personTags: ['家族2', '家族みんな'], personRatings: { '家族2': { rating: 'good', note: '朝に温かくて飲みやすい' } },
+            customCategories: ['週末のごちそう'],
+            ingredients: [{ name: '卵', amount: '2', unit: '個' }, { name: 'ほうれん草', amount: '1', unit: '束' }, { name: '鶏ガラスープの素', amount: '2', unit: '小さじ' }],
+            steps: [
+              { text: 'ほうれん草をざく切りにし、耐熱ボウルで水と鶏ガラスープとレンジ加熱する。', imageId: null },
+              { text: '溶き卵を回し入れ、ふんわり固まったら完成。', imageId: null }
+            ],
+            cookCount: 7, createdAt: Date.now() - 86400000 * 2
+          }
+        ];
+        this.data.inventory = [
+          { id: 'inv_1', name: '鶏むね肉', amount: 300, unit: 'g' },
+          { id: 'inv_2', name: '卵', amount: 6, unit: '個' },
+          { id: 'inv_3', name: 'ほうれん草', amount: 0, unit: '束' }
+        ];
+        this.data.shoppingList = [
+          { id: 'shop_1', name: '玉ねぎ', category: '野菜', amount: '3', unit: '玉', checked: false, manualEdited: false }
+        ];
+        this.data.calendarLogs = [
+          { id: 'cal_1', date: today, mealTime: '夜', recipeId: 'rec_1', dishTitle: '鶏むね肉のしっとり照り焼きチキン', servings: 2, actualCost: 680, adjustedIngredients: [], memo: '', personRatings: {}, arrangements: [], photoIds: [] }
+        ];
+      },
+      saveState(recordHistory = true) {
+        if (recordHistory && !this.shoppingMode) {
+          this.historyStack.push(JSON.stringify(this.data));
+          if (this.historyStack.length > 30) this.historyStack.shift();
+          this.redoStack = [];
+        }
+        try { localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.data)); } catch (e) {}
+        this.updateHeaderBadges();
+      },
+      undo() {
+        if (this.shoppingMode || this.historyStack.length === 0) return;
+        this.redoStack.push(JSON.stringify(this.data));
+        this.data = JSON.parse(this.historyStack.pop());
+        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.data));
+        this.updateHeaderBadges(); this.render(); this.showToast('↩ 直前の操作を戻しました');
+      },
+      redo() {
+        if (this.shoppingMode || this.redoStack.length === 0) return;
+        this.historyStack.push(JSON.stringify(this.data));
+        this.data = JSON.parse(this.redoStack.pop());
+        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.data));
+        this.updateHeaderBadges(); this.render(); this.showToast('↪ 操作をやり直しました');
+      },
+      updateHeaderBadges() {
+        const btnUndo = document.getElementById('btn-undo'), btnRedo = document.getElementById('btn-redo');
+        if (btnUndo) btnUndo.disabled = this.shoppingMode || this.historyStack.length === 0;
+        if (btnRedo) btnRedo.disabled = this.shoppingMode || this.redoStack.length === 0;
+        const titleEl = document.getElementById('header-view-title');
+        if (titleEl) {
+          const tabNames = { calendar: 'カレンダー', recipes: 'レシピ', categories: 'カテゴリー', shopping: this.shoppingMode ? '買い物中' : '買い物準備中', inventory: '在庫', settings: '設定' };
+          titleEl.textContent = (this.subView && this.subView.title) ? this.subView.title : (tabNames[this.activeTab] || 'カテゴリー');
+        }
+        const badge = document.getElementById('nav-shopping-badge');
+        const unbought = (this.data.shoppingList || []).filter(i => !i.checked).length;
+        if (badge) { badge.textContent = String(unbought); badge.classList.toggle('hidden', unbought <= 0); }
+      },
+      switchTab(tab) {
+        if (this.shoppingMode && tab !== 'shopping') return this.showToast('🛍️ 買い物中モード中は他の画面に移動できません');
+        this.activeTab = tab; this.subView = null;
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.classList.toggle('text-amber-600', btn.dataset.tab === tab);
+          btn.classList.toggle('text-slate-500', btn.dataset.tab !== tab);
+        });
+        if (tab === 'recipes') this.resetFilters();
+        this.updateHeaderBadges(); this.render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+      resetFilters() {
+        this.filters = {
+          keywordInput: '', keyword: '', dishCategory: 'すべて', time: 'すべて', scene: 'すべて',
+          methods: [], season: 'すべて', budgetBands: [], selectedIngredients: [], inventoryHighlightNames: [],
+          showNearMiss: true, tagWantToTry: false, tagPlanned: false, tagRepeat: false, tagStandard: false,
+          tagBento: false, tagMealPrep: false, tagBudget: false, tagAnniversary: false,
+          personTag: 'すべて', personRatingFilter: 'all', customCategory: 'すべて', sortBy: 'kana'
+        };
+      },
+      navigateBackFromSubView() { this.subView = null; this.render(); },
+
+      openConfirmModal({ title = '本当に削除しますか？', message = '', okText = '削除する', isDanger = true, onConfirm }) {
+        this._confirmCallback = onConfirm;
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        const okBtn = document.getElementById('confirm-ok-btn');
+        okBtn.textContent = okText;
+        okBtn.className = isDanger ? 'py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md transition' : 'py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-md transition';
+        document.getElementById('confirm-modal').classList.remove('hidden');
+      },
+      closeConfirmModal() { document.getElementById('confirm-modal')?.classList.add('hidden'); this._confirmCallback = null; },
+      openResetAuthModal() { this._resetStep = 1; this.renderResetAuthStep(); document.getElementById('reset-auth-modal').classList.remove('hidden'); },
+      closeResetAuthModal() { document.getElementById('reset-auth-modal')?.classList.add('hidden'); this._resetStep = 1; },
+      renderResetAuthStep() {
+        const step = this._resetStep, badge = document.getElementById('reset-step-badge'), title = document.getElementById('reset-auth-title'), desc = document.getElementById('reset-auth-desc'), inputWrap = document.getElementById('reset-auth-input-wrap'), inputLabel = document.getElementById('reset-auth-input-label'), inputEl = document.getElementById('reset-auth-input'), errEl = document.getElementById('reset-auth-error'), nextBtn = document.getElementById('reset-auth-next-btn');
+        errEl?.classList.add('hidden'); if (inputEl) inputEl.value = '';
+        if (step === 1) { badge.textContent = '3段階認証：ステップ 1 / 3'; title.textContent = '全データを初期化しますか？'; desc.textContent = '登録したレシピ・在庫・買い物リスト・献立記録が初期状態に戻ります。'; inputWrap.classList.add('hidden'); nextBtn.textContent = '次へ（1/3）'; }
+        else if (step === 2) { badge.textContent = '3段階認証：ステップ 2 / 3'; title.textContent = '最終確認（元に戻せません）'; desc.textContent = '本当に全データを初期化してよろしいですか？'; inputWrap.classList.add('hidden'); nextBtn.textContent = '認証へ進む（2/3）'; }
+        else {
+          const pw = this.getEffectiveMasterPasscode(), secret = (this.data.settings.recoverySecretWord || '').trim();
+          badge.textContent = '3段階認証：ステップ 3 / 3'; title.textContent = '最終認証を入力'; inputWrap.classList.remove('hidden');
+          inputLabel.textContent = pw ? '🔑 パスワード・暗証番号' : (secret ? '💌 合言葉' : '✍️ 「初期化」と入力');
+          desc.textContent = pw ? 'パスワードを入力してください。' : (secret ? `合言葉「${this.data.settings.recoveryQuestion || '合言葉'}」を入力してください。` : '確認のため「初期化」と入力してください。');
+          nextBtn.textContent = '初期化する（3/3）';
+        }
+      },
+      advanceResetAuthStep() {
+        if (this._resetStep < 3) { this._resetStep++; this.renderResetAuthStep(); return; }
+        const val = (document.getElementById('reset-auth-input')?.value || '').trim();
+        const pw = this.getEffectiveMasterPasscode(), secret = (this.data.settings.recoverySecretWord || '').trim();
+        const ok = pw ? (val === pw) : (secret ? (val === secret) : (val === '初期化'));
+        if (!ok) { document.getElementById('reset-auth-error')?.classList.remove('hidden'); return; }
+        this.closeResetAuthModal(); localStorage.removeItem(this.STORAGE_KEY); this.historyStack = []; this.redoStack = [];
+        this.seedSampleData(); this.saveState(false); this.render(); this.showToast('初期データに戻しました');
+      },
+      toggleRecoveryMode(showRecovery) {
+        document.getElementById('passcode-normal-area')?.classList.toggle('hidden', showRecovery);
+        document.getElementById('passcode-recovery-area')?.classList.toggle('hidden', !showRecovery);
+        if (showRecovery) document.getElementById('recovery-question-label').textContent = `💌 ${this.data.settings.recoveryQuestion || '合言葉を入力してください'}`;
+      },
+      submitRecoveryWord() {
+        const ans = (document.getElementById('recovery-answer-input')?.value || '').trim();
+        if (ans && ans === (this.data.settings.recoverySecretWord || '').trim()) {
+          this.recoveryUnlocked = true; this.passwordChangeUnlocked = true; this.personUnlocked = true;
+          const cb = this._passcodeCallback; this.closePasscodeModal(); this.render(); if (cb) cb();
+        } else document.getElementById('recovery-error')?.classList.remove('hidden');
+      },
+      requireTargetUnlock(targetKey, callback, title = 'ロック解除') {
+        const secretWord = (this.data.settings.recoverySecretWord || '').trim();
+        let requiredPass = '', alreadyUnlocked = false;
+        if (targetKey === 'person') { requiredPass = this.getEffectivePersonPasscode(); alreadyUnlocked = !requiredPass || this.personUnlocked; }
+        else if (targetKey === 'password_change') { requiredPass = this.getEffectiveMasterPasscode(); alreadyUnlocked = !requiredPass || this.passwordChangeUnlocked; }
+        else if (targetKey === 'recovery') { requiredPass = this.getEffectiveMasterPasscode(); alreadyUnlocked = !requiredPass || this.recoveryUnlocked; }
+        if (alreadyUnlocked) {
+          if (targetKey === 'person') this.personUnlocked = true;
+          if (targetKey === 'password_change') this.passwordChangeUnlocked = true;
+          if (targetKey === 'recovery') this.recoveryUnlocked = true;
+          callback(); return;
+        }
+        this._passcodeMode = targetKey; this._passcodeCallback = callback;
+        this.toggleRecoveryMode(false);
+        document.getElementById('btn-show-recovery')?.classList.toggle('hidden', !secretWord);
+        document.getElementById('passcode-modal-title').textContent = title;
+        const inp = document.getElementById('passcode-input');
+        inp.type = 'password'; inp.value = '';
+        document.getElementById('passcode-error').classList.add('hidden');
+        document.getElementById('passcode-modal').classList.remove('hidden');
+        setTimeout(() => inp.focus(), 80);
+      },
+      requirePersonUnlock(callback, title = '人別カテゴリーのロック解除', mode = 'person') { this.requireTargetUnlock(mode, callback, title); },
+      togglePasscodeModalVisibility() { const inp = document.getElementById('passcode-input'); if (inp) inp.type = inp.type === 'password' ? 'text' : 'password'; },
+      closePasscodeModal() { document.getElementById('passcode-modal')?.classList.add('hidden'); this._passcodeCallback = null; },
+      submitPasscode(e) {
+        e.preventDefault();
+        const val = document.getElementById('passcode-input').value;
+        const expected = this._passcodeMode === 'person' ? this.getEffectivePersonPasscode() : this.getEffectiveMasterPasscode();
+        if (val === expected) {
+          if (this._passcodeMode === 'person') this.personUnlocked = true;
+          if (this._passcodeMode === 'password_change') this.passwordChangeUnlocked = true;
+          if (this._passcodeMode === 'recovery') this.recoveryUnlocked = true;
+          const cb = this._passcodeCallback; this.closePasscodeModal(); this.render(); if (cb) cb();
+        } else document.getElementById('passcode-error').classList.remove('hidden');
+      },
+      requireAnnivUnlock(callback, forcePrompt = false) {
+        const configured = (this.data.settings.annivSecretWord || '').trim();
+        if (!configured || (!forcePrompt && this.annivUnlocked)) { this.annivUnlocked = true; callback(); return; }
+        this._annivCallback = callback;
+        document.getElementById('anniv-question-text').textContent = this.data.settings.annivQuestion || '記念日の愛言葉は？';
+        document.getElementById('anniv-word-input').value = '';
+        document.getElementById('anniv-word-error').classList.add('hidden');
+        document.getElementById('anniv-lock-modal').classList.remove('hidden');
+      },
+      closeAnnivLockModal() { document.getElementById('anniv-lock-modal')?.classList.add('hidden'); this._annivCallback = null; },
+      submitAnnivWord(e) {
+        e.preventDefault();
+        if (document.getElementById('anniv-word-input').value.trim() === this.data.settings.annivSecretWord) {
+          this.annivUnlocked = true; const cb = this._annivCallback; this.closeAnnivLockModal(); this.render(); if (cb) cb();
+        } else document.getElementById('anniv-word-error').classList.remove('hidden');
+      },
+
+      // 料理中モード（大きな文字・少ないボタン・水滴誤操作防止）
+      openCookingMode(recipeId, servings = null) {
+        const rec = this.data.recipes.find(r => r.id === recipeId); if (!rec) return;
+        const steps = Array.isArray(rec.steps) && rec.steps.length > 0 ? rec.steps : [{ text: '手順が登録されていません。', imageId: null }];
+        this._cookingState = {
+          recipeId: rec.id,
+          servings: Math.max(1, Number(servings) || Number(rec.servings) || 1),
+          checkedIngs: [],
+          checkedSteps: steps.map(() => false)
+        };
+        this.renderCookingModeModal();
+      },
+      closeCookingMode() { document.getElementById('cooking-mode-modal')?.classList.add('hidden'); this._cookingState = null; },
+      toggleCookingIng(idx) {
+        const pos = this._cookingState.checkedIngs.indexOf(idx);
+        if (pos >= 0) this._cookingState.checkedIngs.splice(pos, 1);
+        else this._cookingState.checkedIngs.push(idx);
+        this.renderCookingModeModal();
+      },
+      toggleCookingStep(idx) {
+        this._cookingState.checkedSteps[idx] = !this._cookingState.checkedSteps[idx];
+        this.renderCookingModeModal();
+      },
+      changeCookingServings(delta) {
+        this._cookingState.servings = Math.max(1, (this._cookingState.servings || 1) + delta);
+        this.renderCookingModeModal();
+      },
+      renderCookingModeModal() {
+        const st = this._cookingState, rec = this.data.recipes.find(r => r.id === st.recipeId); if (!rec) return;
+        const ratio = st.servings / Math.max(1, Number(rec.servings) || 1);
+        const steps = Array.isArray(rec.steps) && rec.steps.length > 0 ? rec.steps : [{ text: '手順が登録されていません。', imageId: null }];
+        document.getElementById('cooking-mode-card').innerHTML = `
+          <div class="px-4 py-3 bg-amber-500 text-white flex items-center justify-between gap-2 shrink-0">
+            <div class="min-w-0">
+              <span class="text-xs font-extrabold block opacity-95">🍳 料理中モード（${st.servings}人分）</span>
+              <h3 class="font-extrabold text-lg truncate">${this.escapeHtml(rec.title)}</h3>
+            </div>
+            <button type="button" onclick="app.closeCookingMode()" class="px-4 py-2.5 rounded-xl bg-slate-900/25 text-white font-extrabold text-sm shrink-0">終了</button>
+          </div>
+          <div class="p-4 overflow-y-auto space-y-5">
+            <div class="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-2xl px-4 py-2.5">
+              <span class="text-sm font-extrabold text-amber-950">人数調整</span>
+              <div class="flex items-center gap-3">
+                <button type="button" onclick="app.changeCookingServings(-1)" class="w-11 h-11 rounded-xl bg-white border border-amber-300 font-extrabold text-lg text-amber-900">－</button>
+                <span class="text-base font-extrabold text-amber-950 min-w-[3.5rem] text-center">${st.servings}人分</span>
+                <button type="button" onclick="app.changeCookingServings(1)" class="w-11 h-11 rounded-xl bg-white border border-amber-300 font-extrabold text-lg text-amber-900">＋</button>
+              </div>
+            </div>
+            <section class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+              <h4 class="font-extrabold text-base text-emerald-950">🥕 材料（タップで完了線）</h4>
+              ${(rec.ingredients || []).map((ing, idx) => {
+                const amt = this.parseQuantityInput(ing.amount) > 0 ? String(Number((this.parseQuantityInput(ing.amount) * ratio).toFixed(2))) : String(ing.amount || '');
+                const checked = st.checkedIngs.includes(idx);
+                return `<button type="button" onclick="app.toggleCookingIng(${idx})" class="w-full p-3 rounded-xl border text-left flex justify-between text-base ${checked ? 'bg-slate-100 text-slate-400 line-through' : 'bg-white border-emerald-200 text-slate-900'}"><span class="font-bold">${this.escapeHtml(ing.name)}</span><span class="font-extrabold">${this.escapeHtml(this.formatQuantityLabel(amt, ing.unit))}</span></button>`;
+              }).join('')}
+            </section>
+            <section class="space-y-2.5">
+              <h4 class="font-extrabold text-base text-slate-900">👩‍🍳 手順（タップで完了線）</h4>
+              ${steps.map((stepObj, idx) => {
+                const done = Boolean(st.checkedSteps[idx]);
+                return `<div onclick="app.toggleCookingStep(${idx})" class="p-4 rounded-2xl border-2 cursor-pointer ${done ? 'bg-slate-100 border-slate-200 opacity-65' : 'bg-white border-amber-200'}"><p class="text-lg font-extrabold leading-relaxed ${done ? 'line-through text-slate-500' : 'text-slate-900'}">${idx + 1}. ${this.escapeHtml(stepObj.text)}</p></div>`;
+              }).join('')}
+            </section>
+          </div>`;
+        document.getElementById('cooking-mode-modal').classList.remove('hidden');
+      },
+
+      openDrumPicker({ title = '数量と単位を選択', initialAmount = null, initialUnit = 'g', showUnit = true, onConfirm }) {
+        const unitName = this.data.settings.units.includes(initialUnit) ? initialUnit : (this.data.settings.units[0] || 'g');
+        const resolved = (initialAmount !== null && initialAmount !== undefined && initialAmount !== '') ? initialAmount : this.getUnitConfig(unitName).defaultAmount;
+        const safeNum = Math.max(0, Math.min(DRUM_MAX_INT, this.parseQuantityInput(resolved)));
+        this._drumState = { exactNum: safeNum, intVal: Math.floor(safeNum), decVal: Math.abs((safeNum - Math.floor(safeNum)) - 0.5) < 0.25 ? '5' : '0', unitVal: unitName, showUnit, onConfirm };
+        document.getElementById('drum-modal-title').textContent = title;
+        document.getElementById('drum-direct-num').value = String(safeNum);
+        this.rebuildDrumWheels();
+        document.getElementById('drum-modal').classList.remove('hidden');
+        requestAnimationFrame(() => {
+          this.scrollWheelToValue('wheel-int', this._drumState.intVal);
+          this.scrollWheelToValue('wheel-dec', this._drumState.decVal);
+          if (showUnit) this.scrollWheelToValue('wheel-unit', unitName);
+          this.updateDrumPreview();
+        });
+      },
+      onDrumDirectNumberInput(rawVal) {
+        let num = parseFloat(rawVal);
+        if (isNaN(num) || num < 0) num = 0;
+        if (num > DRUM_MAX_INT) num = DRUM_MAX_INT;
+        this._drumState.exactNum = num; this._drumState.intVal = Math.floor(num);
+        this._drumState.decVal = Math.abs((num - Math.floor(num)) - 0.5) < 0.25 ? '5' : '0';
+        this.scrollWheelToValue('wheel-int', this._drumState.intVal);
+        this.scrollWheelToValue('wheel-dec', this._drumState.decVal);
+        this.updateDrumPreview();
+      },
+      setDrumQuickNumber(num) {
+        const clamped = Math.max(0, Math.min(DRUM_MAX_INT, Number(num) || 0));
+        document.getElementById('drum-direct-num').value = String(clamped);
+        this.onDrumDirectNumberInput(String(clamped));
+      },
+      rebuildDrumWheels() {
+        const pad = '<div class="h-[44px]"></div>';
+        let intHtml = pad;
+        for (let i = 0; i <= DRUM_MAX_INT; i++) intHtml += `<div data-val="${i}" class="drum-item text-base font-extrabold text-slate-700">${i}</div>`;
+        document.getElementById('wheel-int').innerHTML = intHtml + pad;
+        document.getElementById('wheel-dec').innerHTML = pad + ['0', '5'].map(d => `<div data-val="${d}" class="drum-item text-base font-extrabold text-slate-700">. ${d}</div>`).join('') + pad;
+        const unitCol = document.getElementById('wheel-unit-col');
+        if (this._drumState.showUnit) {
+          unitCol.classList.remove('hidden');
+          document.getElementById('wheel-unit').innerHTML = pad + this.data.settings.units.map(u => `<div data-val="${this.escapeHtml(u)}" class="drum-item text-sm font-extrabold text-slate-700">${this.escapeHtml(u)}</div>`).join('') + pad;
+        } else unitCol.classList.add('hidden');
+      },
+      scrollWheelToValue(wheelId, val) {
+        const wheel = document.getElementById(wheelId); if (!wheel) return;
+        const items = Array.from(wheel.querySelectorAll('.drum-item'));
+        const idx = items.findIndex(el => String(el.dataset.val) === String(val));
+        if (idx >= 0) wheel.scrollTop = idx * 44;
+      },
+      onWheelScroll(kind) {
+        const wheel = document.getElementById(kind === 'int' ? 'wheel-int' : (kind === 'dec' ? 'wheel-dec' : 'wheel-unit'));
+        if (!wheel) return;
+        const items = Array.from(wheel.querySelectorAll('.drum-item'));
+        const idx = Math.max(0, Math.min(items.length - 1, Math.round(wheel.scrollTop / 44)));
+        const val = items[idx]?.dataset.val;
+        if (kind === 'int') { this._drumState.intVal = parseInt(val, 10); this._drumState.exactNum = parseFloat(`${this._drumState.intVal}.${this._drumState.decVal}`); }
+        else if (kind === 'dec') { this._drumState.decVal = val; this._drumState.exactNum = parseFloat(`${this._drumState.intVal}.${this._drumState.decVal}`); }
+        else this._drumState.unitVal = val;
+        this.updateDrumPreview();
+      },
+      updateDrumPreview() {
+        const badge = document.getElementById('drum-preview-badge');
+        if (badge) badge.textContent = this._drumState.showUnit ? this.formatQuantityLabel(this._drumState.exactNum, this._drumState.unitVal) : String(this._drumState.exactNum);
+      },
+      closeDrumPicker() { document.getElementById('drum-modal')?.classList.add('hidden'); this._drumState.onConfirm = null; },
+      confirmDrumPicker() { const cb = this._drumState.onConfirm, num = this._drumState.exactNum, unit = this._drumState.unitVal; this.closeDrumPicker(); if (cb) cb(num, unit); },
+      renderPreserveScroll() {
+        const y = window.scrollY;
+        this.render();
+        requestAnimationFrame(() => { window.scrollTo({ top: y, behavior: 'instant' }); });
+      },
+      render() {
+        this.updateHeaderBadges();
+        const container = document.getElementById('main-container');
+        if (!container) return;
+        if (this.subView) container.innerHTML = this.renderSubView();
+        else if (this.activeTab === 'categories') container.innerHTML = this.renderCategoriesTab();
+        else if (this.activeTab === 'recipes') container.innerHTML = this.renderFilteredRecipesView('レシピ一覧', 'dishCategory', false, true, false);
+        else if (this.activeTab === 'calendar') container.innerHTML = this.renderCalendarTab();
+        else if (this.activeTab === 'shopping') container.innerHTML = this.renderShoppingTab();
+        else if (this.activeTab === 'inventory') container.innerHTML = this.renderInventoryView(true);
+        else if (this.activeTab === 'settings') container.innerHTML = this.renderSettingsTab();
+      },
+      renderSubView() {
+        const sv = this.subView;
+        if (sv.type === 'recipes_filtered') return this.renderFilteredRecipesView(sv.title, sv.presetSelector, true, Boolean(sv.collapseSearchInitially), Boolean(sv.topCategoryBar));
+        if (sv.type === 'inventory') return this.renderInventoryView(true);
+        if (sv.type === 'ranking') return this.renderRankingView(true);
+        if (sv.type === 'person') return this.renderPersonCategoryView();
+        return '';
+      },
+      openCategoryCard(key, extraParam = null) {
+        this.resetFilters();
+        if (key === 'all_categories') this.subView = { type: 'recipes_filtered', title: '料理カテゴリー別レシピ', presetSelector: 'dishCategory' };
+        else if (key === 'inventory') this.subView = { type: 'inventory', title: '在庫一覧' };
+        else if (key === 'ranking') this.subView = { type: 'ranking', title: '人気ランキング' };
+        else if (key === 'budget') this.subView = { type: 'recipes_filtered', title: 'コスパ・節約', presetSelector: 'budget', collapseSearchInitially: true, topCategoryBar: true };
+        else if (key === 'anniversary') {
+          this.requireAnnivUnlock(() => { this.filters.tagAnniversary = true; this.subView = { type: 'recipes_filtered', title: '記念日・イベント', collapseSearchInitially: true }; this.render(); });
+          return;
+        } else if (key === 'custom' && extraParam) {
+          this.filters.customCategory = extraParam; this.subView = { type: 'recipes_filtered', title: extraParam, collapseSearchInitially: true };
+        } else if (key === 'person') {
+          this.requirePersonUnlock(() => { this.subView = { type: 'person', title: '人別カテゴリー' }; this.render(); }, '人別カテゴリーのロック解除', 'person');
+          return;
+        }
+        this.render();
+      },
+      renderCategoriesTab() {
+        const r = this.data.recipes || [], hasPersonPass = Boolean(this.getEffectivePersonPasscode());
+        const customCardsHtml = (this.data.settings.customCategories || []).map(cat => `
+          <button type="button" onclick="app.openCategoryCard('custom', '${this.escapeHtml(cat)}')" class="flex items-center justify-between p-3.5 bg-white rounded-2xl border border-slate-200/80 text-left">
+            <span class="font-bold text-sm text-slate-800 truncate">🏷️ ${this.escapeHtml(cat)}</span>
+            <span class="text-xs font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">${r.filter(x => (x.customCategories || []).includes(cat)).length}</span>
+          </button>`).join('');
+        const personCardHtml = !this.data.settings.hidePersonCategory ? `
+          <div class="col-span-2 flex items-center justify-between p-3.5 bg-indigo-50 rounded-2xl border border-indigo-200 gap-2">
+            <button type="button" onclick="app.openCategoryCard('person')" class="flex-1 flex items-center gap-3 text-left min-w-0">
+              <span class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-lg shrink-0">${(!hasPersonPass || this.personUnlocked) ? '🔓' : '🔒'}</span>
+              <div class="min-w-0">
+                <span class="font-bold text-sm text-slate-800 block truncate">人別カテゴリー</span>
+                <span class="text-[10px] font-bold text-indigo-700 block truncate">${!hasPersonPass ? 'ロック未設定' : (this.personUnlocked ? 'ロック解除中' : 'ロック中')}</span>
+              </div>
+            </button>
+            ${(hasPersonPass && this.personUnlocked) ? `<button type="button" onclick="app.personUnlocked=false; app.render();" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 text-white font-bold text-[11px]">🔒 ロック</button>` : `<span class="text-slate-400 font-bold">›</span>`}
+          </div>` : '';
+        return `
+          <div class="space-y-5">
+            <div class="flex items-center justify-between bg-amber-500 text-white rounded-2xl p-3.5">
+              <span class="text-sm font-extrabold">レシピを追加</span>
+              <button type="button" onclick="app.openRecipeFormModal()" class="bg-white text-amber-600 font-bold text-xs px-4 py-2.5 rounded-xl">＋ 新規作成</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button type="button" onclick="app.openCategoryCard('all_categories')" class="flex items-center justify-between p-4 bg-white rounded-2xl border border-slate-200 text-left"><span class="font-bold text-sm">🍽️ 料理カテゴリー別レシピ</span><span class="text-xs font-bold bg-amber-50 text-amber-700 px-2.5 py-1 rounded-full">${r.length}件</span></button>
+              <button type="button" onclick="app.openCategoryCard('inventory')" class="flex items-center justify-between p-4 bg-white rounded-2xl border border-slate-200 text-left"><span class="font-bold text-sm">🧊 在庫一覧</span><span class="text-xs font-bold bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full">${this.data.inventory.length}品</span></button>
+              <button type="button" onclick="app.openCategoryCard('ranking')" class="flex items-center justify-between p-4 bg-white rounded-2xl border border-slate-200 text-left"><span class="font-bold text-sm">🏆 人気ランキング</span><span class="text-slate-400 font-bold">›</span></button>
+              <button type="button" onclick="app.openCategoryCard('budget')" class="flex items-center justify-between p-4 bg-white rounded-2xl border border-slate-200 text-left"><span class="font-bold text-sm">💰 コスパ・節約</span><span class="text-xs font-bold text-lime-700 bg-lime-50 px-2 py-0.5 rounded-full">${r.filter(x => this.isRecipeBudgetFriendly(x)).length}</span></button>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              ${customCardsHtml}
+              ${personCardHtml}
+            </div>
+          </div>`;
+      },
+      getFilteredRecipesAndNearMiss() {
+        const f = this.filters;
+        const exactList = this.data.recipes.filter(r => {
+          if (f.keyword) {
+            const kw = f.keyword.toLowerCase();
+            if (!r.title.toLowerCase().includes(kw) && !(r.ingredients || []).some(i => i.name.toLowerCase().includes(kw))) return false;
+          }
+          if (f.budgetBands.length > 0 && !this.matchesBudgetBands(this.getRecipeEvaluatedCost(r), f.budgetBands)) return false;
+          if (f.customCategory !== 'すべて' && !(r.customCategories || []).includes(f.customCategory)) return false;
+          return true;
+        });
+        return { exactList, nearMissList: [] };
+      },
+      executeRecipeSearch() {
+        const inp = document.getElementById('recipe-search-keyword-input');
+        if (inp) { this.filters.keywordInput = inp.value; this.filters.keyword = inp.value.trim(); }
+        this.renderPreserveScroll();
+      },
+      renderTopCategoryBar(presetSelector) {
+        const f = this.filters;
+        if (presetSelector === 'budget') {
+          return `<div class="bg-white rounded-2xl p-2.5 border border-lime-300 flex flex-wrap gap-1.5">${BUDGET_BANDS.map(b => `<button type="button" onclick="app.toggleBudgetBand('${b.key}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold ${f.budgetBands.includes(b.key) ? 'bg-lime-600 text-white' : 'bg-slate-100 text-slate-700'}">${b.label}</button>`).join('')}</div>`;
+        }
+        return '';
+      },
+      renderFilteredRecipesView(title, presetSelector = 'dishCategory', showBack = true, collapseSearchInitially = true, topCategoryBar = false) {
+        const { exactList } = this.getFilteredRecipesAndNearMiss(), f = this.filters;
+        return `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                ${showBack ? `<button type="button" onclick="app.navigateBackFromSubView()" class="p-2 rounded-xl bg-white border border-slate-200 text-xs font-bold">← 戻る</button>` : ''}
+                <h2 class="font-bold text-base text-slate-800 truncate">${this.escapeHtml(title)}</h2>
+              </div>
+              <button type="button" onclick="app.openRecipeFormModal()" class="px-3 py-2 rounded-xl bg-amber-500 text-white font-bold text-xs">＋ 新規作成</button>
+            </div>
+            ${topCategoryBar ? this.renderTopCategoryBar(presetSelector) : ''}
+            <details ${collapseSearchInitially ? '' : 'open'} class="bg-white rounded-2xl border border-slate-200 p-2.5">
+              <summary class="font-bold text-xs text-slate-700 cursor-pointer flex justify-between"><span>🔍 検索・絞り込み</span><span>${exactList.length}件</span></summary>
+              <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex gap-1.5">
+                <input id="recipe-search-keyword-input" type="text" value="${this.escapeHtml(f.keywordInput)}" oninput="app.filters.keywordInput=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();app.executeRecipeSearch();}" placeholder="料理名・材料名を入力" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs" />
+                <button type="button" onclick="app.executeRecipeSearch()" class="px-4 py-2 rounded-xl bg-amber-500 text-white font-bold text-xs">検索</button>
+              </div>
+            </details>
+            <div class="space-y-2.5">${exactList.length === 0 ? `<div class="bg-white rounded-2xl p-6 text-center border border-slate-200 text-sm text-slate-500">該当するレシピはありません</div>` : exactList.map(r => this.renderRecipeCard(r)).join('')}</div>
+          </div>`;
+      },
+      renderRecipeCard(r) {
+        const evalCost = this.getRecipeEvaluatedCost(r), servings = Math.max(1, Number(r.servings) || 1);
+        const costLabel = evalCost !== null ? `💰 ${this.getBudgetBasisLabel()}約${evalCost}円${this.getBudgetBasis() === 'perServing' && servings > 1 ? `(全${Number(r.estimatedCost)}円/${servings}人)` : ''}` : '💰 費用: 不明';
+        return `
+          <div onclick="app.openRecipeDetailModal('${r.id}')" class="bg-white rounded-2xl p-3 border border-slate-200 hover:border-amber-400 transition cursor-pointer flex gap-2.5 items-center">
+            <div class="w-16 h-16 rounded-xl bg-slate-100 flex items-center justify-center text-xl shrink-0">🍽️</div>
+            <div class="flex-1 min-w-0">
+              <h3 class="font-bold text-sm text-slate-800 truncate">${this.escapeHtml(r.title)}</h3>
+              <div class="flex flex-wrap items-center gap-1 text-[11px] text-slate-500 mt-1">
+                <span>⏱️ ${r.time}</span><span>•</span><span>🕒 ${r.scene}</span><span>•</span><span class="font-bold">${costLabel}</span><span class="text-amber-600 font-bold">(${r.cookCount || 0}回)</span>
+              </div>
+            </div>
+          </div>`;
+      },
+      renderRankingView(showBack = false) {
+        const list = [...this.data.recipes].sort((a, b) => (b.cookCount || 0) - (a.cookCount || 0));
+        return `<div class="space-y-3">${showBack ? `<button type="button" onclick="app.navigateBackFromSubView()" class="p-2 rounded-xl bg-white border border-slate-200 text-xs font-bold">← 戻る</button>` : ''}${list.map(r => this.renderRecipeCard(r)).join('')}</div>`;
+      },
+      renderPersonCategoryView() {
+        const persons = ['すべて', ...this.data.settings.personCategories];
+        const list = this.data.recipes.filter(r => this.filters.personTag === 'すべて' ? ((r.personTags || []).length > 0 || Object.keys(r.personRatings || {}).length > 0) : ((r.personTags || []).includes(this.filters.personTag) || Boolean(r.personRatings?.[this.filters.personTag])));
+        return `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2"><button type="button" onclick="app.navigateBackFromSubView()" class="p-2 rounded-xl bg-white border border-slate-200 text-xs font-bold">← 戻る</button><h2 class="font-bold text-base text-indigo-900">🔓 人別カテゴリー</h2></div>
+              ${this.getEffectivePersonPasscode() ? `<button type="button" onclick="app.personUnlocked=false; app.subView=null; app.render();" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">🔒 ロック</button>` : ''}
+            </div>
+            <div class="flex flex-wrap gap-1.5">${persons.map(p => `<button type="button" onclick="app.filters.personTag='${this.escapeHtml(p)}'; app.renderPreserveScroll();" class="px-3 py-1.5 rounded-full text-xs font-bold ${this.filters.personTag === p ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-600'}">👤 ${this.escapeHtml(p)}</button>`).join('')}</div>
+            <div class="space-y-2.5">${list.length === 0 ? `<div class="bg-white p-6 rounded-2xl text-center text-sm text-slate-500">該当するレシピがありません</div>` : list.map(r => this.renderRecipeCard(r)).join('')}</div>
+          </div>`;
+      },
+      openRecipeDetailModal(recipeId) {
+        const r = this.data.recipes.find(x => x.id === recipeId); if (!r) return;
+        this.openGenericModal(`
+          <div class="p-4 border-b flex justify-between items-center gap-2">
+            <h3 class="font-bold text-base truncate">${this.escapeHtml(r.title)}</h3>
+            <button type="button" onclick="app.closeGenericModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold shrink-0">✕</button>
+          </div>
+          <div class="p-4 overflow-y-auto space-y-3 text-xs">
+            <div class="bg-slate-50 p-3 rounded-2xl border space-y-1">${(r.ingredients || []).map(ing => `<div class="flex justify-between"><span>${this.escapeHtml(ing.name)}</span><span class="font-bold">${this.escapeHtml(this.formatQuantityLabel(ing.amount, ing.unit))}</span></div>`).join('')}</div>
+            <div class="space-y-2">${(r.steps || []).map((st, idx) => `<p class="p-2.5 rounded-xl bg-amber-50/60 border border-amber-200">${idx + 1}. ${this.escapeHtml(st.text)}</p>`).join('')}</div>
+            <div class="grid grid-cols-3 gap-2 pt-2">
+              <button type="button" onclick="app.closeGenericModal(); app.openCookingMode('${r.id}');" class="py-2.5 rounded-xl bg-amber-100 text-amber-900 font-bold">🍳 料理中モード</button>
+              <button type="button" onclick="app.closeGenericModal(); app.openCookedModal('${r.id}');" class="py-2.5 rounded-xl bg-emerald-600 text-white font-bold">✅ 作った</button>
+              <button type="button" onclick="app.closeGenericModal(); app.openRecipeFormModal('${r.id}');" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold">✏️ 編集</button>
+            </div>
+          </div>`);
+      },
+      openRecipeFormModal(editId = null) {
+        const r = editId ? this.data.recipes.find(x => x.id === editId) : null;
+        this._isEditingRecipe = Boolean(r);
+        this._recipeNewIngName = '';
+        this._recipeNewIngAmount = '100';
+        this._recipeNewIngUnit = this.data.settings.units[0] || 'g';
+        this._recipeNewStepText = '';
+        this._draftRecipe = r
+          ? { ...r, ingredients: [...(r.ingredients || [])], steps: [...(r.steps || [])], personTags: [...(r.personTags || [])], customCategories: [...(r.customCategories || [])], tags: { ...(r.tags || {}) } }
+          : {
+              id: 'rec_' + Date.now(), title: '', dishCategory: this.getDishCategories()[0] || '主菜', time: '20分', scene: '夜', methods: [], season: '通年', servings: 2, estimatedCost: '',
+              tags: { wantToTry: false, planned: false, repeat: false, standard: false, bento: false, mealPrep: false, budget: false, anniversary: false },
+              personTags: [], personRatings: {}, customCategories: [], ingredients: [], steps: [], cookCount: 0, createdAt: Date.now()
+            };
+        this.renderRecipeFormModal();
+      },
+      addDraftIngredient() {
+        const name = (this._recipeNewIngName || '').trim();
+        if (!name) return this.showToast('⚠️ 材料名を入力してください');
+        this._draftRecipe.ingredients.push({ name, amount: this._recipeNewIngAmount || '1', unit: this._recipeNewIngUnit || 'g' });
+        this._recipeNewIngName = '';
+        this.renderRecipeFormModal();
+      },
+      removeDraftIngredient(idx) {
+        this._draftRecipe.ingredients.splice(idx, 1);
+        this.renderRecipeFormModal();
+      },
+      addDraftStep() {
+        const text = (this._recipeNewStepText || '').trim();
+        if (!text) return this.showToast('⚠️ 手順を入力してください');
+        this._draftRecipe.steps.push({ text, imageId: null });
+        this._recipeNewStepText = '';
+        this.renderRecipeFormModal();
+      },
+      moveDraftStep(idx, delta) {
+        const steps = this._draftRecipe.steps || [];
+        const target = idx + delta;
+        if (target < 0 || target >= steps.length) return;
+        const temp = steps[idx];
+        steps[idx] = steps[target];
+        steps[target] = temp;
+        this.renderRecipeFormModal();
+      },
+      removeDraftStep(idx) {
+        this._draftRecipe.steps.splice(idx, 1);
+        this.renderRecipeFormModal();
+      },
+      renderRecipeFormModal() {
+        const d = this._draftRecipe;
+        this.openGenericModal(`
+          <div class="p-4 border-b flex justify-between items-center">
+            <h3 class="font-bold text-base">${this._isEditingRecipe ? '✏️ レシピを編集' : '＋ 新規レシピ作成'}</h3>
+            <button type="button" onclick="app.closeGenericModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold">✕</button>
+          </div>
+          <div class="p-4 overflow-y-auto space-y-4 text-xs">
+            <input type="text" value="${this.escapeHtml(d.title)}" oninput="app._draftRecipe.title=this.value" placeholder="料理名" class="w-full p-2.5 rounded-xl border font-bold" />
+            <div class="grid grid-cols-2 gap-2">
+              <input type="number" value="${this.escapeHtml(d.servings)}" oninput="app._draftRecipe.servings=this.value" placeholder="何人分" class="p-2.5 rounded-xl border font-bold" />
+              <input type="number" value="${this.escapeHtml(d.estimatedCost)}" oninput="app._draftRecipe.estimatedCost=this.value" placeholder="費用目安（円）" class="p-2.5 rounded-xl border font-bold" />
+            </div>
+
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="font-extrabold text-slate-700">🥕 材料</div>
+              <div class="flex gap-1.5">
+                <input type="text" value="${this.escapeHtml(this._recipeNewIngName)}" oninput="app._recipeNewIngName=this.value" placeholder="材料名" class="flex-1 min-w-0 p-2 rounded-xl border bg-white" />
+                <input type="text" value="${this.escapeHtml(this._recipeNewIngAmount)}" oninput="app._recipeNewIngAmount=this.value" placeholder="量" class="w-16 p-2 rounded-xl border bg-white text-center font-bold" />
+                <select onchange="app._recipeNewIngUnit=this.value" class="p-2 rounded-xl border bg-white font-bold">
+                  ${this.data.settings.units.map(u => `<option value="${this.escapeHtml(u)}" ${this._recipeNewIngUnit === u ? 'selected' : ''}>${this.escapeHtml(u)}</option>`).join('')}
+                </select>
+                <button type="button" onclick="app.addDraftIngredient()" class="px-3 rounded-xl bg-amber-500 text-white font-bold">追加</button>
+              </div>
+              <div class="space-y-1">
+                ${(d.ingredients || []).map((ing, idx) => `
+                  <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-xl border">
+                    <span class="font-bold">${this.escapeHtml(ing.name)}（${this.escapeHtml(this.formatQuantityLabel(ing.amount, ing.unit))}）</span>
+                    <button type="button" onclick="app.removeDraftIngredient(${idx})" class="text-rose-500 font-bold text-[11px]">削除</button>
+                  </div>`).join('')}
+              </div>
+            </div>
+
+            <div class="p-3 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-2">
+              <div class="font-extrabold text-amber-950">👩‍🍳 手順（↑↓で並び替え可能）</div>
+              <div class="flex gap-1.5">
+                <input type="text" value="${this.escapeHtml(this._recipeNewStepText)}" oninput="app._recipeNewStepText=this.value" placeholder="手順を入力" class="flex-1 min-w-0 p-2 rounded-xl border bg-white" />
+                <button type="button" onclick="app.addDraftStep()" class="px-3 rounded-xl bg-amber-500 text-white font-bold">追加</button>
+              </div>
+              <div class="space-y-1.5">
+                ${(d.steps || []).map((st, idx) => `
+                  <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-2 rounded-xl border">
+                    <span class="font-bold flex-1">${idx + 1}. ${this.escapeHtml(st.text)}</span>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button type="button" onclick="app.moveDraftStep(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-slate-100 disabled:opacity-30 font-bold">↑</button>
+                      <button type="button" onclick="app.moveDraftStep(${idx}, 1)" ${idx === d.steps.length - 1 ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-slate-100 disabled:opacity-30 font-bold">↓</button>
+                      <button type="button" onclick="app.removeDraftStep(${idx})" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 font-bold">✕</button>
+                    </div>
+                  </div>`).join('')}
+              </div>
+            </div>
+
+            <button type="button" onclick="app.saveDraftRecipe()" class="w-full py-3 rounded-xl bg-amber-500 text-white font-bold text-sm">保存する</button>
+          </div>`);
+      },
+      saveDraftRecipe() {
+        const d = this._draftRecipe;
+        if (!(d.title || '').trim()) return this.showToast('⚠️ 料理名を入力してください');
+        const record = { ...d, title: d.title.trim(), servings: Math.max(1, Number(d.servings) || 2), estimatedCost: d.estimatedCost !== '' && !isNaN(Number(d.estimatedCost)) ? Number(d.estimatedCost) : '' };
+        if (this._isEditingRecipe) {
+          const idx = this.data.recipes.findIndex(x => x.id === d.id);
+          if (idx >= 0) this.data.recipes[idx] = record;
+        } else this.data.recipes.unshift(record);
+        this.saveState(true); this.closeGenericModal(); this.renderPreserveScroll(); this.showToast('レシピを保存しました');
+      },
+
+      getInventoryStockForIngredient(name, unit) {
+        const cleanName = (name || '').trim();
+        if (!cleanName) return null;
+        const exact = this.data.inventory.find(i => i.name === cleanName && i.unit === unit);
+        if (exact) return { amount: Number(exact.amount) || 0, unit: exact.unit, item: exact };
+        const anyMatch = this.data.inventory.find(i => i.name === cleanName && (Number(i.amount) || 0) > 0);
+        if (anyMatch) return { amount: Number(anyMatch.amount) || 0, unit: anyMatch.unit, item: anyMatch };
+        return { amount: 0, unit, item: null };
+      },
+      renderInventoryView(showBack = false) {
+        const sorted = this.getSortedInventory(this.data.inventory);
+        return `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                ${showBack && this.subView ? `<button type="button" onclick="app.subView=null; app.render();" class="p-2 rounded-xl bg-white border border-slate-200 text-xs font-bold">← 戻る</button>` : ''}
+                <h2 class="font-bold text-base">🧊 在庫一覧</h2>
+              </div>
+              <button type="button" onclick="app.openAddInventoryModal()" class="px-3 py-2 rounded-xl bg-sky-600 text-white font-bold text-xs">＋ 食材を追加</button>
+            </div>
+            <div class="space-y-2">
+              ${sorted.length === 0
+                ? `<div class="bg-white rounded-2xl p-6 text-center border border-slate-200 text-xs text-slate-400">在庫はありません</div>`
+                : sorted.map(item => {
+                    const isZero = (Number(item.amount) || 0) <= 0;
+                    return `
+                      <div class="bg-white rounded-2xl p-3 border ${isZero ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'} flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <span class="font-bold text-sm text-slate-800 block truncate">${this.escapeHtml(item.name)}</span>
+                          ${isZero ? `<span class="text-[10px] font-extrabold text-rose-600">在庫切れ（0）</span>` : ''}
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          <button type="button" onclick="app.editInventoryWithDrum('${item.id}')" class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 text-xs font-bold">${this.escapeHtml(this.formatQuantityLabel(item.amount, item.unit))}</button>
+                          <button type="button" onclick="app.sendInventoryItemToShopping('${item.id}')" class="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">🛒</button>
+                          <button type="button" onclick="app.deleteInventoryItem('${item.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 text-[11px] font-bold">✕</button>
+                        </div>
+                      </div>`;
+                  }).join('')}
+            </div>
+          </div>`;
+      },
+      editInventoryWithDrum(id) {
+        const item = this.data.inventory.find(i => i.id === id); if (!item) return;
+        this.openDrumPicker({
+          title: `🧊 ${item.name} の残量`,
+          initialAmount: String(item.amount),
+          initialUnit: item.unit,
+          showUnit: true,
+          onConfirm: (num, unit) => {
+            const norm = this.normalizeQuantity(num, unit);
+            item.amount = norm.amount;
+            item.unit = norm.unit;
+            this.saveState(true);
+            this.renderPreserveScroll();
+          }
+        });
+      },
+      sendInventoryItemToShopping(id) {
+        const item = this.data.inventory.find(i => i.id === id); if (!item) return;
+        const defAmt = this.getUnitConfig(item.unit).defaultAmount;
+        this.mergeIntoShoppingList(item.name, this.guessShoppingCategory(item.name), defAmt, item.unit);
+        this.saveState(true);
+        this.updateHeaderBadges();
+        this.showToast(`🛒 ${item.name} を買い物リストに追加しました`);
+      },
+      deleteInventoryItem(id) {
+        this.openConfirmModal({
+          title: '在庫から削除しますか？',
+          message: 'この食材を在庫一覧から削除します。',
+          onConfirm: () => {
+            this.data.inventory = this.data.inventory.filter(i => i.id !== id);
+            this.saveState(true);
+            this.renderPreserveScroll();
+          }
+        });
+      },
+      openAddInventoryModal() {
+        const u = this.data.settings.units.includes('個') ? '個' : (this.data.settings.units[0] || 'g');
+        this._invNewName = '';
+        this._invNewUnit = u;
+        this._invNewAmount = this.getUnitConfig(u).defaultAmount;
+        this.openGenericModal(`
+          <div class="p-4 border-b flex justify-between items-center">
+            <h3 class="font-bold text-base">🧊 在庫を追加</h3>
+            <button type="button" onclick="app.closeGenericModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold">✕</button>
+          </div>
+          <div class="p-4 space-y-3 text-xs">
+            <input id="inv-new-name-inp" type="text" placeholder="食材名（例：にんじん、牛乳）" class="w-full p-2.5 rounded-xl border font-bold" />
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="app.pickNewInventoryAmount()" class="flex-1 py-2.5 px-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 font-extrabold text-left">
+                数量・単位: <span id="inv-new-qty-label">${this.escapeHtml(this.formatQuantityLabel(this._invNewAmount, this._invNewUnit))}</span>
+              </button>
+            </div>
+            <button type="button" onclick="app.saveNewInventoryItem()" class="w-full py-3 rounded-xl bg-sky-600 text-white font-bold text-sm">追加する</button>
+          </div>`);
+      },
+      pickNewInventoryAmount() {
+        this.openDrumPicker({
+          title: '🧊 追加する数量と単位',
+          initialAmount: this._invNewAmount,
+          initialUnit: this._invNewUnit,
+          showUnit: true,
+          onConfirm: (num, unit) => {
+            this._invNewAmount = String(num);
+            this._invNewUnit = unit;
+            const lbl = document.getElementById('inv-new-qty-label');
+            if (lbl) lbl.textContent = this.formatQuantityLabel(this._invNewAmount, this._invNewUnit);
+          }
+        });
+      },
+      saveNewInventoryItem() {
+        const name = (document.getElementById('inv-new-name-inp')?.value || '').trim();
+        if (!name) return this.showToast('⚠️ 食材名を入力してください');
+        const norm = this.normalizeQuantity(this._invNewAmount, this._invNewUnit);
+        const existing = this.data.inventory.find(i => i.name === name && i.unit === norm.unit);
+        if (existing) {
+          existing.amount = Number(((Number(existing.amount) || 0) + norm.amount).toFixed(2));
+        } else {
+          this.data.inventory.unshift({ id: 'inv_' + Date.now(), name, amount: norm.amount, unit: norm.unit });
+        }
+        this.saveState(true);
+        this.closeGenericModal();
+        this.renderPreserveScroll();
+        this.showToast('在庫に追加しました');
+      },
+
+      // 「作った」モーダル＆在庫減算＆在庫切れアラート
+      openCookedModal(recipeId) {
+        const rec = this.data.recipes.find(r => r.id === recipeId); if (!rec) return;
+        const baseServ = Math.max(1, Number(rec.servings) || 1);
+        this._cookedTargetId = rec.id;
+        this._cookedDate = this.selectedDate || new Date().toISOString().slice(0, 10);
+        this._cookedMealTime = '夜';
+        this._cookedBaseServings = baseServ;
+        this._cookedServings = String(baseServ);
+        this._cookedCost = rec.estimatedCost !== '' && rec.estimatedCost !== undefined ? String(rec.estimatedCost) : '';
+        this._cookedCustomMode = false;
+        this._cookedIngredients = (rec.ingredients || []).map(ing => ({ ...ing, selected: true }));
+        this._cookedNewIngName = '';
+        this._cookedNewIngAmount = '1';
+        this._cookedNewIngUnit = this.data.settings.units[0] || 'g';
+        this.renderCookedModal();
+        document.getElementById('cooked-modal').classList.remove('hidden');
+      },
+      closeCookedModal() {
+        document.getElementById('cooked-modal')?.classList.add('hidden');
+        this._cookedTargetId = null;
+      },
+      setCookedServings(val) {
+        this._cookedServings = String(Math.max(1, Number(val) || 1));
+        this.renderCookedModal();
+      },
+      toggleCookedIng(idx) {
+        if (!this._cookedIngredients[idx]) return;
+        this._cookedIngredients[idx].selected = !this._cookedIngredients[idx].selected;
+        this.renderCookedModal();
+      },
+      addCookedCustomIng() {
+        const name = (this._cookedNewIngName || '').trim();
+        if (!name) return this.showToast('⚠️ 食材名を入力してください');
+        this._cookedIngredients.push({ name, amount: this._cookedNewIngAmount || '1', unit: this._cookedNewIngUnit || 'g', selected: true });
+        this._cookedNewIngName = '';
+        this.renderCookedModal();
+      },
+      renderCookedModal() {
+        const rec = this.data.recipes.find(r => r.id === this._cookedTargetId); if (!rec) return;
+        const servNum = Math.max(1, Number(this._cookedServings) || 1);
+        const ratio = servNum / Math.max(1, this._cookedBaseServings || 1);
+        document.getElementById('cooked-modal-body').innerHTML = `
+          <div class="font-extrabold text-sm text-slate-800">${this.escapeHtml(rec.title)}</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">日付</label>
+              <input type="date" value="${this.escapeHtml(this._cookedDate)}" onchange="app._cookedDate=this.value" class="w-full p-2 rounded-xl border font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">食事シーン</label>
+              <select onchange="app._cookedMealTime=this.value" class="w-full p-2 rounded-xl border font-bold">
+                ${MEAL_SCENE_OPTIONS.map(s => `<option value="${s}" ${this._cookedMealTime === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">作った人分</label>
+              <input type="number" min="1" value="${this.escapeHtml(this._cookedServings)}" onchange="app.setCookedServings(this.value)" class="w-full p-2 rounded-xl border font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">かかった費用（円）</label>
+              <input type="number" min="0" value="${this.escapeHtml(this._cookedCost)}" oninput="app._cookedCost=this.value" placeholder="任意" class="w-full p-2 rounded-xl border font-bold" />
+            </div>
+          </div>
+          <div class="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+            <div class="font-extrabold text-emerald-950">🧊 在庫から減らす材料</div>
+            ${this._cookedIngredients.map((ing, idx) => {
+              const scaledAmt = this.parseQuantityInput(ing.amount) > 0 ? Number((this.parseQuantityInput(ing.amount) * ratio).toFixed(2)) : ing.amount;
+              const stock = this.getInventoryStockForIngredient(ing.name, ing.unit);
+              const stockText = stock ? `在庫:${this.formatQuantityLabel(stock.amount, stock.unit)}` : '在庫なし';
+              return `
+                <label class="flex items-center justify-between gap-2 bg-white p-2 rounded-xl border">
+                  <span class="flex items-center gap-2 font-bold">
+                    <input type="checkbox" ${ing.selected ? 'checked' : ''} onchange="app.toggleCookedIng(${idx})" />
+                    <span>${this.escapeHtml(ing.name)}</span>
+                  </span>
+                  <span class="text-right">
+                    <span class="font-extrabold text-emerald-800 block">${this.escapeHtml(this.formatQuantityLabel(scaledAmt, ing.unit))}</span>
+                    <span class="text-[10px] text-slate-400 block">${this.escapeHtml(stockText)}</span>
+                  </span>
+                </label>`;
+            }).join('')}
+            <div class="flex gap-1.5 pt-1">
+              <input type="text" value="${this.escapeHtml(this._cookedNewIngName)}" oninput="app._cookedNewIngName=this.value" placeholder="追加食材名" class="flex-1 min-w-0 p-2 rounded-xl border bg-white" />
+              <input type="text" value="${this.escapeHtml(this._cookedNewIngAmount)}" oninput="app._cookedNewIngAmount=this.value" placeholder="量" class="w-14 p-2 rounded-xl border bg-white text-center font-bold" />
+              <select onchange="app._cookedNewIngUnit=this.value" class="p-2 rounded-xl border bg-white font-bold">
+                ${this.data.settings.units.map(u => `<option value="${this.escapeHtml(u)}" ${this._cookedNewIngUnit === u ? 'selected' : ''}>${this.escapeHtml(u)}</option>`).join('')}
+              </select>
+              <button type="button" onclick="app.addCookedCustomIng()" class="px-2.5 rounded-xl bg-emerald-600 text-white font-bold">＋</button>
+            </div>
+          </div>
+          <button type="button" onclick="app.confirmCookedModal()" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md">記録して在庫を減らす</button>
+        `;
+      },
+      confirmCookedModal() {
+        const rec = this.data.recipes.find(r => r.id === this._cookedTargetId); if (!rec) return;
+        const servNum = Math.max(1, Number(this._cookedServings) || 1);
+        const ratio = servNum / Math.max(1, this._cookedBaseServings || 1);
+        const outOfStockAlerts = [];
+
+        this._cookedIngredients.forEach(ing => {
+          if (!ing.selected) return;
+          const usedQty = this.parseQuantityInput(ing.amount) * ratio;
+          if (usedQty <= 0) return;
+          const invItem = this.data.inventory.find(i => i.name === ing.name && i.unit === ing.unit)
+            || this.data.inventory.find(i => i.name === ing.name);
+          if (invItem) {
+            const cur = Number(invItem.amount) || 0;
+            const nextVal = Math.max(0, Number((cur - usedQty).toFixed(2)));
+            invItem.amount = nextVal;
+            if (cur <= 0 || nextVal <= 0 || cur < usedQty) {
+              outOfStockAlerts.push({ name: ing.name, unit: invItem.unit || ing.unit, needAmount: this.getUnitConfig(invItem.unit || ing.unit).defaultAmount });
+            }
+          } else {
+            outOfStockAlerts.push({ name: ing.name, unit: ing.unit, needAmount: ing.amount || '1' });
+          }
+        });
+
+        rec.cookCount = (Number(rec.cookCount) || 0) + 1;
+        this.data.calendarLogs.push({
+          id: 'cal_' + Date.now(),
+          date: this._cookedDate,
+          mealTime: this._cookedMealTime,
+          recipeId: rec.id,
+          dishTitle: rec.title,
+          servings: servNum,
+          actualCost: this._cookedCost !== '' ? Number(this._cookedCost) : '',
+          adjustedIngredients: [],
+          memo: '',
+          personRatings: {},
+          arrangements: [],
+          photoIds: []
+        });
+
+        this.saveState(true);
+        this.closeCookedModal();
+        this.renderPreserveScroll();
+
+        if (outOfStockAlerts.length > 0) {
+          this.openOutOfStockAlertModal(rec.title, outOfStockAlerts);
+        } else {
+          this.showToast(`✅ ${rec.title} を記録し、在庫を更新しました`);
+        }
+      },
+      openOutOfStockAlertModal(dishTitle, items) {
+        this._pendingInventoryConfirmItems = items;
+        this.openGenericModal(`
+          <div class="p-4 border-b bg-rose-50 flex justify-between items-center">
+            <h3 class="font-extrabold text-sm text-rose-900">⚠️ 在庫切れ・残量不足アラート</h3>
+            <button type="button" onclick="app.closeGenericModal()" class="w-8 h-8 rounded-full bg-white font-bold">✕</button>
+          </div>
+          <div class="p-4 overflow-y-auto space-y-3 text-xs">
+            <p class="text-slate-700 font-bold">「${this.escapeHtml(dishTitle)}」の記録完了後、次の食材が在庫切れ（または不足）になりました：</p>
+            <div class="space-y-1.5">
+              ${items.map(it => `
+                <div class="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200 flex items-center justify-between font-bold">
+                  <span class="text-rose-950">${this.escapeHtml(it.name)}</span>
+                  <span class="text-rose-700">買い物目安: ${this.escapeHtml(this.formatQuantityLabel(it.needAmount, it.unit))}</span>
+                </div>`).join('')}
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-2">
+              <button type="button" onclick="app.closeGenericModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold">あとで</button>
+              <button type="button" onclick="app.addOutOfStockItemsToShopping()" class="py-2.5 rounded-xl bg-rose-600 text-white font-extrabold shadow-sm">🛒 買い物リストに追加</button>
+            </div>
+          </div>`);
+      },
+      addOutOfStockItemsToShopping() {
+        const items = this._pendingInventoryConfirmItems || [];
+        items.forEach(it => {
+          this.mergeIntoShoppingList(it.name, this.guessShoppingCategory(it.name), it.needAmount, it.unit);
+        });
+        this._pendingInventoryConfirmItems = [];
+        this.saveState(true);
+        this.updateHeaderBadges();
+        this.closeGenericModal();
+        this.renderPreserveScroll();
+        this.showToast(`🛒 ${items.length}件を買い物リストに追加しました`);
+      },
+
+      // カレンダー＆献立記録
+      renderCalendarTab() {
+        const [year, month] = this.calendarMonth.split('-').map(Number);
+        const firstDay = new Date(year, month - 1, 1).getDay(), daysInMonth = new Date(year, month, 0).getDate();
+        const dayLogsMap = {};
+        this.data.calendarLogs.forEach(log => { if (!dayLogsMap[log.date]) dayLogsMap[log.date] = []; dayLogsMap[log.date].push(log); });
+        let cellsHtml = '';
+        for (let i = 0; i < firstDay; i++) cellsHtml += `<div class="h-14 bg-slate-50/50 rounded-xl"></div>`;
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const logs = dayLogsMap[dateStr] || [], isSelected = this.selectedDate === dateStr;
+          cellsHtml += `<button type="button" onclick="app.selectedDate='${dateStr}'; app.renderPreserveScroll();" class="h-14 p-1 rounded-xl border flex flex-col items-center justify-between ${isSelected ? 'border-amber-500 bg-amber-50' : 'border-slate-100 bg-white'}"><span class="text-xs font-bold ${isSelected ? 'text-amber-700' : 'text-slate-700'}">${d}</span><div class="flex gap-0.5">${logs.slice(0, 4).map(() => `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>`).join('')}</div></button>`;
+        }
+        const selectedLogs = dayLogsMap[this.selectedDate] || [];
+        return `
+          <div class="space-y-4">
+            <div class="bg-white rounded-2xl p-3 border border-slate-200">
+              <div class="flex items-center justify-between mb-3">
+                <button type="button" onclick="app.changeMonth(-1)" class="px-3 py-1.5 rounded-xl bg-slate-100 font-bold text-xs">◀ 前月</button>
+                <h2 class="font-bold text-base">${year}年 ${month}月</h2>
+                <button type="button" onclick="app.changeMonth(1)" class="px-3 py-1.5 rounded-xl bg-slate-100 font-bold text-xs">次月 ▶</button>
+              </div>
+              <div class="grid grid-cols-7 text-center text-[11px] font-bold text-slate-400 mb-1"><div class="text-rose-500">日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div class="text-sky-500">土</div></div>
+              <div class="grid grid-cols-7 gap-1">${cellsHtml}</div>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-sm">🍽️ ${this.selectedDate}</h3>
+                <button type="button" onclick="app.openAddCalendarModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs">＋ 献立を記録</button>
+              </div>
+              ${selectedLogs.length === 0 ? `<p class="text-xs text-slate-400 py-3 text-center">記録はありません</p>` : selectedLogs.map(log => `
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <span class="font-bold text-xs text-slate-800 block truncate">${this.escapeHtml(log.mealTime)}：${this.escapeHtml(log.dishTitle || '')}（${log.servings || 1}人分）</span>
+                    ${log.memo ? `<span class="text-[11px] text-slate-500 block truncate">${this.escapeHtml(log.memo)}</span>` : ''}
+                  </div>
+                  <button type="button" onclick="app.deleteCalendarLog('${log.id}')" class="text-[11px] text-rose-500 font-bold shrink-0">削除</button>
+                </div>`).join('')}
+            </div>
+          </div>`;
+      },
+      changeMonth(delta) {
+        const [y, m] = this.calendarMonth.split('-').map(Number), d = new Date(y, m - 1 + delta, 1);
+        this.calendarMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; this.render();
+      },
+      deleteCalendarLog(id) {
+        this.openConfirmModal({ title: '本当に削除しますか？', message: 'この日の献立記録を削除します。', onConfirm: () => { this.data.calendarLogs = this.data.calendarLogs.filter(l => l.id !== id); this.saveState(true); this.renderPreserveScroll(); } });
+      },
+      openAddCalendarModal() {
+        const defaultRec = this.data.recipes[0];
+        this._calendarDraft = { date: this.selectedDate, mealTime: '夜', recipeId: defaultRec ? defaultRec.id : '', dishTitle: defaultRec ? defaultRec.title : '', servings: '2', actualCost: '', adjustedIngredients: [], memo: '', personRatings: {}, arrangements: [], photoIds: [] };
+        this.renderCalendarRecordModal();
+      },
+      renderCalendarRecordModal() {
+        const d = this._calendarDraft;
+        this.openGenericModal(`
+          <div class="p-4 border-b flex justify-between items-center"><h3 class="font-bold text-base">🍽️ 献立を記録</h3><button type="button" onclick="app.closeGenericModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold">✕</button></div>
+          <div class="p-4 overflow-y-auto space-y-3 text-xs">
+            <select onchange="app._calendarDraft.mealTime=this.value" class="w-full p-2.5 rounded-xl border font-bold">
+              ${MEAL_SCENE_OPTIONS.map(s => `<option value="${s}" ${d.mealTime === s ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+            <input type="text" value="${this.escapeHtml(d.dishTitle)}" oninput="app._calendarDraft.dishTitle=this.value" placeholder="料理名" class="w-full p-2.5 rounded-xl border font-bold" />
+            <input type="number" value="${this.escapeHtml(d.actualCost)}" oninput="app._calendarDraft.actualCost=this.value" placeholder="かかった費用（円・任意）" class="w-full p-2.5 rounded-xl border font-bold" />
+            <input type="text" value="${this.escapeHtml(d.memo)}" oninput="app._calendarDraft.memo=this.value" placeholder="メモ" class="w-full p-2.5 rounded-xl border" />
+            <button type="button" onclick="app.saveCalendarLog()" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">記録する</button>
+          </div>`);
+      },
+      saveCalendarLog() {
+        const d = this._calendarDraft;
+        this.data.calendarLogs.push({ id: 'cal_' + Date.now(), date: d.date, mealTime: d.mealTime, recipeId: d.recipeId || null, dishTitle: (d.dishTitle || '').trim() || '記録メニュー', servings: Number(d.servings) || 1, actualCost: d.actualCost !== '' ? Number(d.actualCost) : '', adjustedIngredients: [], memo: d.memo, personRatings: {}, arrangements: [], photoIds: [] });
+        this.saveState(true); this.closeGenericModal(); this.renderPreserveScroll(); this.showToast('カレンダーに記録しました');
+      },
+
+      // 買い物リスト（買ったものを在庫へ反映）
+      renderShoppingTab() {
+        const list = this.data.shoppingList || [];
+        const checkedCount = list.filter(i => i.checked).length;
+        return `
+          <div class="space-y-3">
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200 flex items-center justify-between gap-2">
+              <span class="font-extrabold text-sm">🛒 買い物リスト（${list.length - checkedCount}点残り）</span>
+              <div class="flex items-center gap-1.5">
+                ${checkedCount > 0 ? `<button type="button" onclick="app.moveCheckedShoppingToInventory()" class="px-2.5 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs">🧊 在庫へ（${checkedCount}）</button>` : ''}
+                <button type="button" onclick="app.toggleShoppingMode()" class="px-3 py-2 rounded-xl bg-amber-500 text-white font-bold text-xs">${this.shoppingMode ? '買い物終了' : '買い物スタート'}</button>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl p-3 border border-slate-200 space-y-2">
+              ${list.length === 0
+                ? `<p class="text-xs text-slate-400 py-4 text-center">買い物リストは空です</p>`
+                : list.map(item => `
+                  <div class="py-2 px-2 rounded-xl hover:bg-slate-50 flex items-center justify-between gap-2 text-xs">
+                    <label class="flex items-center gap-2 font-bold min-w-0 flex-1">
+                      <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="app.toggleShoppingCheck('${item.id}')" class="w-4 h-4 accent-amber-500" />
+                      <span class="${item.checked ? 'line-through text-slate-400' : 'text-slate-800'} truncate">${this.escapeHtml(item.name)}</span>
+                    </label>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="font-bold text-amber-800">${this.escapeHtml(this.formatQuantityLabel(item.amount, item.unit))}</span>
+                      <button type="button" onclick="app.deleteShoppingItem('${item.id}')" class="text-rose-500 font-bold text-[11px]">✕</button>
+                    </div>
+                  </div>`).join('')}
+            </div>
+          </div>`;
+      },
+      toggleShoppingCheck(id) {
+        const item = this.data.shoppingList.find(i => i.id === id);
+        if (item) { item.checked = !item.checked; this.saveState(!this.shoppingMode); this.renderPreserveScroll(); }
+      },
+      deleteShoppingItem(id) {
+        this.data.shoppingList = this.data.shoppingList.filter(i => i.id !== id);
+        this.saveState(!this.shoppingMode);
+        this.renderPreserveScroll();
+      },
+      moveCheckedShoppingToInventory() {
+        const checkedItems = this.data.shoppingList.filter(i => i.checked);
+        if (checkedItems.length === 0) return;
+        checkedItems.forEach(sh => {
+          const norm = this.normalizeQuantity(sh.amount, sh.unit);
+          const existing = this.data.inventory.find(i => i.name === sh.name && i.unit === norm.unit);
+          if (existing) {
+            existing.amount = Number(((Number(existing.amount) || 0) + norm.amount).toFixed(2));
+          } else {
+            this.data.inventory.push({ id: 'inv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), name: sh.name, amount: norm.amount, unit: norm.unit });
+          }
+        });
+        this.data.shoppingList = this.data.shoppingList.filter(i => !i.checked);
+        this.saveState(!this.shoppingMode);
+        this.renderPreserveScroll();
+        this.showToast(`🧊 ${checkedItems.length}点を在庫に移しました`);
+      },
+      toggleShoppingMode() {
+        this.shoppingMode = !this.shoppingMode;
+        this.updateHeaderBadges(); this.render();
+      },
+
+      // 設定画面（人別カテゴリーの名前はロック解除後のみ表示・編集できる）
+      renderSettingsTab() {
+        const s = this.data.settings;
+        const hasMasterPass = Boolean(this.getEffectiveMasterPasscode());
+        const isLockOpen = !hasMasterPass || this.passwordChangeUnlocked;
+
+        return `
+          <div class="space-y-4 text-xs min-w-0 max-w-full">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs space-y-2.5">
+              <div class="flex items-center gap-1.5 font-extrabold text-sm text-slate-800">
+                <span>💰</span><span>コスパ・費用基準の設定</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">比較基準</label>
+                  <select onchange="app.setBudgetBasis(this.value)" class="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800">
+                    <option value="perServing" ${this.getBudgetBasis() === 'perServing' ? 'selected' : ''}>1人あたり</option>
+                    <option value="total" ${this.getBudgetBasis() === 'total' ? 'selected' : ''}>1食合計</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">コスパ目安上限（円）</label>
+                  <div class="flex gap-1.5">
+                    <input id="budget-max-cost-inp" type="number" min="1" step="10" value="${this.getBudgetThreshold()}"
+                      class="w-full min-w-0 p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800" />
+                    <button type="button" onclick="app.saveBudgetThreshold()" class="px-3 rounded-xl bg-amber-500 text-white font-bold shrink-0">保存</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs space-y-3">
+              <div class="flex items-center gap-1.5 font-extrabold text-sm text-slate-800">
+                <span>🏷️</span><span>料理分類・マイカテゴリー</span>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">料理分類（カンマ区切り）</label>
+                <div class="flex gap-1.5">
+                  <input id="settings-dish-cats-inp" type="text" value="${this.escapeHtml(this.getDishCategories().join(','))}"
+                    class="flex-1 min-w-0 p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800" />
+                  <button type="button" onclick="app.saveDishCategoriesComma()" class="px-3 rounded-xl bg-amber-500 text-white font-bold shrink-0">保存</button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">マイカテゴリー（カンマ区切り）</label>
+                <div class="flex gap-1.5">
+                  <input id="settings-custom-cats-inp" type="text" value="${this.escapeHtml((s.customCategories || []).join(','))}"
+                    class="flex-1 min-w-0 p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800" />
+                  <button type="button" onclick="app.saveCustomCategoriesComma()" class="px-3 rounded-xl bg-amber-500 text-white font-bold shrink-0">保存</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 font-extrabold text-sm text-slate-800">
+                  <span>🔒</span><span>ロック・プライバシー設定（ロック保護）</span>
+                </div>
+                ${(hasMasterPass && isLockOpen) ? `
+                  <button type="button" onclick="app.lockSecurityPanel()" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold text-[10px]">🔒 ロックする</button>
+                ` : ''}
+              </div>
+              <p class="text-[11px] text-slate-500 leading-relaxed">
+                パスワード設定後は、人別カテゴリーの名前やロック変更・合言葉・解除操作にパスワード認証が必要です。
+              </p>
+
+              ${!isLockOpen ? `
+                <div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-center space-y-2.5">
+                  <p class="text-xs font-extrabold text-indigo-950">🔒 人別カテゴリーの名前・ロック設定・合言葉はパスワードで保護されています</p>
+                  <button type="button" onclick="app.requireTargetUnlock(() => app.render(), 'ロック設定の解除', 'password_change')"
+                    class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm">
+                    🔒 パスワードを入力してロック設定を開く
+                  </button>
+                </div>
+              ` : `
+                <div class="p-3 rounded-2xl bg-indigo-50/60 border border-indigo-200 space-y-1.5">
+                  <label class="block text-[11px] font-extrabold text-indigo-950">🔓 人別カテゴリーの名前（カンマ区切り・ロック中非表示）</label>
+                  <div class="flex gap-1.5">
+                    <input id="settings-person-cats-inp" type="text" value="${this.escapeHtml((s.personCategories || []).join(','))}"
+                      class="flex-1 min-w-0 p-2 rounded-xl border border-indigo-200 bg-white font-bold text-slate-800" />
+                    <button type="button" onclick="app.savePersonCategoriesComma()" class="px-3 rounded-xl bg-indigo-600 text-white font-bold shrink-0">保存</button>
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-700">パスワード・暗証番号</span>
+                    ${hasMasterPass ? `<button type="button" onclick="app.revealSecretFields.masterPasscode=!app.revealSecretFields.masterPasscode; app.render();" class="text-[11px] font-bold text-indigo-600 underline">${this.revealSecretFields.masterPasscode ? '伏字にする' : '表示する'}</button>` : ''}
+                  </div>
+                  <p class="text-[11px] text-slate-500">現在: <strong class="text-slate-800">${this.maskSecretValue(s.masterPasscode, this.revealSecretFields.masterPasscode)}</strong></p>
+                  <div class="flex gap-1.5">
+                    <input id="master-pass-inp" type="password" value="${this.escapeHtml(s.masterPasscode || '')}" placeholder="パスワードを設定（空欄で解除）"
+                      class="flex-1 min-w-0 p-2 rounded-xl border border-slate-200 bg-white font-bold" />
+                    <button type="button" onclick="app.saveMasterPasscode()" class="px-3 rounded-xl bg-slate-800 text-white font-bold shrink-0">保存</button>
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-700">パスワード忘れの合言葉</span>
+                    ${(s.recoverySecretWord || '').trim() ? `<button type="button" onclick="app.revealSecretFields.recoverySecretWord=!app.revealSecretFields.recoverySecretWord; app.render();" class="text-[11px] font-bold text-indigo-600 underline">${this.revealSecretFields.recoverySecretWord ? '伏字にする' : '表示する'}</button>` : ''}
+                  </div>
+                  <p class="text-[11px] text-slate-500">現在: <strong class="text-slate-800">${this.maskSecretValue(s.recoverySecretWord, this.revealSecretFields.recoverySecretWord)}</strong></p>
+                  <input id="recovery-q-inp" type="text" value="${this.escapeHtml(s.recoveryQuestion || '')}" placeholder="質問文" class="w-full p-2 rounded-xl border border-slate-200 bg-white" />
+                  <div class="flex gap-1.5">
+                    <input id="recovery-word-inp" type="password" value="${this.escapeHtml(s.recoverySecretWord || '')}" placeholder="合言葉を入力" class="flex-1 min-w-0 p-2 rounded-xl border border-slate-200 bg-white font-bold" />
+                    <button type="button" onclick="app.saveRecoveryWord()" class="px-3 rounded-xl bg-indigo-600 text-white font-bold shrink-0">保存</button>
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-rose-50/50 border border-rose-200 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-rose-950">記念日・イベントの合言葉</span>
+                    ${(s.annivSecretWord || '').trim() ? `<button type="button" onclick="app.revealSecretFields.annivSecretWord=!app.revealSecretFields.annivSecretWord; app.render();" class="text-[11px] font-bold text-rose-600 underline">${this.revealSecretFields.annivSecretWord ? '伏字にする' : '表示する'}</button>` : ''}
+                  </div>
+                  <p class="text-[11px] text-slate-500">現在: <strong class="text-slate-800">${this.maskSecretValue(s.annivSecretWord, this.revealSecretFields.annivSecretWord)}</strong></p>
+                  <div class="flex gap-1.5">
+                    <input id="anniv-word-inp" type="password" value="${this.escapeHtml(s.annivSecretWord || '')}" placeholder="記念日の合言葉" class="flex-1 min-w-0 p-2 rounded-xl border border-slate-200 bg-white font-bold" />
+                    <button type="button" onclick="app.saveAnnivWord()" class="px-3 rounded-xl bg-rose-600 text-white font-bold shrink-0">保存</button>
+                  </div>
+                </div>
+              `}
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-rose-200 shadow-2xs space-y-2">
+              <div class="font-extrabold text-sm text-rose-700">⚠️ データの初期化</div>
+              <p class="text-[11px] text-slate-500">登録したレシピ・在庫・買い物リスト・献立記録を初期状態に戻します（3段階認証）。</p>
+              <button type="button" onclick="app.openResetAuthModal()" class="w-full py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-extrabold text-xs">
+                全データを初期化する
+              </button>
+            </div>
+          </div>`;
+      },
+
+      lockSecurityPanel() {
+        this.passwordChangeUnlocked = false;
+        this.personUnlocked = false;
+        this.revealSecretFields = { personPasscode: false, masterPasscode: false, recoverySecretWord: false, annivSecretWord: false };
+        this.render();
+        this.showToast('🔒 ロックしました');
+      },
+      saveDishCategoriesComma() {
+        const raw = (document.getElementById('settings-dish-cats-inp')?.value || '').split(',').map(s => s.trim()).filter(Boolean);
+        this.data.settings.dishCategories = raw.length > 0 ? raw : [...DEFAULT_DISH_CATEGORIES];
+        this.saveState(true); this.render(); this.showToast('料理分類を保存しました');
+      },
+      saveCustomCategoriesComma() {
+        const raw = (document.getElementById('settings-custom-cats-inp')?.value || '').split(',').map(s => s.trim()).filter(Boolean);
+        this.data.settings.customCategories = raw;
+        this.saveState(true); this.render(); this.showToast('マイカテゴリーを保存しました');
+      },
+      savePersonCategoriesComma() {
+        const raw = (document.getElementById('settings-person-cats-inp')?.value || '').split(',').map(s => s.trim()).filter(Boolean);
+        this.data.settings.personCategories = raw.length > 0 ? raw : ['家族1', '家族2', '家族みんな'];
+        this.saveState(true); this.render(); this.showToast('人別カテゴリーの名前を保存しました');
+      },
+      saveMasterPasscode() {
+        const val = (document.getElementById('master-pass-inp')?.value || '').trim();
+        this.data.settings.masterPasscode = val;
+        this.data.settings.personPasscode = val;
+        this.passwordChangeUnlocked = !Boolean(val);
+        this.personUnlocked = !Boolean(val);
+        this.revealSecretFields.masterPasscode = false;
+        this.saveState(true); this.render();
+        this.showToast(val ? 'パスワードを保存しました' : 'パスワードを解除しました');
+      },
+      saveRecoveryWord() {
+        const q = (document.getElementById('recovery-q-inp')?.value || '').trim() || '合言葉を入力してください';
+        const w = (document.getElementById('recovery-word-inp')?.value || '').trim();
+        this.data.settings.recoveryQuestion = q;
+        this.data.settings.recoverySecretWord = w;
+        this.revealSecretFields.recoverySecretWord = false;
+        this.saveState(true); this.render();
+        this.showToast(w ? '合言葉を保存しました' : '合言葉を解除しました');
+      },
+      saveAnnivWord() {
+        const w = (document.getElementById('anniv-word-inp')?.value || '').trim();
+        this.data.settings.annivSecretWord = w;
+        this.annivUnlocked = !Boolean(w);
+        this.revealSecretFields.annivSecretWord = false;
+        this.saveState(true); this.render();
+        this.showToast(w ? '記念日の合言葉を保存しました' : '記念日の合言葉を解除しました');
+      },
+      setBudgetBasis(basis) {
+        this.data.settings.budgetBasis = basis === 'total' ? 'total' : 'perServing';
+        this.saveState(true); this.render();
+      },
+      saveBudgetThreshold() {
+        const val = Number(document.getElementById('budget-max-cost-inp')?.value || 600);
+        if (!val || isNaN(val) || val <= 0) return this.showToast('⚠️ 1以上の金額を入力してください');
+        this.data.settings.budgetMaxCost = Math.round(val);
+        this.saveState(true); this.render();
+        this.showToast(`コスパ目安上限を${this.data.settings.budgetMaxCost}円に設定しました`);
+      },
+      openGenericModal(innerHtml) {
+        document.getElementById('generic-modal-body').innerHTML = innerHtml;
+        document.getElementById('generic-modal').classList.remove('hidden');
+      },
+      closeGenericModal() {
+        document.getElementById('generic-modal')?.classList.add('hidden');
+      }
+    };
+
+    document.getElementById('confirm-ok-btn')?.addEventListener('click', () => {
+      const cb = app._confirmCallback; app.closeConfirmModal(); if (cb) cb();
+    });
+    window.addEventListener('DOMContentLoaded', () => { app.init(); });
+  </script>
+</body>
+</html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
