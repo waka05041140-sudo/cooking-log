@@ -3578,7 +3578,33 @@
         this.renderPreserveScroll();
       },
 
+      inventoryPlanTabs() {
+        return `<div class="grid grid-cols-2 gap-2 bg-slate-100 rounded-2xl p-1 text-xs font-bold">${[['stock','在庫一覧'],['plan','使用予定・不足']].map(([v,t])=>`<button class="rounded-xl p-2 ${ (this._inventoryTab||'stock')===v?'bg-white text-emerald-700 shadow-sm':'text-slate-500'}" onclick="app._inventoryTab='${v}';app.renderPreserveScroll()">${t}</button>`).join('')}</div>`;
+      },
+      inventoryPlanGroups() {
+        const today=this.localDay(), end=new Date(today+'T12:00:00');end.setDate(end.getDate()+this.planConfig().days-1);
+        const groups=[];
+        for(const r of this.planNeeds()) {
+          if(!r.need)continue;
+          if(this._invPlanPeriod==='today'&&r.date>today)continue;
+          if((this._invPlanPeriod||'custom')==='custom'&&r.date>this.localDay(end))continue;
+          let g=groups.find(g=>this.sameIngredient(g.name,r.name)&&g.unit===r.unit);
+          if(!g){g={name:r.name,unit:r.unit,rows:[]};groups.push(g);}
+          g.rows.push(r);
+        }
+        return groups.map(g=>{g.stock=this.data.inventory.filter(i=>this.sameIngredient(i.name,g.name)).reduce((a,i)=>a+(this.convertBetweenUnits(g.name,Math.max(0,Number(i.amount)||0),i.unit,g.unit)||0),0);g.need=g.rows.reduce((a,r)=>a+r.need,0);g.shortage=g.rows.reduce((a,r)=>a+r.shortage,0);return g;});
+      },
+      renderInventoryPlans(showBack) {
+        const e=v=>this.escapeHtml(String(v)), q=(n,u)=>e(this.formatQuantityLabel(Number(n.toFixed(6)),u));
+        const groups=this.inventoryPlanGroups().filter(g=>(!this._invPlanOnly||g.shortage>0.000001)&&(!this._invPlanSearch||g.name.toLowerCase().includes(this._invPlanSearch.toLowerCase())));
+        return `<div class="space-y-2 min-w-0">${showBack&&this.subView?'<button class="p-2 rounded-xl bg-white border text-xs" onclick="app.subView=null;app.render()">← 戻る</button>':''}${this.inventoryPlanTabs()}<div class="grid grid-cols-3 gap-1 text-xs font-bold">${[['today','今日'],['custom',this.planConfig().days+'日以内'],['all','すべて']].map(([v,t])=>`<button class="rounded-xl p-2 ${(this._invPlanPeriod||'custom')===v?'bg-emerald-600 text-white':'bg-white border border-slate-200'}" onclick="app._invPlanPeriod='${v}';app.renderPreserveScroll()">${t}</button>`).join('')}</div><div class="flex gap-2"><input id="inv-plan-search" class="min-w-0 flex-1 border border-slate-200 rounded-xl p-2 text-xs" placeholder="材料名で検索" value="${e(this._invPlanSearch||'')}" onkeydown="if(event.key==='Enter'){app._invPlanSearch=this.value;app.renderPreserveScroll()}"><button class="bg-sky-600 text-white rounded-xl px-3 text-xs font-bold" onclick="app._invPlanSearch=document.getElementById('inv-plan-search').value;app.renderPreserveScroll()">検索</button></div><label class="flex items-center gap-2 text-xs"><input type="checkbox" ${this._invPlanOnly?'checked':''} onchange="app._invPlanOnly=this.checked;app.renderPreserveScroll()">不足する材料のみ表示</label><p class="text-[10px] text-slate-500">🟢 在庫で足りる量　🔴 不足量　過去の未確定予定も含む</p>${groups.map(g=>{const days={};for(const r of g.rows){const d=days[r.date]||(days[r.date]={need:0,shortage:0});d.need+=r.need;d.shortage+=r.shortage;}return `<div class="bg-white border border-slate-200 rounded-2xl p-2.5 space-y-1"><div class="flex justify-between gap-2 text-xs"><b>${e(g.name)}</b><span class="text-slate-500">在庫 ${q(g.stock,g.unit)}</span></div>${Object.entries(days).map(([date,d])=>`<div class="flex items-center gap-2 text-[10px]"><span class="w-10 shrink-0">${e(date.slice(5).replace('-','/'))}</span><div class="flex-1 h-2 rounded-full bg-rose-300 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.max(0,Math.min(100,100*(d.need-d.shortage)/d.need))}%"></div></div><span class="shrink-0">${q(d.need,g.unit)}</span></div>`).join('')}<div class="flex justify-between text-xs"><span class="text-slate-500">必要 ${q(g.need,g.unit)}</span><b class="${g.shortage>0.000001?'text-rose-600':'text-emerald-600'}">${g.shortage>0.000001?'不足 '+q(g.shortage,g.unit):'✓ 足りる'}</b></div><details class="text-[10px] text-slate-500"><summary>献立の内訳</summary>${g.rows.map(r=>`<div>${e(r.date)} ${e(r.title)}：${q(r.need,g.unit)}（不足 ${q(r.shortage,g.unit)}）</div>`).join('')}</details></div>`;}).join('')||'<p class="text-center text-xs text-slate-400 py-4">該当する材料はありません</p>'}</div>`;
+      },
+      openCalendarEntryChoice() {
+        if(this.selectedDate>this.localDay())return this.openMealPlan();
+        this.openGenericModal(`<div class="p-4 space-y-3"><h3 class="font-bold">どちらを登録しますか？</h3><button class="w-full bg-emerald-600 text-white rounded-xl p-3 font-bold" onclick="app.openAddCalendarModal()">✓ 作った</button><button class="w-full bg-sky-100 text-sky-800 rounded-xl p-3 font-bold" onclick="app.openMealPlan()">📅 作る予定</button><button class="w-full bg-slate-100 rounded-xl p-2" onclick="app.closeGenericModal()">キャンセル</button></div>`);
+      },
       renderInventoryView(showBack = false) {
+        if(this._inventoryTab==='plan')return this.renderInventoryPlans(showBack);
         const f = this.invFilters;
         const recipeIngSet = new Set();
         this.data.recipes.forEach(r => (r.ingredients || []).forEach(i => recipeIngSet.add(i.name)));
@@ -3598,6 +3624,7 @@
 
         return `
           <div class="space-y-3 min-w-0 max-w-full">
+            ${this.inventoryPlanTabs()}
             <div class="flex items-center justify-between gap-2 min-w-0">
               <div class="flex items-center gap-2 min-w-0">
                 ${showBack && this.subView ? `<button type="button" onclick="app.subView=null; app.render();" class="p-2 rounded-xl bg-white border border-slate-200 text-xs font-bold shrink-0">← 戻る</button>` : ''}
@@ -4102,12 +4129,8 @@
             <div class="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-3 min-w-0">
               <div class="flex items-center justify-between gap-2">
                 <h3 class="font-bold text-sm text-slate-800 truncate">🍽️ ${this.selectedDate}</h3>
-                ${this.selectedDate<=this.localDay()?`<button type="button" onclick="app.openAddCalendarModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs active:scale-95 transition shrink-0">
-                  ＋ 作った記録
-                </button>`:''}
+                <button type="button" onclick="app.openCalendarEntryChoice()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs shrink-0">＋ 献立を登録</button>
               </div>
-
-              <button class="w-full bg-sky-100 text-sky-800 rounded-xl p-2 font-bold text-xs" onclick="app.openMealPlan()">＋ 作る予定</button>
               ${this.getMealPlans().filter(p=>p.date===this.selectedDate).map(p=>this.renderPlanCard(p)).join('')}
               ${selectedLogs.length === 0 ? (this.getMealPlans().some(p=>p.date===this.selectedDate)?'':`<p class="text-xs text-slate-400 py-3 text-center">記録はありません</p>`) : selectedLogs.map(log => {
                 const rec = log.recipeId ? this.data.recipes.find(r => r.id === log.recipeId) : null;
@@ -5263,7 +5286,7 @@
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 12</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 13</span></h2>
 
             ${this.renderPlanSettings()}
             <!-- 3. 料理カテゴリー追加・編集 -->
