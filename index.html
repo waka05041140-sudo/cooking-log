@@ -5365,7 +5365,7 @@
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 24</span></h2>${this._failedSaveSnapshot?'<button class="bg-amber-100 p-2 rounded-xl" onclick="app.exportFailedSave()">保存失敗データを退避</button>':''}
+            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 25</span></h2>${this._failedSaveSnapshot?'<button class="bg-amber-100 p-2 rounded-xl" onclick="app.exportFailedSave()">保存失敗データを退避</button>':''}
 
             ${this.renderPlanSettings()}
             ${this.renderMasterSettings()}
@@ -6651,7 +6651,7 @@
             ` : ''}
 
             <!-- 人別カテゴリー・評価（5段階 / 10段階対応） -->
-            ${showPersonSection ? `
+            ${!this.data.settings.hidePersonCategory && (this.data.settings.personCategories || []).length > 0 ? (showPersonSection ? `
               <details class="p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200" ${this._recipePersonSectionOpen ? 'open' : ''}>
                 <summary class="font-extrabold text-indigo-950 cursor-pointer" onclick="app._recipePersonSectionOpen=!this.parentElement.open">👤 人別カテゴリー・評価（${maxScale}段階）</summary>
                 <div class="mt-3 space-y-2.5">
@@ -6694,7 +6694,7 @@
                 </div>
                 </div>
               </details>
-            ` : ''}
+            ` : `<button type="button" class="w-full text-left p-3 rounded-2xl bg-indigo-50 border border-indigo-200 font-extrabold text-indigo-950" onclick="app.requirePersonUnlock(()=>{app._recipePersonSectionOpen=true;app.renderRecipeFormModal();})">▸ 👤 人別カテゴリー・評価（${maxScale}段階） 🔒</button>`) : ''}
 
             <!-- 材料リスト -->
             <div class="space-y-2">
