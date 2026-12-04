@@ -391,7 +391,7 @@
         <form onsubmit="app.submitPasscode(event)" class="space-y-4">
           <input type="text" name="username" value="ouchi-recipe-lock" autocomplete="username" class="hidden" readonly />
           <div class="relative">
-            <input id="passcode-input" type="password" autocomplete="current-password" placeholder="暗証番号・パスワードを入力"
+            <input id="passcode-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="暗証番号・パスワードを入力"
               class="w-full text-center text-base font-bold py-3 px-10 rounded-2xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none bg-slate-50" />
             <button type="button" onclick="app.togglePasscodeModalVisibility()" title="表示切替"
               class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-sm font-bold px-1">
@@ -909,7 +909,7 @@
 
       isSecurityLocked() {
         const pw = this.getUnifiedPasscode();
-        return Boolean(pw) && !this.securityUnlocked;
+        return Boolean(this.data.settings.securitySetupDone && pw) && !this.securityUnlocked;
       },
 
       isPersonCategoryUnlocked() {
@@ -2067,7 +2067,7 @@
       requireSecurityUnlock(callback, title = 'セキュリティロック解除') {
         this._passcodeKind = 'settings';
         const pw = this.getUnifiedPasscode();
-        if (!pw || this.securityUnlocked) {
+        if (!this.data.settings.securitySetupDone || !pw || this.securityUnlocked) {
           this.securityUnlocked = true;
           callback();
           return;
@@ -2120,7 +2120,7 @@
 
       submitPasscode(e) {
         e.preventDefault();
-        const val = document.getElementById('passcode-input').value;
+        const val = document.getElementById('passcode-input').value.trim();
         const expected = this._passcodeKind === 'person' ? this.data.settings.personPasscode : this.getUnifiedPasscode();
         if (expected && val === expected) {
           if (this._passcodeKind === 'person') this.personUnlocked = true; else this.securityUnlocked = true;
@@ -2341,10 +2341,7 @@
           this.scrollWheelToValue('wheel-dec', decPart);
           if (showUnit) this.scrollWheelToValue('wheel-unit', unitName);
           this.updateDrumPreview();
-          if (directInp) {
-            directInp.focus();
-            directInp.select();
-          }
+
         });
       },
 
@@ -4362,7 +4359,7 @@
       setCalendarDraftServings(nextServings) {
         const d = this._calendarDraft;
         if (!d) return;
-        const nextS = Math.max(1, Math.min(MAX_SERVINGS, Number(nextServings) || 1));
+        const nextS = Math.max(1, Math.min(MAX_SERVINGS, Math.floor(Number(nextServings) || 1)));
         const prevS = Math.max(1, Number(d.servings) || 1);
         const ratio = nextS / prevS;
         d.servings = String(nextS);
@@ -4511,7 +4508,7 @@
               <div class="flex items-center gap-1.5">
                 <button type="button" onclick="app.setCalendarDraftServings(${curServings - 1})"
                   class="w-8 h-8 rounded-xl bg-white border border-amber-300 text-amber-800 font-extrabold text-base active:scale-95">−</button>
-                <span class="px-2.5 py-1 rounded-xl bg-amber-500 text-white font-extrabold text-xs min-w-[4.2rem] text-center">${curServings}人分</span>
+                <input type="number" min="1" step="1" value="${curServings}" onchange="app.setCalendarDraftServings(this.value)" class="w-16 border rounded-xl p-1 text-center">人分
                 <button type="button" onclick="app.setCalendarDraftServings(${curServings + 1})"
                   class="w-8 h-8 rounded-xl bg-white border border-amber-300 text-amber-800 font-extrabold text-base active:scale-95">＋</button>
               </div>
@@ -5964,7 +5961,7 @@
       },
 
       setCookedServings(nextServings) {
-        const nextS = Math.max(1, Math.min(MAX_SERVINGS, Number(nextServings) || 1));
+        const nextS = Math.max(1, Math.min(MAX_SERVINGS, Math.floor(Number(nextServings) || 1)));
         const rec = this.data.recipes.find(r => r.id === this._cookedTargetId);
         const baseS = Math.max(1, Number(rec && rec.servings) || this._cookedBaseServings || 1);
         this._cookedServings = String(nextS);
@@ -6049,9 +6046,7 @@
                 class="w-9 h-9 rounded-xl bg-white border-2 border-amber-300 disabled:opacity-35 text-amber-800 font-extrabold text-lg flex items-center justify-center active:scale-95">
                 −
               </button>
-              <span class="px-3 py-1.5 rounded-xl bg-amber-500 text-white font-extrabold text-sm min-w-[4.5rem] text-center shadow-2xs">
-                ${curServings}人分
-              </span>
+              <input type="number" min="1" step="1" value="${curServings}" onchange="app.setCookedServings(this.value)" class="w-16 border rounded-xl p-1 text-center">人分
               <button type="button" onclick="app.changeCookedServingsStep(1)" ${curServings >= MAX_SERVINGS ? 'disabled' : ''}
                 class="w-9 h-9 rounded-xl bg-white border-2 border-amber-300 disabled:opacity-35 text-amber-800 font-extrabold text-lg flex items-center justify-center active:scale-95">
                 ＋
@@ -6166,7 +6161,7 @@
         }
         return {need, amount:String(Math.max(0,Number((d.fullAmount?need:shortage).toFixed(6))))};
       },
-      editShoppingDraftQty(i) {const r=this._addShopDraft.rows[i];const suggestion=r.original!==undefined?this.shoppingDraftSuggestion(r):null;this.openDrumPicker({title:r.name+' の購入量',initialAmount:r.manual||!suggestion?r.amount:suggestion.amount,initialUnit:r.unit,showUnit:false,onConfirm:(n,u)=>{r.amount=String(n);r.unit=u;r.manual=true;this.renderAddRecipeToShoppingModal();}});},
+      editShoppingDraftQty(i) {const r=this._addShopDraft.rows[i];const suggestion=r.original!==undefined?this.shoppingDraftSuggestion(r):null;this.openDrumPicker({title:r.name+' の購入量',initialAmount:r.manual||!suggestion?r.amount:suggestion.amount,initialUnit:r.unit,showUnit:true,onConfirm:(n,u)=>{r.amount=String(n);r.unit=u;r.manual=true;this.renderAddRecipeToShoppingModal();}});},
       renderAddRecipeToShoppingModal() {
         const scroll=document.getElementById('shopping-draft-scroll');const top=scroll?scroll.scrollTop:0;
         const d=this._addShopDraft, e=v=>this.escapeHtml(String(v??''));
@@ -6174,7 +6169,7 @@
         this.openGenericModal(`
           <div class="p-4 border-b flex justify-between"><h3 class="font-bold">🛒 ${e(d.title)}</h3><button onclick="app.closeGenericModal()">✕</button></div>
           <div id="shopping-draft-scroll" class="p-4 overflow-y-auto space-y-3 text-sm">
-          ${d.base ? `<label>何人分 <input type="number" min="1" step="1" value="${d.servings}" class="border rounded w-20" onchange="app.changeShoppingDraftServings(this.value)"> 人分</label>`:''}
+          ${d.base ? `<label>何人分 <button type="button" onclick="app.changeShoppingDraftServings(Math.max(1,app._addShopDraft.servings-1))">−</button> <input type="number" min="1" step="1" value="${d.servings}" class="border rounded w-20" onchange="app.changeShoppingDraftServings(this.value)"> <button type="button" onclick="app.changeShoppingDraftServings(Number(app._addShopDraft.servings)+1)">＋</button> 人分</label>`:''}
           ${d.rows.map((r,i)=>{const suggestion=r.original!==undefined?this.shoppingDraftSuggestion(r):null; const stocks=this.data.inventory.filter(x=>x.name.trim()===r.name.trim()); return `<div class="border rounded-xl p-2 space-y-1"><label class="flex gap-2 items-center"><input type="checkbox" ${r.selected?'checked':''} onchange="app._addShopDraft.rows[${i}].selected=this.checked;app.renderAddRecipeToShoppingModal()"> <b>${e(r.name)}</b></label><div class="text-xs text-slate-600">在庫：${stocks.length?stocks.map(x=>e(this.formatQuantityLabel(x.amount,x.unit))).join(' / '):'未登録'} ${suggestion?' / 必要：'+e(this.formatQuantityLabel(suggestion.need,r.unit)):''}</div><label>購入量 <button type="button" class="border rounded-xl p-2 bg-amber-50" onclick="app.editShoppingDraftQty(${i})">${e(r.manual || !suggestion ? r.amount : suggestion.amount)} ${e(r.unit)} ▾</button></label></div>`}).join('')}
           <div class="border rounded-xl p-2 space-y-2"><select id="draft-known" class="border rounded w-full" onchange="if(this.value!==''){app.addShoppingDraftKnown(Number(this.value))}"><option value="">登録済み材料から追加</option>${known.map((k,i)=>`<option value="${i}">${e(k.name)}</option>`).join('')}</select><input id="draft-free-name" placeholder="自由入力の食材名" class="border rounded w-full p-1"><select id="draft-free-unit" class="border rounded">${this.data.settings.units.map(u=>`<option>${e(u)}</option>`).join('')}</select><button class="bg-slate-100 rounded p-2" onclick="app.addShoppingDraftFree()">追加</button></div>
           <button class="w-full bg-amber-500 text-white rounded-xl p-3 font-bold" onclick="app.commitAddRecipeToShopping()">選択した材料を買い物リストへ追加</button></div>`);
@@ -6188,12 +6183,12 @@
       },
       addShoppingDraftKnown(i) {
         const k=this.getAllKnownIngredients()[i]; if(!k)return;
-        this._addShopDraft.rows.push({...k,manual:true,selected:true}); this.renderAddRecipeToShoppingModal();
+        this.openDrumPicker({title:k.name+' の購入量',initialAmount:k.amount,initialUnit:k.unit,showUnit:true,onConfirm:(n,u)=>{this._addShopDraft.rows.push({...k,amount:String(n),unit:u,manual:true,selected:true});this.renderAddRecipeToShoppingModal();}});
       },
       addShoppingDraftFree() {
         const name=document.getElementById('draft-free-name').value.trim(), unit=document.getElementById('draft-free-unit').value;
         if(!name)return;
-        this._addShopDraft.rows.push({name,unit,amount:this.getUnitConfig(unit).defaultAmount,manual:true,selected:true}); this.renderAddRecipeToShoppingModal();
+        this.openDrumPicker({title:name+' の購入量',initialAmount:this.getUnitConfig(unit).defaultAmount,initialUnit:unit,showUnit:true,onConfirm:(n,u)=>{this._addShopDraft.rows.push({name,unit:u,amount:String(n),manual:true,selected:true});this.renderAddRecipeToShoppingModal();}});
       },
       commitAddRecipeToShopping() {
         const d=this._addShopDraft;
@@ -6335,8 +6330,8 @@
               </div>
               <div>
                 <label class="font-bold text-slate-600 block mb-1">何人分</label>
-                <input type="number" min="1" max="20" value="${d.servings || 2}" oninput="app._draftRecipe.servings=Math.max(1, Number(this.value)||1)"
-                  class="w-full p-2 rounded-xl border border-slate-200 bg-slate-50 font-bold" />
+                <button type="button" onclick="this.nextElementSibling.stepDown();this.nextElementSibling.dispatchEvent(new Event('input'))">−</button><input type="number" min="1" max="20" value="${d.servings || 2}" oninput="app._draftRecipe.servings=Math.max(1, Math.floor(Number(this.value)||1))"
+                  class="w-20 p-2 rounded-xl border border-slate-200 bg-slate-50 font-bold" /><button type="button" onclick="this.previousElementSibling.stepUp();this.previousElementSibling.dispatchEvent(new Event('input'))">＋</button>
               </div>
               <div>
                 <label class="font-bold text-slate-600 block mb-1">目安費用（円）</label>
