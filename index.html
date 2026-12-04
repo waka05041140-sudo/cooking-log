@@ -445,7 +445,7 @@
   </div>
 
   <!-- 料理中モードモーダル -->
-  <div id="cooking-mode-modal" class="hidden fixed inset-0 z-[70] bg-amber-50/98 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+  <div id="cooking-mode-modal" class="hidden fixed inset-0 z-[80] bg-amber-50/98 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
     <div id="cooking-mode-card" class="bg-white w-full max-w-xl max-h-[90vh] rounded-3xl border-2 border-amber-300 shadow-2xl flex flex-col overflow-hidden my-auto"></div>
   </div>
 
@@ -725,7 +725,8 @@
       selectedDate: new Date().toISOString().slice(0, 10),
 
       // 統合セキュリティロック状態
-      securityUnlocked: true,
+      securityUnlocked: false,
+      personUnlocked: false,
       annivUnlocked: true,
       revealSecretFields: {
         securityPasscode: false,
@@ -821,7 +822,9 @@
           personUseLock: true,
           personRatingScale: 5,
           annivQuestion: '記念日の合言葉は？',
-          annivSecretWord: ''
+          annivSecretWord: '',
+          annivUseLock: true,
+          securitySetupDone: false
         }
       },
 
@@ -901,7 +904,7 @@
       // 統合ロック番号（1つの暗証番号で全体を保護）
       getUnifiedPasscode() {
         const s = this.data.settings;
-        return (s.masterPasscode || s.personPasscode || '').trim();
+        return (s.masterPasscode || '').trim();
       },
 
       isSecurityLocked() {
@@ -912,7 +915,7 @@
       isPersonCategoryUnlocked() {
         if (this.data.settings.hidePersonCategory) return false;
         if (this.data.settings.personUseLock === false) return true;
-        return !this.isSecurityLocked();
+        return this.personUnlocked || !this.data.settings.personPasscode;
       },
 
       lockSecurity() {
@@ -920,7 +923,7 @@
           this.securityUnlocked = false;
         }
         if ((this.data.settings.annivSecretWord || '').trim()) {
-          this.annivUnlocked = false;
+          this.annivUnlocked = this.data.settings.annivUseLock === false;
         }
         this.revealSecretFields = {
           securityPasscode: false,
@@ -955,6 +958,13 @@
 
         const num = parseFloat(str);
         return isNaN(num) ? 0 : num;
+      },
+
+      parseConfirmedQuantity(raw) {
+        if(typeof raw==='number') return Number.isFinite(raw)&&raw>=0?raw:NaN;
+        const v=String(raw??'').trim().replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0)).replace(/．/g,'.').replace(/／/g,'/');
+        if(!/^(?:\d+(?:\.\d+)?|\.\d+|(?:\d+\s+)?\d+\s*\/\s*[1-9]\d*)$/.test(v))return NaN;
+        const n=this.parseQuantityInput(v);return Number.isFinite(n)&&n>=0?n:NaN;
       },
 
       showToast(msg) {
@@ -1247,63 +1257,59 @@
         return { amount: Number(val.toFixed(2)), unit };
       },
 
-      convertIngredientForShopping(name, amount, unit) {
-        const cleanName = (name || '').trim();
-        let num = this.parseQuantityInput(amount);
-        if (num <= 0) num = 1;
-        let curUnit = unit || (this.data.settings.units[0] || '個');
-
-        const rules = this.data.settings.unitConversions || [];
-        const specificRule = rules.find(r =>
-          r.ingredient && r.ingredient.trim() === cleanName && r.fromUnit === curUnit
-        );
-        const generalRule = rules.find(r =>
-          (!r.ingredient || r.ingredient.trim() === '') && r.fromUnit === curUnit
-        );
-        const rule = specificRule || generalRule;
-
-        if (rule && Number(rule.factor) > 0) {
-          num = Number((num * Number(rule.factor)).toFixed(3));
-          curUnit = rule.toUnit;
-        }
-
-        const isMilkLike = ['牛乳', '低脂肪乳', '無調整豆乳', '調製豆乳', '豆乳'].some(k => cleanName.includes(k));
-        if (isMilkLike) {
-          const mlVal = curUnit === 'L' ? num * 1000 : (curUnit === 'ml' ? num : null);
-          if (mlVal !== null) {
-            const packSizes = [180, 200, 500, 750, 900, 1000];
-            if (mlVal <= 1000) {
-              const picked = packSizes.find(sz => sz >= mlVal) || 1000;
-              return { amount: String(picked), unit: 'ml' };
-            } else {
-              const packs = Math.ceil(mlVal / 1000);
-              return { amount: String(packs), unit: 'L' };
-            }
+      convertBetweenUnits(name, amount, from, to) {
+        if (from === to) return Number(amount);
+        const rules = (this.data.settings.unitConversions || []).filter(r => Number.isFinite(Number(r.factor)) && Number(r.factor)>0);
+        const specific = rules.filter(r => (r.ingredient||'').trim() === name.trim());
+        const general = rules.filter(r => !(r.ingredient||'').trim() && !specific.some(x=>(x.fromUnit===r.fromUnit && x.toUnit===r.toUnit)||(x.fromUnit===r.toUnit && x.toUnit===r.fromUnit)));
+        const queue = [[from, Number(amount)]], seen = new Set([from]);
+        while(queue.length) {
+          const [u,v] = queue.shift();
+          for(const r of [...specific,...general]) {
+            const next = r.fromUnit===u ? [r.toUnit,v*Number(r.factor)] : r.toUnit===u ? [r.fromUnit,v/Number(r.factor)] : null;
+            if(!next || seen.has(next[0])) continue;
+            if(next[0]===to) return next[1];
+            seen.add(next[0]); queue.push(next);
           }
         }
+        return null;
+      },
 
-        const vegWeights = {
-          '玉ねぎ': 200, 'たまねぎ': 200,
-          'じゃがいも': 150,
-          'にんじん': 150, '人参': 150,
-          'トマト': 150,
-          'ピーマン': 35,
-          'なす': 80, 'ナス': 80,
-          'きゅうり': 100,
-          '大根': 1000,
-          'キャベツ': 1000,
-          '白菜': 1500
-        };
-        const matchedVegKey = Object.keys(vegWeights).find(k => cleanName.includes(k));
-        if (matchedVegKey && curUnit === 'g') {
-          const approxCount = num / vegWeights[matchedVegKey];
-          return { amount: String(Math.max(1, Math.ceil(approxCount - 1e-9))), unit: '個' };
+      groupSameNames(items) {
+        const groups = new Map();
+        for (const item of items) {
+          const name = item.name.trim();
+          if (!groups.has(name)) groups.set(name, []);
+          groups.get(name).push(item);
         }
-        if (['個', '玉', '本', '束'].includes(curUnit)) {
-          return { amount: String(Math.max(1, Math.ceil(num - 1e-9))), unit: curUnit };
-        }
+        return [...groups.values()].flat();
+      },
 
-        return { amount: String(Number(num.toFixed(2))), unit: curUnit };
+      addWithDuplicateConfirmation(list, entry, inventory=false) {
+        const allMatches=list.filter(x=>x.name.trim()===entry.name.trim());
+        const matches=allMatches.filter(x=>inventory || !x.checked);
+        if(!inventory && allMatches.length && !matches.length) window.alert(`${entry.name}：購入済みの同名食材があるため、未購入の食材として別登録します。`);
+        for(const x of matches) {
+          const converted=this.convertBetweenUnits(entry.name,this.parseQuantityInput(entry.amount),entry.unit,x.unit);
+          if(converted===null) continue;
+          const total=Number((this.parseQuantityInput(x.amount)+converted).toFixed(6));
+          if(window.confirm(`${entry.name}：既存 ${this.formatQuantityLabel(x.amount,x.unit)} ＋ 追加 ${this.formatQuantityLabel(entry.amount,entry.unit)}\n換算後の合計：${this.formatQuantityLabel(total,x.unit)}\n合算しますか？ キャンセルで次の候補または別登録へ進みます。`)) {
+            let value;
+            while (true) {
+              const raw=window.prompt('合算後の数量を確認・変更してください',String(total));
+              if(raw===null) { value=undefined; break; }
+              const normalized=raw.trim().replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0)).replace(/．/g,'.').replace(/／/g,'/');
+              value=this.parseQuantityInput(normalized);
+              if (/^(?:\d+(?:\.\d+)?|\.\d+|(?:\d+\s+)?\d+\s*\/\s*[1-9]\d*)$/.test(normalized) && Number.isFinite(value) && value>=0) break;
+              value=undefined; window.alert('正しい数量を入力してください');
+            }
+            if(value===undefined) continue;
+            x.amount=inventory?value:String(value); return;
+          }
+        }
+        if(matches.length && !matches.some(x=>this.convertBetweenUnits(entry.name,this.parseQuantityInput(entry.amount),entry.unit,x.unit)!==null)) window.alert(`${entry.name}：同名の食材がありますが、対応する単位変換ルールがないため別登録します。`);
+        const last=allMatches.length?list.lastIndexOf(allMatches[allMatches.length-1]):-1;
+        if(last>=0) list.splice(last+1,0,entry); else list.push(entry);
       },
 
       getInventoryStockForIngredient(name, unit) {
@@ -1313,7 +1319,7 @@
         if (exact) {
           return { amount: Number(exact.amount) || 0, unit: exact.unit, item: exact };
         }
-        const anyMatch = this.data.inventory.find(i => i.name === cleanName && (Number(i.amount) || 0) > 0);
+        const anyMatch = this.data.inventory.find(i => i.name === cleanName);
         if (anyMatch) {
           return { amount: Number(anyMatch.amount) || 0, unit: anyMatch.unit, item: anyMatch };
         }
@@ -1339,28 +1345,10 @@
         if (!cleanName) return;
         const addValRaw = this.parseQuantityInput(amountStr);
         if (addValRaw <= 0) return;
-        const converted = this.convertIngredientForShopping(cleanName, amountStr, unit);
-        const addVal = this.parseQuantityInput(converted.amount) || 0;
-        if (addVal <= 0) return;
-
-        const existing = this.data.shoppingList.find(
-          item => !item.checked && item.name === cleanName && item.unit === converted.unit
-        );
-
-        if (existing) {
-          const curVal = this.parseQuantityInput(existing.amount) || 0;
-          existing.amount = String(Number((curVal + addVal).toFixed(2)));
-        } else {
-          this.data.shoppingList.push({
-            id: 'shop_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-            name: cleanName,
-            category: category || this.guessShoppingCategory(cleanName),
-            amount: converted.amount,
-            unit: converted.unit,
-            checked: false,
-            manualEdited: false
-          });
-        }
+        this.addWithDuplicateConfirmation(this.data.shoppingList, {
+          id:'shop_'+Date.now()+'_'+Math.random().toString(36).slice(2,8), name:cleanName,
+          category:category||this.guessShoppingCategory(cleanName), amount:String(amountStr), unit, checked:false, manualEdited:false
+        });
       },
 
       getSortedInventory(list = this.data.inventory) {
@@ -1369,8 +1357,8 @@
         cats.forEach((c, i) => { orderMap[c] = i; });
 
         return [...(list || [])].sort((a, b) => {
-          const aZero = Number(a.amount) <= 0 ? 0 : 1;
-          const bZero = Number(b.amount) <= 0 ? 0 : 1;
+          const aZero = list.some(x=>x.name===a.name && Number(x.amount)<=0) ? 0 : 1;
+          const bZero = list.some(x=>x.name===b.name && Number(x.amount)<=0) ? 0 : 1;
           if (aZero !== bZero) return aZero - bZero;
 
           const na = a.name || '';
@@ -1473,8 +1461,9 @@
                     ? Number(parsed.settings.budgetMaxCost)
                     : 600,
                   budgetBasis: (parsed.settings && parsed.settings.budgetBasis === 'total') ? 'total' : 'perServing',
-                  masterPasscode: unifiedPw,
-                  personPasscode: unifiedPw,
+                  masterPasscode: parsed.settings?.masterPasscode || '',
+                  personPasscode: parsed.settings?.personPasscode || '',
+                  securitySetupDone: Boolean(parsed.settings?.securitySetupDone || parsed.settings?.masterPasscode),
                   personUseLock: (parsed.settings && typeof parsed.settings.personUseLock === 'boolean')
                     ? parsed.settings.personUseLock
                     : true,
@@ -1512,7 +1501,7 @@
           }));
 
           this.securityUnlocked = !Boolean(this.getUnifiedPasscode());
-          this.annivUnlocked = !Boolean((this.data.settings.annivSecretWord || '').trim());
+          this.annivUnlocked = !(this.data.settings.annivUseLock !== false && Boolean((this.data.settings.annivSecretWord || '').trim()));
 
           const defU = this.data.settings.units.includes('個') ? '個' : (this.data.settings.units[0] || 'g');
           this._shopDraftUnit = defU;
@@ -1744,6 +1733,17 @@
         this.updateHeaderBadges();
       },
 
+      protectedSettingsKeys() {
+        return ['securitySetupDone','masterPasscode','personPasscode','recoveryQuestion','recoverySecretWord','annivQuestion','annivSecretWord','hidePersonCategory','personUseLock','annivUseLock','personCategories','persons','personNames'];
+      },
+      preserveProtectedSettings(target, current) {
+        target.settings = target.settings || {};
+        for (const key of this.protectedSettingsKeys()) {
+          if (Object.prototype.hasOwnProperty.call(current,key)) target.settings[key] = JSON.parse(JSON.stringify(current[key]));
+          else delete target.settings[key];
+        }
+        return target;
+      },
       undo() {
         if (this.shoppingMode) {
           this.showToast('🛍️ 買い物中モード中は戻せません');
@@ -1751,7 +1751,7 @@
         }
         if (this.historyStack.length === 0) return;
         this.redoStack.push(JSON.stringify(this.data));
-        this.data = JSON.parse(this.historyStack.pop());
+        this.data = this.preserveProtectedSettings(JSON.parse(this.historyStack.pop()), this.data.settings);
         localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.data));
         this.updateHeaderBadges();
         this.render();
@@ -1765,7 +1765,7 @@
         }
         if (this.redoStack.length === 0) return;
         this.historyStack.push(JSON.stringify(this.data));
-        this.data = JSON.parse(this.redoStack.pop());
+        this.data = this.preserveProtectedSettings(JSON.parse(this.redoStack.pop()), this.data.settings);
         localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.data));
         this.updateHeaderBadges();
         this.render();
@@ -1824,6 +1824,7 @@
           this.showToast('🛍️ 買い物中モード中は他の画面に移動できません');
           return;
         }
+        if (this.activeTab === 'settings' && tab !== 'settings') this.lockSecurity();
         this.activeTab = tab;
         this.subView = null;
         document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -1897,6 +1898,7 @@
       },
 
       openResetAuthModal() {
+        if (!this.getUnifiedPasscode()) return this.showToast('先に設定ロック暗証番号を設定してください');
         this._resetStep = 1;
         this.renderResetAuthStep();
         document.getElementById('reset-auth-modal').classList.remove('hidden');
@@ -2004,10 +2006,10 @@
           ok = val === pw;
           if (!ok && errEl) errEl.textContent = 'ロック暗証番号が違います';
         } else if (secret) {
-          ok = val === secret;
+          ok = false;
           if (!ok && errEl) errEl.textContent = '合言葉が違います';
         } else {
-          ok = val === '初期化';
+          ok = false;
           if (!ok && errEl) errEl.textContent = '「初期化」と正確に入力してください';
         }
 
@@ -2048,6 +2050,7 @@
       },
 
       submitRecoveryWord() {
+        if (this._passcodeKind !== 'settings') return;
         const ans = (document.getElementById('recovery-answer-input')?.value || '').trim();
         const secret = (this.data.settings.recoverySecretWord || '').trim();
         if (secret && ans === secret) {
@@ -2062,6 +2065,7 @@
       },
 
       requireSecurityUnlock(callback, title = 'セキュリティロック解除') {
+        this._passcodeKind = 'settings';
         const pw = this.getUnifiedPasscode();
         if (!pw || this.securityUnlocked) {
           this.securityUnlocked = true;
@@ -2090,7 +2094,17 @@
           callback();
           return;
         }
-        this.requireSecurityUnlock(callback, title);
+        if (!this.data.settings.personPasscode || this.personUnlocked) { callback(); return; }
+        this._passcodeCallback = callback;
+        this._passcodeKind = 'person';
+        this.toggleRecoveryMode(false);
+        document.getElementById('btn-show-recovery')?.classList.add('hidden');
+        document.getElementById('passcode-modal-title').textContent = title;
+        const inp = document.getElementById('passcode-input');
+        inp.type = 'password'; inp.value = '';
+        document.getElementById('passcode-error').classList.add('hidden');
+        document.getElementById('passcode-modal').classList.remove('hidden');
+        setTimeout(() => inp.focus(), 80);
       },
 
       togglePasscodeModalVisibility() {
@@ -2107,9 +2121,9 @@
       submitPasscode(e) {
         e.preventDefault();
         const val = document.getElementById('passcode-input').value;
-        const expected = this.getUnifiedPasscode();
-        if (val === expected) {
-          this.securityUnlocked = true;
+        const expected = this._passcodeKind === 'person' ? this.data.settings.personPasscode : this.getUnifiedPasscode();
+        if (expected && val === expected) {
+          if (this._passcodeKind === 'person') this.personUnlocked = true; else this.securityUnlocked = true;
           const cb = this._passcodeCallback;
           this.closePasscodeModal();
           this.showToast('🔓 ロックを解除しました');
@@ -2121,7 +2135,7 @@
 
       requireAnnivUnlock(callback, forcePrompt = false) {
         const configured = (this.data.settings.annivSecretWord || '').trim();
-        if (!configured) {
+        if (!configured || this.data.settings.annivUseLock === false) {
           this.annivUnlocked = true;
           callback();
           return;
@@ -2643,7 +2657,7 @@
       // 要望2 & 6: 正確な件数集計 ＋ 人別カテゴリーは一番下に配置（非表示設定・ロック有無対応）
       renderCategoriesTab() {
         const r = this.data.recipes || [];
-        const hasAnnivWord = Boolean((this.data.settings.annivSecretWord || '').trim());
+        const hasAnnivWord = (this.data.settings.annivUseLock !== false && Boolean((this.data.settings.annivSecretWord || '').trim()));
         const visibleRecipes = r.filter(x => {
           const tags = this.sanitizeRecipeTags(x.tags);
           if (tags.anniversary && hasAnnivWord && !this.annivUnlocked) return false;
@@ -2659,8 +2673,8 @@
         const countBudget = visibleRecipes.filter(x => this.isRecipeBudgetFriendly(x)).length;
 
         const hidePerson = Boolean(this.data.settings.hidePersonCategory);
-        const usePersonLock = this.data.settings.personUseLock !== false && Boolean(this.getUnifiedPasscode());
-        const isPersonUnlockedNow = !usePersonLock || this.securityUnlocked;
+        const usePersonLock = this.data.settings.personUseLock !== false && Boolean(this.data.settings.personPasscode);
+        const isPersonUnlockedNow = !usePersonLock || this.personUnlocked;
 
         const customCardsHtml = (this.data.settings.customCategories || []).map(cat => {
           const cnt = visibleRecipes.filter(x => (x.customCategories || []).includes(cat)).length;
@@ -2694,7 +2708,7 @@
               </div>
             </button>
             ${(usePersonLock && isPersonUnlockedNow) ? `
-              <button type="button" onclick="app.securityUnlocked=false; app.revealSecretFields.personNames=false; app.render(); app.showToast('🔒 ロックしました');"
+              <button type="button" onclick="app.personUnlocked=false; app.revealSecretFields.personNames=false; app.render(); app.showToast('🔒 ロックしました');"
                 class="px-2.5 py-1.5 rounded-xl bg-indigo-600 text-white font-bold text-[11px] shrink-0">
                 🔒 ロック
               </button>
@@ -2881,7 +2895,7 @@
 
       getFilteredRecipesAndNearMiss() {
         const f = this.filters;
-        const hasAnnivWord = Boolean((this.data.settings.annivSecretWord || '').trim());
+        const hasAnnivWord = (this.data.settings.annivUseLock !== false && Boolean((this.data.settings.annivSecretWord || '').trim()));
         const baseCandidates = this.data.recipes.filter(r => {
           const tags = this.sanitizeRecipeTags(r.tags);
           if (tags.anniversary && hasAnnivWord && !this.annivUnlocked && !f.tagAnniversary) return false;
@@ -3383,7 +3397,7 @@
       renderRankingView(showBack = false) {
         const rf = this.rankFilters;
         const dishCats = this.getDishCategories();
-        const hasAnnivWord = Boolean((this.data.settings.annivSecretWord || '').trim());
+        const hasAnnivWord = (this.data.settings.annivUseLock !== false && Boolean((this.data.settings.annivSecretWord || '').trim()));
         const list = this.data.recipes
           .filter(r => {
             const tags = this.sanitizeRecipeTags(r.tags);
@@ -3432,7 +3446,7 @@
       renderPersonCategoryView() {
         const persons = ['すべて', ...this.data.settings.personCategories];
         const scoreFilter = this.filters.personScoreFilter || 'all';
-        const usePersonLock = this.data.settings.personUseLock !== false && Boolean(this.getUnifiedPasscode());
+        const usePersonLock = this.data.settings.personUseLock !== false && Boolean(this.data.settings.personPasscode);
         const maxScale = Number(this.data.settings.personRatingScale) === 10 ? 10 : 5;
 
         const list = this.data.recipes.filter(r => {
@@ -3475,7 +3489,7 @@
                   ${this.revealSecretFields.personNames ? '● 伏字にする' : '👁 名前を表示'}
                 </button>
                 ${usePersonLock ? `
-                  <button type="button" onclick="app.securityUnlocked=false; app.revealSecretFields.personNames=false; app.subView=null; app.render(); app.showToast('🔒 ロックしました');"
+                  <button type="button" onclick="app.personUnlocked=false; app.revealSecretFields.personNames=false; app.subView=null; app.render(); app.showToast('🔒 ロックしました');"
                     class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">
                     🔒 ロック
                   </button>
@@ -3735,20 +3749,7 @@
           this.showToast('⚠️ 食材名を入力してください');
           return;
         }
-        const norm = this.normalizeQuantity(this._invNewAmount, this._invNewUnit);
-        const existing = this.data.inventory.find(i => i.name === name && i.unit === norm.unit);
-        if (existing) {
-          const added = this.normalizeQuantity((Number(existing.amount) || 0) + norm.amount, norm.unit);
-          existing.amount = added.amount;
-          existing.unit = added.unit;
-        } else {
-          this.data.inventory.unshift({
-            id: 'inv_' + Date.now(),
-            name,
-            amount: norm.amount,
-            unit: norm.unit
-          });
-        }
+        this.addWithDuplicateConfirmation(this.data.inventory,{id:'inv_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),name,amount:this.parseQuantityInput(this._invNewAmount),unit:this._invNewUnit},true);
         this.saveState(true);
         this.closeGenericModal();
         this.renderPreserveScroll();
@@ -3804,7 +3805,7 @@
       renderMaterialsView(showBack = false) {
         const mf = this.matFilters;
         const dishCats = this.getDishCategories();
-        const hasAnnivWord = Boolean((this.data.settings.annivSecretWord || '').trim());
+        const hasAnnivWord = (this.data.settings.annivUseLock !== false && Boolean((this.data.settings.annivSecretWord || '').trim()));
         const availableNames = Array.from(new Set([
           ...this.data.inventory.filter(i => i.amount > 0).map(i => i.name),
           ...this.data.recipes.flatMap(r => (r.ingredients || []).map(i => i.name))
@@ -3940,79 +3941,31 @@
       computeArrangementsFromRecipeDiff(recipeId, currentIngredients, logServings = null) {
         const rec = recipeId ? this.data.recipes.find(r => r.id === recipeId) : null;
         if (!rec || !Array.isArray(rec.ingredients)) return [];
-        const baseMap = new Map();
-        rec.ingredients.forEach(i => {
-          if (i.name) baseMap.set(i.name.trim(), i);
-        });
-
-        const autoList = [];
-        (currentIngredients || []).forEach(cur => {
-          const name = (cur.name || '').trim();
-          if (!name) return;
-          const base = baseMap.get(name);
-          const curNum = cur.disabled ? 0 : (this.parseQuantityInput(cur.amount) || 0);
-          if (base) {
-            const baseNum = this.parseQuantityInput(base.amount) || 0;
-            const unitStr = cur.unit || base.unit || '';
-            if (curNum === 0 && baseNum > 0) {
-              autoList.push({ type: 'unused', name, amount: '', unit: '', diffText: '', auto: true });
-            } else if (curNum > baseNum + 1e-6) {
-              const delta = Number((curNum - baseNum).toFixed(2));
-              autoList.push({
-                type: 'increase',
-                name,
-                amount: String(delta),
-                unit: unitStr,
-                diffText: `+${this.formatQuantityLabel(delta, unitStr)}`,
-                auto: true
-              });
-            } else if (curNum < baseNum - 1e-6) {
-              const delta = Number((baseNum - curNum).toFixed(2));
-              autoList.push({
-                type: 'decrease',
-                name,
-                amount: String(delta),
-                unit: unitStr,
-                diffText: `-${this.formatQuantityLabel(delta, unitStr)}`,
-                auto: true
-              });
-            }
-          } else if (curNum > 0) {
-            const unitStr = cur.unit || '';
-            autoList.push({
-              type: 'increase',
-              name,
-              amount: String(cur.amount),
-              unit: unitStr,
-              diffText: `+${this.formatQuantityLabel(cur.amount, unitStr)}`,
-              auto: true
-            });
-          }
-        });
-        return autoList;
+        const ratio = (Number(logServings)||Number(rec.servings)||1)/(Number(rec.servings)||1);
+        const groups = [];
+        const add = (item, isBase) => {
+          const name = (item.name || '').trim(); if (!name) return;
+          const quantity = item.disabled && !isBase ? 0 : this.parseQuantityInput(item.amount) * (isBase ? ratio : 1);
+          if (!Number.isFinite(quantity)) return;
+          let group = groups.find(g => g.name === name && this.convertBetweenUnits(name, 1, item.unit, g.unit) !== null);
+          if (!group) { group = {name, unit:item.unit, expected:0, actual:0}; groups.push(group); }
+          group[isBase ? 'expected' : 'actual'] += this.convertBetweenUnits(name, quantity, item.unit, group.unit);
+        };
+        rec.ingredients.forEach(i => add(i,true));
+        (currentIngredients || []).forEach(i => add(i,false));
+        const result = [];
+        const emit = (type,g,n) => result.push({type,name:g.name,amount:type==='unused'?'':String(Number(n.toFixed(6))),unit:type==='unused'?'':g.unit,auto:true});
+        for (const g of groups) {
+          if (g.actual <= 1e-6 && g.expected > 1e-6) emit('unused',g,0);
+          else if (g.actual-g.expected > 1e-6) emit('increase',g,g.actual-g.expected);
+          else if (g.expected-g.actual > 1e-6) emit('decrease',g,g.expected-g.actual);
+        }
+        return result;
       },
 
       getLogArrangements(log) {
-        const manualList = [];
-        if (Array.isArray(log.arrangements)) {
-          log.arrangements.forEach(a => {
-            if (!a.auto) manualList.push(a);
-          });
-        } else {
-          (log.addedItems || []).forEach(n => manualList.push({ type: 'increase', name: n, amount: '', unit: '' }));
-          (log.removedItems || []).forEach(n => manualList.push({ type: 'decrease', name: n, amount: '', unit: '' }));
-        }
-
-        const autoList = Array.isArray(log.adjustedIngredients)
-          ? this.computeArrangementsFromRecipeDiff(log.recipeId, log.adjustedIngredients, log.servings)
-          : [];
-
-        const combined = [...autoList];
-        manualList.forEach(m => {
-          const dup = combined.some(c => c.name === m.name && c.type === m.type);
-          if (!dup) combined.push(m);
-        });
-        return combined;
+        if(Array.isArray(log.adjustedIngredients) && this.data.recipes.some(r=>r.id===log.recipeId)) return this.computeArrangementsFromRecipeDiff(log.recipeId,log.adjustedIngredients,log.servings);
+        return log.arrangements || [];
       },
 
       renderArrangementBadge(arr) {
@@ -4187,6 +4140,20 @@
         return rowsHtml + extraHtml;
       },
 
+      openRepeatMeal(logId) {
+        const log=this.data.calendarLogs.find(l=>l.id===logId); if(!log)return;
+        const rec=this.data.recipes.find(r=>r.id===log.recipeId);
+        this.openGenericModal(`<div class="p-4 space-y-3"><h3 class="font-bold">もう一度作る</h3><button class="w-full p-3 bg-amber-100 rounded-xl" onclick="app.repeatMealShopping('${logId}',true)">前回のアレンジで作る</button>${rec?`<button class="w-full p-3 bg-amber-100 rounded-xl" onclick="app.repeatMealShopping('${logId}',false)">元のレシピで作る（アレンジなし）</button>`:''}<button onclick="app.onCalendarLogTap('${logId}')">戻る</button></div>`);
+      },
+      repeatMealShopping(logId, arranged) {
+        const log=this.data.calendarLogs.find(l=>l.id===logId);if(!log)return;
+        if(!arranged){this.openAddRecipeToShoppingModal(log.recipeId);if(this._addShopDraft){this._addShopDraft.servings=Number(log.servings)||1;this.renderAddRecipeToShoppingModal();}return;}
+        const base=Number(log.servings)||1;
+        if(!Array.isArray(log.adjustedIngredients)){this.showToast('前回の使用量が記録されていません');return;}
+        this._addShopDraft={title:'前回のアレンジで作る',base,servings:base,rows:log.adjustedIngredients.filter(i=>!i.disabled&&this.parseQuantityInput(i.amount)>0).map(i=>({...i,selected:true,original:i.amount,manual:false}))};
+        this.renderAddRecipeToShoppingModal();
+      },
+
       onCalendarLogTap(logId) {
         const log = this.data.calendarLogs.find(l => l.id === logId);
         if (!log) return;
@@ -4201,7 +4168,7 @@
           : '💰 費用: 不明';
         const personRatingsHtml = this.renderPersonRatingsSummaryBadges(log.personRatings);
 
-        const displayIngs = Array.isArray(log.adjustedIngredients) && log.adjustedIngredients.length > 0
+        const displayIngs = Array.isArray(log.adjustedIngredients)
           ? log.adjustedIngredients
           : (rec ? (rec.ingredients || []) : []);
 
@@ -4221,6 +4188,7 @@
                   class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs">
                   ✏️ この日の献立だけ編集
                 </button>
+                <button type="button" onclick="app.openRepeatMeal('${log.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-100 font-bold">もう一度作る</button>
                 ${rec ? `
                   <button type="button" onclick="app.closeGenericModal(); app.openRecipeFormModal('${rec.id}');"
                     class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs">
@@ -4272,6 +4240,58 @@
         this.render();
       },
 
+      mealStockPlan(ingredients, previous = [], priorIngredients = null) {
+        const rows = [];
+        const old = Array.isArray(previous) ? previous : [];
+        const remaining = (ingredients || []).filter(i => !i.disabled).map(i => ({...i, left: Math.max(0, this.parseQuantityInput(i.amount)||0)}));
+        const inventory = [...this.data.inventory];
+        const priorRemaining = (priorIngredients || []).filter(i=>!i.disabled).map(i=>({...i,left:Math.max(0,this.parseQuantityInput(i.amount)||0)}));
+        const unchanged = priorIngredients !== null && remaining.every(i=>{
+          let left=i.left;
+          for(const p of priorRemaining){if(p.name.trim()!==i.name.trim())continue;const f=this.convertBetweenUnits(i.name,1,p.unit,i.unit);if(!(f>0))continue;const take=Math.min(left,p.left*f);left-=take;p.left-=take/f;}
+          return left<1e-7;
+        }) && priorRemaining.every(i=>i.left<1e-7);
+        if(unchanged)return rows;
+        for (const p of old) if (!inventory.some(i=>i.id===p.id && i.name===p.name && i.unit===p.unit)) inventory.push({...p, amount:0, missing:true});
+        for (const inv of inventory) {
+          const prior = old.filter(p=>p.id===inv.id && p.name===inv.name && p.unit===inv.unit).reduce((n,p)=>n+p.amount,0);
+          let need=0;
+          for (const i of remaining) {
+            if (i.name.trim()!==inv.name.trim()) continue;
+            const factor=this.convertBetweenUnits(inv.name,1,i.unit,inv.unit);
+            if (!(factor>0)) continue;
+            const take=Math.min(i.left*factor, Math.max(0,(Number(inv.amount)||0)+prior-need));
+            need+=take; i.left=Math.max(0,i.left-take/factor);
+          }
+          const delta=Number((need-prior).toFixed(6));
+          if(delta!==0) rows.push({id:inv.id,name:inv.name,unit:inv.unit,delta,amount:Math.abs(delta),selected:true});
+        }
+        return rows;
+      },
+      askMealStock(rows, previous, done, mode) {
+        if (!rows.length) { done(previous); return; }
+        const overlay=document.createElement('div');
+        overlay.className='fixed inset-0 z-[89] bg-slate-900/60 flex items-center justify-center p-4';
+        const e=x=>this.escapeHtml(String(x));
+        overlay.innerHTML=`<div class="bg-white rounded-3xl p-4 w-full max-w-lg max-h-[85vh] overflow-y-auto space-y-3"><h3 class="font-bold">${mode==='delete'?'在庫を戻しますか？':'在庫を調整しますか？'}</h3><p class="text-xs text-slate-600">選択した食材だけ反映します。実際の献立の使用量は変わりません。</p>${rows.map((r,i)=>`<div class="border rounded-xl p-2"><label><input type="checkbox" data-select="${i}" checked> ${e(r.name)}（${r.delta<0?'戻す':'減らす'}）</label><div><input class="border rounded w-24 p-1" data-amount="${i}" value="${e(r.amount)}" inputmode="decimal"> ${e(r.unit)}</div></div>`).join('')||'<p>調整可能な在庫はありません。</p>'}<div class="flex flex-wrap gap-2"><button data-action="cancel" class="p-2 rounded bg-slate-100">キャンセル</button><button data-action="skip" class="p-2 rounded bg-slate-100">在庫を変更しない</button><button data-action="apply" class="p-2 rounded bg-emerald-600 text-white">反映する</button></div></div>`;
+        document.body.appendChild(overlay);
+        overlay.querySelector('[data-action=cancel]').onclick=()=>overlay.remove();
+        overlay.querySelector('[data-action=skip]').onclick=()=>{overlay.remove();done(previous);};
+        overlay.querySelector('[data-action=apply]').onclick=()=>{
+          const amounts=rows.map((r,i)=>overlay.querySelector(`[data-select="${i}"]`).checked?this.parseConfirmedQuantity(overlay.querySelector(`[data-amount="${i}"]`).value):0);
+          if(amounts.some(n=>!Number.isFinite(n)||n<0)){this.showToast('数量を確認してください');return;}
+          const ledger=Array.isArray(previous)?previous.map(p=>({...p})):[];
+          rows.forEach((r,i)=>{
+            let p=ledger.find(p=>p.id===r.id&&p.name===r.name&&p.unit===r.unit);
+            let inv=this.data.inventory.find(x=>x.id===r.id&&x.name===r.name&&x.unit===r.unit);
+            let n=amounts[i];
+            if(r.delta<0){n=Math.min(n,p?.amount||0);if(n>0&&!inv){inv={id:r.id,name:r.name,unit:r.unit,amount:0};if(this.data.inventory.some(x=>x.id===inv.id))inv.id='inv_'+Date.now()+'_'+Math.random().toString(36).slice(2);this.data.inventory.push(inv);if(p)p.id=inv.id;}if(inv)inv.amount=Number(((Number(inv.amount)||0)+n).toFixed(6));if(p)p.amount-=n;}
+            else if(inv){n=Math.min(n,Math.max(0,Number(inv.amount)||0));inv.amount=Number(((Number(inv.amount)||0)-n).toFixed(6));if(n>0){if(!p){p={id:r.id,name:r.name,unit:r.unit,amount:0};ledger.push(p);}p.amount+=n;}}
+          });
+          overlay.remove();done(ledger.filter(p=>p.amount>0));
+        };
+      },
+
       deleteCalendarLog(id) {
         this.openConfirmModal({
           title: '本当に削除しますか？',
@@ -4279,10 +4299,10 @@
           okText: '削除する',
           isDanger: true,
           onConfirm: () => {
-            this.data.calendarLogs = this.data.calendarLogs.filter(l => l.id !== id);
-            this.saveState(true);
-            this.renderPreserveScroll();
-            this.showToast('削除しました');
+            const log=this.data.calendarLogs.find(l=>l.id===id);
+            const finish=()=>{this.data.calendarLogs=this.data.calendarLogs.filter(l=>l.id!==id);this.saveState(true);this.renderPreserveScroll();this.showToast('削除しました');};
+            if(Array.isArray(log?.stockLedger)&&log.stockLedger.length) this.askMealStock(log.stockLedger.map(p=>({...p,delta:-p.amount})),log.stockLedger,finish,'delete');
+            else finish();
           }
         });
       },
@@ -4324,7 +4344,7 @@
           dishTitle: log.dishTitle || '',
           servings: String(Math.max(1, Number(log.servings) || (rec ? (Number(rec.servings) || 1) : 1))),
           actualCost: (log.actualCost !== undefined && log.actualCost !== null) ? String(log.actualCost) : '',
-          adjustedIngredients: Array.isArray(log.adjustedIngredients) && log.adjustedIngredients.length > 0
+          adjustedIngredients: Array.isArray(log.adjustedIngredients)
             ? JSON.parse(JSON.stringify(log.adjustedIngredients))
             : (rec ? JSON.parse(JSON.stringify(rec.ingredients || [])) : []),
           memo: log.memo || '',
@@ -4692,7 +4712,15 @@
         }
         const amount = type === 'unused' ? '' : (this._calArrAmount || '1');
         const unit = type === 'unused' ? '' : (this._calArrUnit || '');
-        this._calendarDraft.arrangements.push({ type, name, amount, unit, auto: false });
+        const list=this._calendarDraft.adjustedIngredients;
+        const ing=list.find(i=>i.name.trim()===name && (type==='unused'||this.convertBetweenUnits(name,1,unit,i.unit)!==null));
+        if(ing){
+          const delta=type==='unused'?0:this.convertBetweenUnits(name,this.parseQuantityInput(amount),unit,ing.unit);
+          const n=type==='unused'?0:Math.max(0,(ing.disabled?0:this.parseQuantityInput(ing.amount))+(type==='increase'?delta:-delta));
+          ing.amount=String(Number(n.toFixed(6))); ing.disabled=n===0; ing.manualEdited=true;
+        }else if(type==='increase'){list.push({name,amount,unit,manualEdited:true});}
+        else {this.showToast('対象の材料がありません');return;}
+
         this._calArrName = '';
         this.renderCalendarRecordModal();
       },
@@ -4760,6 +4788,9 @@
           }
         });
 
+        const existing=this.data.calendarLogs.find(l=>l.id===this._editingCalendarLogId);
+        const previous=existing?.stockLedger;
+        const finish=(stockLedger)=>{
         if (this._editingCalendarLogId) {
           const idx = this.data.calendarLogs.findIndex(l => l.id === this._editingCalendarLogId);
           if (idx >= 0) {
@@ -4775,7 +4806,7 @@
               memo: d.memo.trim(),
               personRatings: cleanRatings,
               arrangements: mergedArrangements,
-              photoIds: d.photoIds
+              photoIds: d.photoIds, stockLedger
             };
           }
           this._editingCalendarLogId = null;
@@ -4799,7 +4830,7 @@
           memo: d.memo.trim(),
           personRatings: cleanRatings,
           arrangements: mergedArrangements,
-          photoIds: d.photoIds
+          photoIds: d.photoIds, stockLedger
         });
 
         if (d.recipeId && Object.keys(cleanRatings).length > 0) {
@@ -4814,13 +4845,16 @@
         this.closeGenericModal();
         this.renderPreserveScroll();
         this.showToast('✅ カレンダーに保存しました');
+        };
+        if(existing && !Array.isArray(previous)){this.showToast('過去の在庫減算履歴がないため在庫は変更しません');finish(undefined);}
+        else this.askMealStock(this.mealStockPlan(d.adjustedIngredients,previous,existing ? (existing.adjustedIngredients || []) : null),previous||[],finish,'save');
       },
 
       // 要望4: 買い物リスト上部をコンパクト化し、登録済み材料マスタから選べる機能を追加
       renderShoppingTab() {
         const unbought = this.data.shoppingList.filter(i => !i.checked);
         const bought = this.data.shoppingList.filter(i => i.checked);
-        const cats = this.data.settings.shoppingCategories;
+        const cats = [...new Set([...this.data.settings.shoppingCategories, ...unbought.map(i=>i.category)])];
         const knownIngs = this.getAllKnownIngredients();
         const searchQ = (this._shopMatSearch || '').trim().toLowerCase();
         const filteredKnown = searchQ
@@ -4828,7 +4862,7 @@
           : knownIngs;
 
         const groupedHtml = cats.map(cat => {
-          const items = unbought.filter(i => i.category === cat);
+          const items = this.groupSameNames(unbought.filter(i => (unbought.find(x=>x.name.trim()===i.name.trim())?.category || i.category) === cat));
           if (items.length === 0) return '';
           return `
             <div class="bg-white rounded-2xl p-3 border border-slate-200/90 shadow-2xs space-y-2 min-w-0">
@@ -4868,6 +4902,7 @@
             </div>
 
             ${!this.shoppingMode ? `
+              <button type="button" onclick="app.openStockShortagePicker()" class="w-full rounded-xl border border-sky-200 bg-sky-50 p-2 font-bold text-sky-800">在庫切れ・不足から追加</button>
               <div class="bg-white rounded-2xl p-2.5 border border-slate-200 space-y-2 text-xs min-w-0">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <input id="shop-name-inp" type="text" placeholder="買うもの・食材名"
@@ -5047,13 +5082,12 @@
         if (bought.length === 0) return;
 
         this._pendingInventoryConfirmItems = bought.map(b => {
-          const val = this.parseQuantityInput(b.amount) || 1;
-          const norm = this.normalizeQuantity(val, b.unit);
+          const val = this.parseQuantityInput(b.amount);
           return {
             shopId: b.id,
             name: b.name,
-            amount: String(norm.amount),
-            unit: norm.unit
+            amount: String(val),
+            unit: b.unit, selected: true
           };
         });
 
@@ -5072,7 +5106,7 @@
             <div class="space-y-2">
               ${list.map((item, idx) => `
                 <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-                  <span class="font-bold text-sm text-slate-800 truncate">${this.escapeHtml(item.name)}</span>
+                  <label class="flex items-center gap-2"><input type="checkbox" ${item.selected!==false?'checked':''} onchange="app._pendingInventoryConfirmItems[${idx}].selected=this.checked"><span class="font-bold text-sm text-slate-800 truncate">${this.escapeHtml(item.name)}</span></label>
                   <button type="button" onclick="app.editPendingInventoryItemDrum(${idx})"
                     class="px-3 py-1.5 rounded-xl bg-sky-600 text-white font-bold text-xs shadow-2xs shrink-0">
                     ${this.escapeHtml(this.formatQuantityLabel(item.amount, item.unit))} ✎
@@ -5098,9 +5132,8 @@
           initialUnit: item.unit,
           showUnit: true,
           onConfirm: (num, unit) => {
-            const norm = this.normalizeQuantity(num, unit);
-            item.amount = String(norm.amount);
-            item.unit = norm.unit;
+            item.amount = String(num);
+            item.unit = unit;
             this.renderInventoryConfirmModal();
           }
         });
@@ -5111,22 +5144,11 @@
         list.forEach(b => {
           const val = this.parseQuantityInput(b.amount) || 0;
           if (val <= 0) return;
-          const existing = this.data.inventory.find(inv => inv.name === b.name && inv.unit === b.unit);
-          if (existing) {
-            const added = this.normalizeQuantity((Number(existing.amount) || 0) + val, b.unit);
-            existing.amount = added.amount;
-            existing.unit = added.unit;
-          } else {
-            const norm = this.normalizeQuantity(val, b.unit);
-            this.data.inventory.unshift({
-              id: 'inv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-              name: b.name,
-              amount: norm.amount,
-              unit: norm.unit
-            });
-          }
+          if(b.selected===false) return;
+          this.addWithDuplicateConfirmation(this.data.inventory,{id:'inv_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),name:b.name,amount:val,unit:b.unit},true);
         });
-        this.data.shoppingList = this.data.shoppingList.filter(i => !i.checked);
+        const completedIds = new Set(list.map(b=>b.shopId));
+        this.data.shoppingList = this.data.shoppingList.filter(i => !completedIds.has(i.id));
         this._pendingInventoryConfirmItems = [];
         this.saveState(!this.shoppingMode);
         this.closeGenericModal();
@@ -5139,7 +5161,7 @@
         const s = this.data.settings;
         const dishCats = this.getDishCategories();
         const unifiedPw = this.getUnifiedPasscode();
-        const isFirstSetup = !unifiedPw;
+        const isFirstSetup = !s.securitySetupDone;
         const isLocked = this.isSecurityLocked();
         const maxScale = Number(s.personRatingScale) === 10 ? 10 : 5;
 
@@ -5154,7 +5176,7 @@
                   <h3 class="font-extrabold text-sm text-indigo-950 truncate">🔐 セキュリティ・秘密カテゴリのロック</h3>
                   <p class="text-[11px] text-slate-500 mt-0.5">
                     ${isFirstSetup
-                      ? 'まだロック番号が未設定です。最初に暗証番号を設定すると大切な項目を1つのロックで守れます。'
+                      ? '初回のみ4種類の認証情報を設定してください。'
                       : (isLocked
                         ? '現在はロック中です。解除すると暗証番号・合言葉・人別・記念日設定を編集できます。'
                         : 'ロック解除済みです。暗証番号・記念日合言葉・初期化認証番号をまとめて管理できます。')}
@@ -5173,7 +5195,12 @@
                 ) : ''}
               </div>
 
-              ${isLocked ? `
+              ${isFirstSetup ? `
+                <div class="space-y-2">
+                  ${[['setup-person','人別カテゴリー暗証番号'],['setup-anniv','記念日・イベント合言葉'],['setup-master','設定ロック暗証番号'],['setup-recovery','設定ロック復旧合言葉']].map(([id,label]) => `<label class="block font-bold">${label}<input id="${id}" type="password" autocomplete="off" class="w-full p-2 border rounded-xl"></label>`).join('')}
+                  <button onclick="app.setupSecurityCredentials()" class="w-full p-2 bg-indigo-600 text-white rounded-xl font-bold">初期設定を保存</button>
+                </div>
+              ` : isLocked ? `
                 <div class="p-3 rounded-xl bg-slate-100 border border-slate-200 text-center space-y-1.5">
                   <p class="font-bold text-slate-700">🔒 ロック中（人別暗証番号・記念日合言葉・初期化認証番号は保護されています）</p>
                   <button type="button" onclick="app.requireSecurityUnlock(() => { app.render(); }, 'セキュリティ設定のロック解除')"
@@ -5186,7 +5213,7 @@
                   <!-- ロック用暗証番号（人別カテゴリ・設定変更・全データ初期化共通） -->
                   <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
                     <div class="flex items-center justify-between">
-                      <span class="font-extrabold text-indigo-950">🔑 共通ロック暗証番号（人別カテゴリ・設定・初期化共通）</span>
+                      <span class="font-extrabold text-indigo-950">🔑 設定ロック暗証番号（設定・初期化用）</span>
                       <button type="button" onclick="app.revealSecretFields.securityPasscode=!app.revealSecretFields.securityPasscode; app.renderPreserveScroll();"
                         class="text-[11px] font-bold text-indigo-700 underline">
                         ${this.revealSecretFields.securityPasscode ? '● 隠す' : '👁 表示'}
@@ -5194,7 +5221,7 @@
                     </div>
                     <div class="flex gap-2">
                       <input id="sec-pass-inp" type="${this.revealSecretFields.securityPasscode ? 'text' : 'password'}" autocomplete="off"
-                        value="${this.escapeHtml(unifiedPw)}" placeholder="暗証番号・パスワードを入力（空欄でロック解除）"
+                        value="${this.escapeHtml(unifiedPw)}" placeholder="設定ロック暗証番号"
                         class="flex-1 min-w-0 p-2 rounded-xl border border-slate-200 bg-white font-bold" />
                       <button type="button" onclick="app.saveUnifiedPasscode()"
                         class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0">
@@ -5241,6 +5268,7 @@
                         value="${this.escapeHtml(s.annivSecretWord || '')}" placeholder="合言葉（空欄でロックなし）"
                         class="w-full p-2 rounded-xl border border-slate-200 bg-white font-bold" />
                     </div>
+                    <label class="flex gap-2"><input type="checkbox" ${s.annivUseLock !== false ? 'checked' : ''} onchange="app.data.settings.annivUseLock=this.checked; app.annivUnlocked=!this.checked; app.saveState(true); app.renderPreserveScroll();">記念日・イベントのロックを使う</label>
                     <button type="button" onclick="app.saveAnnivSecret()"
                       class="w-full py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold">
                       記念日の合言葉を保存
@@ -5250,6 +5278,7 @@
               `}
             </div>
 
+            ${!isFirstSetup && !isLocked ? `
             <!-- 2. 「人別カテゴリー」の表示・ロック有無・評価段階設定 -->
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 min-w-0">
               <div class="flex items-center justify-between">
@@ -5274,6 +5303,7 @@
                 <span>人別カテゴリーを開くときに暗証番号ロックを使う（OFFならロックなしで表示）</span>
               </label>
 
+              <div class="flex gap-2"><input id="person-pin-inp" type="password" value="${this.escapeHtml(s.personPasscode || '')}" class="flex-1 min-w-0 p-2 border rounded-xl" placeholder="人別暗証番号"><button onclick="app.savePersonPin()" class="p-2 bg-indigo-600 text-white rounded-xl">保存</button></div>
               <div class="p-2.5 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-1.5">
                 <span class="font-bold text-indigo-950 block">⭐ 人別カテゴリの感想・評価の段階数</span>
                 <div class="grid grid-cols-2 gap-2">
@@ -5305,6 +5335,7 @@
               </div>
             </div>
 
+            ` : ''}
             <!-- 3. 料理カテゴリー追加・編集 -->
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
               <h3 class="font-bold text-sm text-slate-800">🍽️ 料理カテゴリー（分類）の追加・編集</h3>
@@ -5505,34 +5536,54 @@
         `;
       },
 
+      setupSecurityCredentials() {
+        if (this.data.settings.securitySetupDone) return;
+        const vals = ['setup-person','setup-anniv','setup-master','setup-recovery'].map(id => (document.getElementById(id)?.value || '').trim());
+        if (vals.some(v => !v)) return this.showToast('4種類すべて入力してください');
+        Object.assign(this.data.settings, {personPasscode: vals[0], annivSecretWord: vals[1], masterPasscode: vals[2], recoverySecretWord: vals[3], securitySetupDone: true});
+        this.personUnlocked = false; this.annivUnlocked = false; this.securityUnlocked = false;
+        this.saveState(false); this.renderPreserveScroll();
+      },
+      savePersonPin() {
+        if (this.isSecurityLocked() || !this.data.settings.securitySetupDone) return;
+        const v = (document.getElementById('person-pin-inp')?.value || '').trim();
+        if (!v) return this.showToast('暗証番号を入力してください');
+        this.data.settings.personPasscode = v; this.personUnlocked = false;
+        this.saveState(false); this.renderPreserveScroll();
+      },
       saveUnifiedPasscode() {
+        if (this.isSecurityLocked() || !this.data.settings.securitySetupDone) return;
         const inp = document.getElementById('sec-pass-inp');
         const val = (inp ? inp.value : '').trim();
+        if (!val) return this.showToast('暗証番号を入力してください');
         this.data.settings.masterPasscode = val;
-        this.data.settings.personPasscode = val;
         this.securityUnlocked = true;
         this.saveState(true);
         this.renderPreserveScroll();
-        this.showToast(val ? '🔑 共通ロック暗証番号を設定しました' : '🔓 ロック暗証番号を解除しました');
+        this.showToast(val ? '🔑 設定ロック暗証番号を設定しました' : '🔓 ロック暗証番号を解除しました');
       },
 
       saveRecoverySecret() {
+        if (this.isSecurityLocked() || !this.data.settings.securitySetupDone) return;
         const q = (document.getElementById('rec-q-inp')?.value || '').trim();
         const w = (document.getElementById('rec-w-inp')?.value || '').trim();
+        if (!w) return this.showToast('合言葉を入力してください');
         this.data.settings.recoveryQuestion = q || '合言葉を入力してください';
         this.data.settings.recoverySecretWord = w;
-        this.saveState(true);
+        this.saveState(false);
         this.renderPreserveScroll();
         this.showToast('🛟 忘れた用合言葉を保存しました');
       },
 
       saveAnnivSecret() {
+        if (this.isSecurityLocked() || !this.data.settings.securitySetupDone) return;
         const q = (document.getElementById('anniv-q-inp')?.value || '').trim();
         const w = (document.getElementById('anniv-w-inp')?.value || '').trim();
+        if (!w) return this.showToast('合言葉を入力してください');
         this.data.settings.annivQuestion = q || '記念日の合言葉は？';
         this.data.settings.annivSecretWord = w;
         this.annivUnlocked = !Boolean(w);
-        this.saveState(true);
+        this.saveState(false);
         this.renderPreserveScroll();
         this.showToast('🎉 記念日の合言葉を保存しました');
       },
@@ -5721,7 +5772,9 @@
               return;
             }
             if (parsed.data) {
-              this.data = parsed.data;
+              if (!parsed.data.settings || !Array.isArray(parsed.data.recipes) || !Array.isArray(parsed.data.inventory) || !Array.isArray(parsed.data.shoppingList)) throw new Error('Invalid backup');
+              this.data = this.data.settings.securitySetupDone ? this.preserveProtectedSettings(parsed.data,this.data.settings) : parsed.data;
+              this.historyStack = []; this.redoStack = []; this.lockSecurity();
               if (parsed.images) {
                 await ImageDB.restoreAllImages(parsed.images);
               }
@@ -5816,13 +5869,12 @@
               <h4 class="font-extrabold text-sm text-emerald-950">🥕 材料（${servings}人分）</h4>
               <ul class="divide-y divide-emerald-100">
                 ${(rec.ingredients || []).map(ing => {
-                  const stock = this.getInventoryStockForIngredient(ing.name, ing.unit);
-                  const hasStock = stock && stock.amount > 0;
+                  const stocks = this.data.inventory.filter(i => (i.name || "").trim() === (ing.name || "").trim());
                   return `
                     <li class="py-2 flex items-center justify-between gap-2">
-                      <div class="flex items-center gap-1.5 min-w-0">
+                      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                         <span class="font-bold text-slate-800 truncate">${this.escapeHtml(ing.name)}</span>
-                        ${hasStock ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 shrink-0">在庫:${this.escapeHtml(this.formatQuantityLabel(stock.amount, stock.unit))}</span>` : ''}
+                        ${stocks.length ? stocks.map(stock => `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">在庫:${this.escapeHtml(this.formatQuantityLabel(stock.amount, stock.unit))}</span>`).join('') : '<span class="text-[10px] text-slate-400">在庫未登録</span>'}
                       </div>
                       <span class="font-extrabold text-slate-700 shrink-0">${this.escapeHtml(this.formatQuantityLabel(ing.amount, ing.unit))}</span>
                     </li>
@@ -6026,7 +6078,7 @@
 
           <button type="button" onclick="app.commitCookedRecord()"
             class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md">
-            ✅ 作ったことを記録して在庫を更新
+            ✅ 作ったことを記録する
           </button>
         `;
 
@@ -6042,17 +6094,7 @@
           ? Math.max(0, Math.round(Number(this._cookedCost)))
           : '';
 
-        // 在庫引き落とし
-        (this._cookedIngredients || []).forEach(ing => {
-          if (ing.disabled) return;
-          const useNum = this.parseQuantityInput(ing.amount) || 0;
-          if (useNum <= 0) return;
-          const invItem = this.data.inventory.find(i => i.name === ing.name && i.unit === ing.unit);
-          if (invItem) {
-            invItem.amount = Math.max(0, Number(((Number(invItem.amount) || 0) - useNum).toFixed(2)));
-          }
-        });
-
+        this.askMealStock(this.mealStockPlan(this._cookedIngredients),[],(stockLedger)=>{
         rec.cookCount = (Number(rec.cookCount) || 0) + 1;
         if (rec.tags && rec.tags.planned) {
           rec.tags.planned = false;
@@ -6072,7 +6114,7 @@
           memo: `${finalServings}人分作成`,
           personRatings: {},
           arrangements: autoDiffs,
-          photoIds: []
+          photoIds: [], stockLedger
         });
 
         this.selectedDate = this._cookedDate;
@@ -6081,110 +6123,71 @@
         this.closeGenericModal();
         this.renderPreserveScroll();
         this.showToast(`✅「${rec.title}」(${finalServings}人分)を記録しました！`);
+        },'save');
       },
 
       // レシピの材料を買い物リストへ追加するモーダル
       openAddRecipeToShoppingModal(recipeId) {
         const rec = this.data.recipes.find(r => r.id === recipeId);
         if (!rec) return;
-        const baseServings = Math.max(1, Number(rec.servings) || 1);
-        this._addShopDraft = {
-          recipeId: rec.id,
-          servings: baseServings,
-          deductStock: true,
-          selectedIndices: (rec.ingredients || []).map((_, idx) => idx)
-        };
+        this._addShopDraft = { title: '買い物リストへ材料を追加', base: Number(rec.servings)||1, servings: Number(rec.servings)||1, rows: (rec.ingredients||[]).map(i=>({...i, selected:true, original:i.amount})) };
         this.renderAddRecipeToShoppingModal();
       },
-
-      renderAddRecipeToShoppingModal() {
-        const d = this._addShopDraft;
-        const rec = this.data.recipes.find(r => r.id === d.recipeId);
-        if (!rec) return;
-        const baseS = Math.max(1, Number(rec.servings) || 1);
-        const ratio = d.servings / baseS;
-
-        const html = `
-          <div class="p-4 border-b border-slate-100 flex items-center justify-between shrink-0">
-            <h3 class="font-bold text-base text-slate-800">🛒 買い物リストへ材料を追加</h3>
-            <button type="button" onclick="app.closeGenericModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold">✕</button>
-          </div>
-          <div class="p-4 overflow-y-auto space-y-3 text-xs">
-            <div class="flex items-center justify-between p-2.5 rounded-xl bg-amber-50 border border-amber-200">
-              <span class="font-bold text-slate-800">👥 何人分買うか</span>
-              <div class="flex items-center gap-1.5">
-                <button type="button" onclick="app._addShopDraft.servings=Math.max(1, app._addShopDraft.servings-1); app.renderAddRecipeToShoppingModal();"
-                  class="w-7 h-7 rounded-lg bg-white border border-amber-300 font-extrabold">−</button>
-                <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-white font-extrabold">${d.servings}人分</span>
-                <button type="button" onclick="app._addShopDraft.servings=Math.min(20, app._addShopDraft.servings+1); app.renderAddRecipeToShoppingModal();"
-                  class="w-7 h-7 rounded-lg bg-white border border-amber-300 font-extrabold">＋</button>
-              </div>
-            </div>
-
-            <label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
-              <input type="checkbox" ${d.deductStock ? 'checked' : ''} onchange="app._addShopDraft.deductStock=this.checked; app.renderAddRecipeToShoppingModal();"
-                class="w-4 h-4 accent-emerald-600" />
-              <span>🧊 家にある在庫分を自動で差し引く</span>
-            </label>
-
-            <div class="space-y-1.5 max-h-56 overflow-y-auto">
-              ${(rec.ingredients || []).map((ing, idx) => {
-                const rawNum = (this.parseQuantityInput(ing.amount) || 0) * ratio;
-                const netInfo = this.computeNetShoppingQuantity(ing.name, rawNum, ing.unit, d.deductStock);
-                const checked = d.selectedIndices.includes(idx);
-                return `
-                  <label class="flex items-center justify-between gap-2 p-2 rounded-xl border ${checked ? 'bg-white border-slate-200' : 'bg-slate-50 border-slate-100 opacity-50'}">
-                    <div class="flex items-center gap-2 min-w-0">
-                      <input type="checkbox" ${checked ? 'checked' : ''} onchange="app.toggleAddShopIndex(${idx})" class="w-4 h-4 accent-amber-500" />
-                      <span class="font-bold truncate">${this.escapeHtml(ing.name)}</span>
-                    </div>
-                    <div class="text-right shrink-0">
-                      <span class="font-extrabold text-amber-800">${this.escapeHtml(this.formatQuantityLabel(netInfo.amount, netInfo.unit))}</span>
-                      ${netInfo.deducted > 0 ? `<span class="block text-[10px] text-sky-600 font-bold">在庫-${netInfo.deducted}${netInfo.stockUnit}済</span>` : ''}
-                    </div>
-                  </label>
-                `;
-              }).join('')}
-            </div>
-
-            <button type="button" onclick="app.commitAddRecipeToShopping()"
-              class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm shadow-md">
-              🛒 選択した材料を買い物リストへ追加
-            </button>
-          </div>
-        `;
-        this.openGenericModal(html);
-      },
-
-      toggleAddShopIndex(idx) {
-        const arr = this._addShopDraft.selectedIndices;
-        const pos = arr.indexOf(idx);
-        if (pos >= 0) arr.splice(pos, 1);
-        else arr.push(idx);
+      openStockShortagePicker() {
+        this._addShopDraft = {title:'在庫切れ・不足から追加', rows:[...this.data.inventory].sort((a,b)=>(Number(a.amount)>0)-(Number(b.amount)>0)).map(i=>({name:i.name,unit:i.unit,amount:this.getUnitConfig(i.unit).defaultAmount,selected:false,manual:true}))};
         this.renderAddRecipeToShoppingModal();
       },
-
-      commitAddRecipeToShopping() {
-        const d = this._addShopDraft;
-        const rec = this.data.recipes.find(r => r.id === d.recipeId);
-        if (!rec) return;
-        const baseS = Math.max(1, Number(rec.servings) || 1);
-        const ratio = d.servings / baseS;
-        let addedCount = 0;
-
-        (rec.ingredients || []).forEach((ing, idx) => {
-          if (!d.selectedIndices.includes(idx)) return;
-          const rawNum = (this.parseQuantityInput(ing.amount) || 0) * ratio;
-          const netInfo = this.computeNetShoppingQuantity(ing.name, rawNum, ing.unit, d.deductStock);
-          if ((this.parseQuantityInput(netInfo.amount) || 0) > 0) {
-            this.mergeIntoShoppingList(ing.name, this.guessShoppingCategory(ing.name), netInfo.amount, netInfo.unit);
-            addedCount++;
+      shoppingDraftSuggestion(row) {
+        const d=this._addShopDraft;
+        const need=this.parseQuantityInput(row.original)*d.servings/d.base;
+        const available=this.data.inventory.map(i=>({...i,left:Math.max(0,Number(i.amount)||0)}));
+        let shortage=need;
+        for(const r of d.rows){
+          if(r.original===undefined) continue;
+          let left=Math.max(0,this.parseQuantityInput(r.original)*d.servings/d.base);
+          if(r.selected || r===row) for(const i of available){
+            if(i.name.trim()!==r.name.trim())continue;
+            const factor=this.convertBetweenUnits(r.name,1,i.unit,r.unit);
+            if(!(factor>0))continue;
+            const take=Math.min(left,i.left*factor);left-=take;i.left=Math.max(0,i.left-take/factor);
           }
-        });
-
-        this.saveState(true);
-        this.closeGenericModal();
-        this.showToast(`🛒 ${addedCount}品の材料を買い物リストに追加しました`);
+          if(r===row){shortage=left;break;}
+        }
+        return {need, amount:String(Math.max(0,Number(shortage.toFixed(6))))};
+      },
+      renderAddRecipeToShoppingModal() {
+        const d=this._addShopDraft, e=v=>this.escapeHtml(String(v??''));
+        const known=this.getAllKnownIngredients();
+        this.openGenericModal(`
+          <div class="p-4 border-b flex justify-between"><h3 class="font-bold">🛒 ${e(d.title)}</h3><button onclick="app.closeGenericModal()">✕</button></div>
+          <div class="p-4 overflow-y-auto space-y-3 text-sm">
+          ${d.base ? `<label>何人分 <input type="number" min="1" step="1" value="${d.servings}" class="border rounded w-20" onchange="app.changeShoppingDraftServings(this.value)"> 人分</label>`:''}
+          ${d.rows.map((r,i)=>{const suggestion=r.original!==undefined?this.shoppingDraftSuggestion(r):null; const stocks=this.data.inventory.filter(x=>x.name.trim()===r.name.trim()); return `<div class="border rounded-xl p-2 space-y-1"><label class="flex gap-2 items-center"><input type="checkbox" ${r.selected?'checked':''} onchange="app._addShopDraft.rows[${i}].selected=this.checked;app.renderAddRecipeToShoppingModal()"> <b>${e(r.name)}</b></label><div class="text-xs text-slate-600">在庫：${stocks.length?stocks.map(x=>e(this.formatQuantityLabel(x.amount,x.unit))).join(' / '):'未登録'} ${suggestion?' / 必要：'+e(this.formatQuantityLabel(suggestion.need,r.unit)):''}</div><label>購入量 <input class="border rounded w-24 p-1" value="${e(r.manual || !suggestion ? r.amount : suggestion.amount)}" oninput="app._addShopDraft.rows[${i}].amount=this.value;app._addShopDraft.rows[${i}].manual=true"> ${e(r.unit)}</label></div>`}).join('')}
+          <div class="border rounded-xl p-2 space-y-2"><select id="draft-known" class="border rounded w-full" onchange="if(this.value!==''){app.addShoppingDraftKnown(Number(this.value))}"><option value="">登録済み材料から追加</option>${known.map((k,i)=>`<option value="${i}">${e(k.name)}</option>`).join('')}</select><input id="draft-free-name" placeholder="自由入力の食材名" class="border rounded w-full p-1"><select id="draft-free-unit" class="border rounded">${this.data.settings.units.map(u=>`<option>${e(u)}</option>`).join('')}</select><button class="bg-slate-100 rounded p-2" onclick="app.addShoppingDraftFree()">追加</button></div>
+          <button class="w-full bg-amber-500 text-white rounded-xl p-3 font-bold" onclick="app.commitAddRecipeToShopping()">選択した材料を買い物リストへ追加</button></div>`);
+      },
+      changeShoppingDraftServings(raw) {
+        const n=Number(raw);
+        if(!Number.isSafeInteger(n)||n<1){this.showToast('人数は1以上の整数で入力してください');this.renderAddRecipeToShoppingModal();return;}
+        this._addShopDraft.servings=n;
+        this.renderAddRecipeToShoppingModal();
+      },
+      addShoppingDraftKnown(i) {
+        const k=this.getAllKnownIngredients()[i]; if(!k)return;
+        this._addShopDraft.rows.push({...k,manual:true,selected:true}); this.renderAddRecipeToShoppingModal();
+      },
+      addShoppingDraftFree() {
+        const name=document.getElementById('draft-free-name').value.trim(), unit=document.getElementById('draft-free-unit').value;
+        if(!name)return;
+        this._addShopDraft.rows.push({name,unit,amount:this.getUnitConfig(unit).defaultAmount,manual:true,selected:true}); this.renderAddRecipeToShoppingModal();
+      },
+      commitAddRecipeToShopping() {
+        const d=this._addShopDraft;
+        const rows=d.rows.filter(r=>r.selected).map(r=>({...r,amount:r.manual || r.original===undefined ? r.amount : this.shoppingDraftSuggestion(r).amount}));
+        if(rows.some(r=>!Number.isFinite(this.parseConfirmedQuantity(r.amount)))){this.showToast('購入量を確認してください');return;}
+        let count=0;
+        rows.forEach(r=>{const amount=this.parseConfirmedQuantity(r.amount);if(amount>0){this.mergeIntoShoppingList(r.name,this.guessShoppingCategory(r.name),String(amount),r.unit);count++;}});
+        this.saveState(true);this.closeGenericModal();this.renderPreserveScroll();this.showToast(`🛒 ${count}品の材料を追加しました`);
       },
 
       // 要望2: レシピ新規作成・編集モーダル（人別評価を5段階・10段階から選択・変更可能）
@@ -6616,6 +6619,12 @@
           okText: '削除する',
           isDanger: true,
           onConfirm: () => {
+            // Preserve the current comparison before its source recipe disappears.
+            for (const log of this.data.calendarLogs) {
+              if (log.recipeId === id && Array.isArray(log.adjustedIngredients)) {
+                log.arrangements = this.getLogArrangements(log);
+              }
+            }
             this.data.recipes = this.data.recipes.filter(r => r.id !== id);
             this.saveState(true);
             this.closeGenericModal();
