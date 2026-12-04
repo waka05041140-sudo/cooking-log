@@ -5061,6 +5061,23 @@
         for(const item of this.data.shoppingList)if(ids.includes(item.id))item.checked=true;
         this.saveState(!this.shoppingMode);this.renderPreserveScroll();
       },
+      purchaseRecords() { return this.data.settings.purchaseRecords || []; },
+      purchaseUnitPrice(r) { const n=Number(r.amount); if(!(n>0))return null; return Number(r.price)/n*(r.unit==='g'||r.unit==='ml'?100:1); },
+      openPurchaseHistory() {
+        const e=x=>this.escapeHtml(String(x??'')); const q=this._purchaseSearch||'';
+        const rows=this.purchaseRecords().filter(r=>!q||r.name.includes(q)||r.store.includes(q)).slice().sort((a,b)=>b.date.localeCompare(a.date));
+        this.openGenericModal(`<div class="p-4 border-b flex justify-between"><b>💰 購入記録・価格比較</b><button onclick="app.closeGenericModal()">✕</button></div><div class="p-4 overflow-y-auto space-y-3"><button class="w-full bg-emerald-600 text-white rounded-xl p-3 font-bold" onclick="app.openPurchaseForm()">＋ 購入記録</button><input class="w-full rounded-xl border p-2" placeholder="材料・店舗で検索" value="${e(q)}" onchange="app._purchaseSearch=this.value;app.openPurchaseHistory()"><div class="text-xs text-slate-500">同じ材料・単位の税込単価を比較できます。価格未登録は集計しません。</div>${rows.map(r=>{const comparable=this.purchaseRecords().filter(x=>this.sameIngredient(x.name,r.name)&&x.unit===r.unit);const best=Math.min(...comparable.map(x=>this.purchaseUnitPrice(x)));return `<div class="border rounded-xl p-3 space-y-1"><div class="font-bold">${e(r.name)}　${e(r.price)}円</div><div class="text-xs">${e(r.store||'店舗未登録')}　${e(r.date.replace('T',' '))}　${e(r.amount)}${e(r.unit)}</div><div class="text-sm text-emerald-700">${r.unit==='g'||r.unit==='ml'?'100':''}${e(r.unit)}あたり ${Math.round(this.purchaseUnitPrice(r)*100)/100}円 ${this.purchaseUnitPrice(r)===best?'・記録内最安':''}</div><div class="text-xs">${e(r.discount||'値引き未記録')}</div><button class="text-sky-700 font-bold" onclick="app.openPurchaseForm('${r.id}')">編集</button>　<button class="text-rose-600" onclick="app.deletePurchaseRecord('${r.id}')">削除</button></div>`}).join('')||'<p>購入記録はありません</p>'}</div>`);
+      },
+      openPurchaseForm(id) {
+        const r=this.purchaseRecords().find(x=>x.id===id)||{};const e=x=>this.escapeHtml(String(x??''));const now=new Date();const date=this.localDay()+'T'+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+        this.openGenericModal(`<div class="p-4 border-b flex justify-between"><b>購入記録</b><button onclick="app.openPurchaseHistory()">✕</button></div><div class="p-4 overflow-y-auto space-y-3 text-sm"><label>材料名<input id="purchase-name" class="w-full border rounded-xl p-2" value="${e(r.name)}" list="purchase-names"></label><datalist id="purchase-names">${this.getAllKnownIngredients().map(x=>`<option value="${e(x.name)}">`).join('')}</datalist><label>店舗（任意）<input id="purchase-store" class="w-full border rounded-xl p-2" value="${e(r.store)}" list="purchase-stores"></label><datalist id="purchase-stores">${[...new Set(this.purchaseRecords().map(x=>x.store).filter(Boolean))].map(x=>`<option value="${e(x)}">`).join('')}</datalist><label>購入日時<input id="purchase-date" type="datetime-local" class="w-full border rounded-xl p-2" value="${e(r.date||date)}"></label><div class="grid grid-cols-2 gap-2"><label>数量<input id="purchase-amount" type="number" min="0" step="any" class="w-full border rounded-xl p-2" value="${e(r.amount)}"></label><label>単位<input id="purchase-unit" class="w-full border rounded-xl p-2" value="${e(r.unit||'g')}"></label></div><label>税込支払金額（円）<input id="purchase-price" type="number" min="0" step="1" class="w-full border rounded-xl p-2" value="${e(r.price)}"></label><label>値引き・通常価格メモ（任意）<input id="purchase-discount" class="w-full border rounded-xl p-2" value="${e(r.discount)}" placeholder="例：2割引・通常397円"></label>${id?'':'<label class="flex gap-2"><input id="purchase-stock" type="checkbox">在庫にも追加する（未反映の場合のみ）</label>'}<p class="text-xs text-slate-500">購入履歴の編集・削除は在庫を変更しません。</p><button class="w-full bg-emerald-600 text-white rounded-xl p-3 font-bold" onclick="app.savePurchaseRecord('${id||''}')">保存</button></div>`);
+      },
+      async savePurchaseRecord(id) {
+        if(this._purchaseSaving)return;const v=k=>document.getElementById('purchase-'+k)?.value.trim()||'';const r={id:id||'purchase_'+Date.now()+'_'+Math.random().toString(36).slice(2),name:v('name'),store:v('store'),date:v('date'),amount:Number(v('amount')),unit:v('unit'),price:Number(v('price')),discount:v('discount')};
+        if(!r.name||!r.date||!r.unit||!v('price')||!Number.isFinite(r.price)||r.price<0||!Number.isFinite(r.amount)||r.amount<=0)return this.showToast('材料・日時・数量・単位・金額を確認してください');
+        this._purchaseSaving=true;try{if(!id&&document.getElementById('purchase-stock')?.checked)await this.addWithDuplicateConfirmation(this.data.inventory,{id:'inv_'+Date.now()+'_'+Math.random().toString(36).slice(2),name:r.name,amount:r.amount,unit:r.unit},true);this.data.settings.purchaseRecords=[...this.purchaseRecords().filter(x=>x.id!==r.id),r];this.saveState(true);this.renderPreserveScroll();this.openPurchaseHistory();}finally{this._purchaseSaving=false;}
+      },
+      deletePurchaseRecord(id){if(!confirm('購入記録だけを削除します。在庫は変更しません。よろしいですか？'))return;this.data.settings.purchaseRecords=this.purchaseRecords().filter(x=>x.id!==id);this.saveState(true);this.openPurchaseHistory();},
       renderShoppingTab() {
         const mode=this._planShopFilter||'all';const today=this.localDay();const end=new Date(today+'T00:00:00');end.setDate(end.getDate()+this.planConfig().days-1);const unbought = this.data.shoppingList.filter(i => !i.checked && this.planDateVisible(i.date,mode));
         const bought = this.data.shoppingList.filter(i => i.checked);
@@ -5100,6 +5117,7 @@
 
             <div class="flex gap-1 overflow-x-auto">${this.planPeriods().map(([v,t])=>`<button class="flex-1 shrink-0 whitespace-nowrap rounded-xl p-2 text-xs font-bold ${mode===v?'bg-amber-100':'bg-white border'}" onclick="app._planShopFilter='${v}';app.renderPreserveScroll()">${t}</button>`).join('')}</div>
             ${!this.shoppingMode ? `
+              <button type="button" onclick="app.openPurchaseHistory()" class="w-full rounded-xl border border-emerald-200 bg-emerald-50 p-2 font-bold text-emerald-800">💰 購入記録・価格比較</button>
               <button type="button" onclick="app.openStockShortagePicker()" class="w-full rounded-xl border border-sky-200 bg-sky-50 p-2 font-bold text-sky-800">不足材料・在庫から追加</button>
               <div class="bg-white rounded-2xl p-2.5 border border-slate-200 space-y-2 text-xs min-w-0">
                 <div class="flex items-center gap-1.5 min-w-0">
@@ -5365,7 +5383,7 @@
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 25</span></h2>${this._failedSaveSnapshot?'<button class="bg-amber-100 p-2 rounded-xl" onclick="app.exportFailedSave()">保存失敗データを退避</button>':''}
+            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 26</span></h2>${this._failedSaveSnapshot?'<button class="bg-amber-100 p-2 rounded-xl" onclick="app.exportFailedSave()">保存失敗データを退避</button>':''}
 
             ${this.renderPlanSettings()}
             ${this.renderMasterSettings()}
