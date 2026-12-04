@@ -621,7 +621,7 @@
     ];
 
     const DRUM_MAX_INT = 5000;
-    const DRUM_QUICK_NUMBERS = [1, 2, 3, 5, 50, 100, 200, 300, 500, 800, 1000, 2000, 5000];
+    const DRUM_QUICK_NUMBERS = [1, 2, 3, 5, 10, 50, 100, 200, 300, 500, 800, 1000, 2000, 5000];
     const MAX_SERVINGS = 20;
 
     const app = {
@@ -1387,16 +1387,46 @@
         });
       },
 
+      ingredientCategoryKey(name) {
+        return String(name || '').normalize('NFKC').trim().toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0)-96));
+      },
+      getDrumQuickNumbers() {
+        const a=this.data.settings.drumQuickNumbers;
+        return Array.isArray(a) && a.length && a.every(n=>Number.isFinite(n)&&n>=0&&n<=DRUM_MAX_INT) ? a : DRUM_QUICK_NUMBERS;
+      },
+      saveDrumQuickNumbers(reset=false) {
+        const raw=document.getElementById('quick-number-settings').value.trim();
+        const parts=raw.split(/[,、\s]+/).filter(Boolean);
+        const nums=parts.map(Number);
+        if(!reset && (!nums.length || nums.some(n=>!Number.isFinite(n)||n<0||n>DRUM_MAX_INT))) {this.showToast('0〜5000の数字を入力してください');return;}
+        this.data.settings.drumQuickNumbers=reset?[...DRUM_QUICK_NUMBERS]:[...new Set(nums)];
+        this.saveState(true);this.renderDrumQuickChips();this.renderPreserveScroll();
+      },
+      saveIngredientCategory() {
+        const name=this.ingredientCategoryKey(document.getElementById('ingredient-category-name').value);
+        const category=document.getElementById('ingredient-category-value').value;
+        if(!name || !this.data.settings.shoppingCategories.includes(category)) return;
+        const rules=this.data.settings.ingredientCategoryOverrides||[];
+        this.data.settings.ingredientCategoryOverrides=[...rules.filter(r=>r.name!==name),{name,category}];
+        this.data.shoppingList.forEach(r=>{if(this.ingredientCategoryKey(r.name)===name)r.category=category;});
+        this.saveState(true);this.renderPreserveScroll();
+      },
+      removeIngredientCategory(index) {
+        this.data.settings.ingredientCategoryOverrides.splice(index,1);this.saveState(true);this.renderPreserveScroll();
+      },
       guessShoppingCategory(name) {
-        const n = (name || '').toLowerCase();
+        const n = this.ingredientCategoryKey(name);
         const cats = this.data.settings.shoppingCategories;
-        const findCat = (target) => cats.includes(target) ? target : (cats[0] || 'その他');
-        if (['鶏', '豚', '牛', '肉', 'ひき肉', 'ベーコン', 'ハム', 'ソーセージ'].some(k => n.includes(k))) return findCat('肉類');
-        if (['鮭', 'さば', '鯖', 'まぐろ', 'えび', 'いか', 'たこ', '魚', 'しらす', 'ツナ'].some(k => n.includes(k))) return findCat('魚類');
-        if (['牛乳', 'チーズ', 'ヨーグルト', 'バター', '生クリーム'].some(k => n.includes(k))) return findCat('乳製品');
-        if (['卵', 'たまご', '豆腐', '納豆', '油揚げ', '厚揚げ'].some(k => n.includes(k))) return findCat('卵・大豆製品');
-        if (['醤油', 'しょうゆ', 'みりん', '酒', '味噌', 'みそ', '砂糖', '塩', '油', 'マヨネーズ', 'ケチャップ', 'だし'].some(k => n.includes(k))) return findCat('調味料');
-        if (['玉ねぎ', 'ねぎ', 'ネギ', 'キャベツ', 'にんじん', '人参', 'じゃがいも', 'トマト', 'ピーマン', 'レタス', 'ほうれん草', '大根', 'きのこ', 'しめじ'].some(k => n.includes(k))) return findCat('野菜');
+        const override = (this.data.settings.ingredientCategoryOverrides || []).find(r => r.name === n);
+        if (override && cats.includes(override.category)) return override.category;
+        const findCat = (target) => cats.includes(target) ? target : (cats.includes('その他') ? 'その他' : (cats[0] || 'その他'));
+        if (['小松菜','こまつな','ほうれん草','ほうれんそう','キャベツ','きゃべつ','ピーマン','ぴーまん','じゃがいも','玉ねぎ','玉葱','たまねぎ'].some(k => n.includes(this.ingredientCategoryKey(k)))) return findCat('野菜');
+        if (['鶏', '豚', '牛', '肉', 'ひき肉', 'ベーコン', 'ハム', 'ソーセージ'].some(k => n.includes(this.ingredientCategoryKey(k)))) return findCat('肉類');
+        if (['鮭', 'さば', '鯖', 'まぐろ', 'えび', 'いか', 'たこ', '魚', 'しらす', 'ツナ'].some(k => n.includes(this.ingredientCategoryKey(k)))) return findCat('魚類');
+        if (['牛乳', 'チーズ', 'ヨーグルト', 'バター', '生クリーム'].some(k => n.includes(this.ingredientCategoryKey(k)))) return findCat('乳製品');
+        if (['卵', 'たまご', '豆腐', '納豆', '油揚げ', '厚揚げ'].some(k => n.includes(this.ingredientCategoryKey(k)))) return findCat('卵・大豆製品');
+        if (['醤油', 'しょうゆ', 'みりん', '酒', '味噌', 'みそ', '砂糖', '塩', '油', 'マヨネーズ', 'ケチャップ', 'だし'].some(k => n.includes(this.ingredientCategoryKey(k)))) return findCat('調味料');
+        if (['玉ねぎ', 'ねぎ', 'ネギ', 'キャベツ', 'にんじん', '人参', 'じゃがいも', 'トマト', 'ピーマン', 'レタス', 'ほうれん草', '大根', 'きのこ', 'しめじ'].some(k => n.includes(this.ingredientCategoryKey(k)))) return findCat('野菜');
         return findCat('野菜');
       },
 
@@ -1541,7 +1571,7 @@
       renderDrumQuickChips() {
         const box = document.getElementById('drum-quick-chips');
         if (!box) return;
-        box.innerHTML = DRUM_QUICK_NUMBERS.map(q => `
+        box.innerHTML = this.getDrumQuickNumbers().map(q => `
           <button type="button" onclick="app.setDrumQuickNumber(${q})"
             class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 font-bold text-[11px] transition">
             ${q}
@@ -2346,6 +2376,7 @@
         document.getElementById('drum-modal-title').textContent = title;
         const directInp = document.getElementById('drum-direct-num');
         if (directInp) directInp.value = String(safeNum);
+        this.renderDrumQuickChips();
         this.rebuildDrumWheels();
         document.getElementById('drum-modal').classList.remove('hidden');
 
@@ -2389,8 +2420,7 @@
         const directInp = document.getElementById('drum-direct-num');
         if (directInp) {
           directInp.value = String(clamped);
-          directInp.focus();
-          directInp.select();
+          directInp.blur();
         }
         this.onDrumDirectNumberInput(String(clamped));
       },
@@ -5182,7 +5212,7 @@
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 5</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 7</span></h2>
 
             <!-- 3. 料理カテゴリー追加・編集 -->
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
@@ -5356,6 +5386,20 @@
               </div>
             </div>
 
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
+              <h3 class="font-bold text-sm text-slate-800">🥕 材料ごとの買い物カテゴリー設定</h3>
+              <p class="text-slate-500">登録すると今後の自動分類と現在の買い物リストに反映します。</p>
+              <select class="w-full p-2 rounded-xl border border-slate-200" onchange="document.getElementById('ingredient-category-name').value=this.value"><option value="">登録済み材料から選択</option>${this.getAllKnownIngredients().map(r=>`<option value="${this.escapeHtml(r.name)}">${this.escapeHtml(r.name)}</option>`).join('')}</select>
+              <input id="ingredient-category-name" placeholder="材料名（自由入力可）" class="w-full p-2 rounded-xl border border-slate-200" />
+              <div class="flex gap-2"><select id="ingredient-category-value" class="flex-1 min-w-0 p-2 rounded-xl border border-slate-200">${s.shoppingCategories.map(c=>`<option value="${this.escapeHtml(c)}">${this.escapeHtml(c)}</option>`).join('')}</select><button onclick="app.saveIngredientCategory()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">保存</button></div>
+              ${(s.ingredientCategoryOverrides||[]).map((r,i)=>`<div class="flex items-center gap-2 bg-slate-50 rounded-xl p-2"><span class="flex-1">${this.escapeHtml(r.name)} → ${this.escapeHtml(r.category)}</span><button onclick="app.removeIngredientCategory(${i})" class="text-rose-500">削除</button></div>`).join('')}
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
+              <h3 class="font-bold text-sm text-slate-800">🔢 数量のクイック選択設定</h3>
+              <p class="text-slate-500">数字をカンマで区切って、表示したい順に入力してください。</p>
+              <input id="quick-number-settings" value="${this.getDrumQuickNumbers().join(', ')}" class="w-full p-2 rounded-xl border border-slate-200" />
+              <div class="flex gap-2"><button onclick="app.saveDrumQuickNumbers()" class="px-4 py-2 rounded-xl bg-amber-500 text-white font-bold">保存</button><button onclick="app.saveDrumQuickNumbers(true)" class="px-4 py-2 rounded-xl bg-slate-100 font-bold">初期値に戻す</button></div>
+            </div>
             <!-- 1. 統合セキュリティ設定（1つのロックでまとめて保護） -->
             <div class="bg-white rounded-2xl p-4 border-2 ${isLocked ? 'border-indigo-300 bg-indigo-50/20' : 'border-indigo-200'} space-y-3 min-w-0">
               <div class="flex items-center justify-between gap-2">
