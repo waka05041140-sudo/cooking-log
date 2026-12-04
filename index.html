@@ -543,15 +543,15 @@
 
       async saveImage(id, dataUrl) {
         if (!this.db) await this.init();
-        if (!this.db) return id;
-        return new Promise((resolve) => {
+        if (!this.db) {alert("写真を保存できませんでした");throw new Error("ImageDB unavailable");}
+        return new Promise((resolve,reject) => {
           try {
             const tx = this.db.transaction(this.storeName, 'readwrite');
             tx.objectStore(this.storeName).put(dataUrl, id);
             tx.oncomplete = () => resolve(id);
-            tx.onerror = () => resolve(id);
-          } catch (_) {
-            resolve(id);
+            tx.onerror = tx.onabort = () => {alert("写真を保存できませんでした");reject(tx.error||new Error("Image save failed"));};
+          } catch (e) {
+            alert("写真を保存できませんでした");reject(e);
           }
         });
       },
@@ -1485,6 +1485,8 @@
           }
         });
 
+        for(const log of [...(this.data.calendarLogs||[]),...this.getMealPlans()]) for(const ing of log.adjustedIngredients||[]) if(ing.name&&!map.has(ing.name)) map.set(ing.name,{name:ing.name,amount:ing.amount||this.getUnitConfig(ing.unit||defUnit).defaultAmount,unit:ing.unit||defUnit,category:this.guessShoppingCategory(ing.name)});
+        for(const ing of this.data.settings.ingredientMaster||[]) if(ing.name&&!map.has(ing.name)) map.set(ing.name,ing);
         return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
       },
 
@@ -1541,7 +1543,8 @@
               };
             } catch (e) {
               console.error('データ読み込みエラー:', e);
-              this.seedSampleData();
+              alert('保存データを読み込めませんでした。上書きを防ぐため起動を中止します。');
+              return;
             }
           } else {
             this.seedSampleData();
@@ -1557,6 +1560,7 @@
             customCategories: Array.isArray(r.customCategories) ? r.customCategories : []
           }));
 
+          this.data.settings.ingredientMaster=this.getAllKnownIngredients();
           // One-time migration for the pre-release build with inaccessible initial credentials.
           if (this.migrateSecuritySetup()) this.saveState(false);
           this.securityUnlocked = !this.isSecuritySetupComplete();
@@ -1779,15 +1783,14 @@
       },
 
       saveState(recordHistory = true) {
+        this.data.settings.ingredientMaster=this.getAllKnownIngredients();
+        try { localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.data)); }
+        catch(e) { console.error('保存エラー:',e); alert('保存できませんでした。入力内容は現在の画面に残っています。空き容量を確認し、アプリを閉じる前にバックアップしてください。'); throw e; }
+
         if (recordHistory && !this.shoppingMode) {
           this.historyStack.push(JSON.stringify(this.data));
           if (this.historyStack.length > 30) this.historyStack.shift();
           this.redoStack = [];
-        }
-        try {
-          localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.data));
-        } catch (e) {
-          console.error('保存エラー:', e);
         }
         this.updateHeaderBadges();
       },
@@ -5046,14 +5049,14 @@
 
             <div class="flex gap-1 overflow-x-auto">${this.planPeriods().map(([v,t])=>`<button class="flex-1 shrink-0 whitespace-nowrap rounded-xl p-2 text-xs font-bold ${mode===v?'bg-amber-100':'bg-white border'}" onclick="app._planShopFilter='${v}';app.renderPreserveScroll()">${t}</button>`).join('')}</div>
             ${!this.shoppingMode ? `
-              <button type="button" onclick="app.openStockShortagePicker()" class="w-full rounded-xl border border-sky-200 bg-sky-50 p-2 font-bold text-sky-800">在庫切れ・不足から追加</button>
+              <button type="button" onclick="app.openStockShortagePicker()" class="w-full rounded-xl border border-sky-200 bg-sky-50 p-2 font-bold text-sky-800">不足材料・在庫から追加</button>
               <div class="bg-white rounded-2xl p-2.5 border border-slate-200 space-y-2 text-xs min-w-0">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <input id="shop-name-inp" type="text" placeholder="買うもの・食材名"
                     onkeydown="if(event.key==='Enter'){event.preventDefault();app.addShoppingManual();}"
                     class="flex-1 min-w-0 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold" />
                   <button type="button" onclick="app._shopMatPickerOpen=!app._shopMatPickerOpen; app.renderPreserveScroll();"
-                    class="px-2.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold shrink-0">
+                    class="px-2.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold flex-1 min-w-0">
                     🥕 材料から選ぶ
                   </button>
                 </div>
@@ -5311,7 +5314,7 @@
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 17</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 18</span></h2>
 
             ${this.renderPlanSettings()}
             <!-- 3. 料理カテゴリー追加・編集 -->
@@ -6320,7 +6323,9 @@
         this.renderAddRecipeToShoppingModal();
       },
       openStockShortagePicker() {
-        this._addShopDraft = {title:'在庫切れ・不足から追加', rows:[...this.data.inventory].sort((a,b)=>(Number(a.amount)>0)-(Number(b.amount)>0)).map(i=>({name:i.name,unit:i.unit,amount:this.getUnitConfig(i.unit).defaultAmount,selected:false,manual:true}))};
+        const shortages=this.planShoppingCoverage().filter(r=>r.left>0.000001).map(r=>({...r,amount:String(Number(r.left.toFixed(6))),selected:true,manual:true,section:'追加購入が必要'}));
+        const stocks=[...this.data.inventory].filter(i=>!shortages.some(r=>this.sameIngredient(r.name,i.name))).sort((a,b)=>(Number(a.amount)>0)-(Number(b.amount)>0)).map(i=>({name:i.name,unit:i.unit,amount:this.getUnitConfig(i.unit).defaultAmount,selected:false,manual:true,section:Number(i.amount)>0?'その他の在庫材料':'在庫切れ'}));
+        this._addShopDraft={title:'不足材料・在庫から追加',rows:[...shortages,...stocks]};
         this.renderAddRecipeToShoppingModal();
       },
       shoppingDraftSuggestion(row) {
@@ -6350,7 +6355,7 @@
           <div class="p-4 border-b flex justify-between"><h3 class="font-bold">🛒 ${e(d.title)}</h3><button onclick="app.closeGenericModal()">✕</button></div>
           <div id="shopping-draft-scroll" class="p-4 overflow-y-auto space-y-3 text-sm">
           ${d.base ? `<div class="rounded-xl bg-slate-50 border p-3"><div class="font-bold mb-2">何人分</div><div class="flex items-center justify-center gap-3"><button type="button" aria-label="人数を減らす" class="w-12 h-12 rounded-xl bg-slate-200 text-2xl font-bold" onclick="app.changeShoppingDraftServings(Math.max(1,Number(app._addShopDraft.servings)-1))">−</button><input aria-label="人数" type="number" inputmode="numeric" min="1" step="1" value="${d.servings}" class="w-20 h-12 border rounded-xl text-center text-xl font-bold" onchange="app.changeShoppingDraftServings(this.value)"><button type="button" aria-label="人数を増やす" class="w-12 h-12 rounded-xl bg-amber-500 text-white text-2xl font-bold" onclick="app.changeShoppingDraftServings(Number(app._addShopDraft.servings)+1)">＋</button><span>人分</span></div></div>`:''}
-          ${d.rows.map((r,i)=>{const suggestion=r.original!==undefined?this.shoppingDraftSuggestion(r):null; const stocks=this.data.inventory.filter(x=>this.sameIngredient(x.name,r.name)); return `<div class="border rounded-xl p-2 space-y-1"><label class="flex gap-2 items-center"><input type="checkbox" ${r.selected?'checked':''} onchange="app._addShopDraft.rows[${i}].selected=this.checked;app.renderAddRecipeToShoppingModal()"> <b>${e(r.name)}</b></label><div class="text-xs text-slate-600">在庫：${stocks.length?stocks.map(x=>e(this.formatQuantityLabel(x.amount,x.unit))).join(' / '):'未登録'} ${suggestion||r.need!==undefined?' / 必要：'+e(this.formatQuantityLabel(suggestion?suggestion.need:r.need,r.unit)):''}${stocks.some(x=>Number(x.amount)>0&&!(this.convertBetweenUnits(r.name,1,x.unit,r.unit)>0))?' / 単位換算できない在庫あり':''}</div>${r.listed-r.sharedListed>0.000001?`<div class="text-xs text-emerald-700 font-bold">✓ この献立から追加済み（充当量）：${e(this.formatQuantityLabel(r.listed-r.sharedListed,r.unit))}</div>`:''}${r.sharedListed>0?`<div class="text-xs text-slate-500">別途登録した買い物から充当見込み：${e(this.formatQuantityLabel(r.sharedListed,r.unit))}（必要なら追加可）</div>`:''}${r.purchasedListed>0?`<div class="text-xs text-slate-500">うち購入チェック済み・在庫未反映：${e(this.formatQuantityLabel(r.purchasedListed,r.unit))}</div>`:''}<label>購入量 <button type="button" class="border rounded-xl p-2 bg-amber-50" onclick="app.editShoppingDraftQty(${i})">${e(r.manual || !suggestion ? r.amount : suggestion.amount)} ${e(r.unit)} ▾</button></label></div>`}).join('')}
+          ${d.rows.map((r,i)=>{const suggestion=r.original!==undefined?this.shoppingDraftSuggestion(r):null; const stocks=this.data.inventory.filter(x=>this.sameIngredient(x.name,r.name)); return `${r.section&&(i===0||d.rows[i-1].section!==r.section)?`<h4 class="font-bold ${r.section==='追加購入が必要'?'text-rose-700':'text-slate-700'}">${e(r.section)}</h4>`:''}<div class="border rounded-xl p-2 space-y-1"><label class="flex gap-2 items-center"><input type="checkbox" ${r.selected?'checked':''} onchange="app._addShopDraft.rows[${i}].selected=this.checked;app.renderAddRecipeToShoppingModal()"> <b>${e(r.name)}</b></label>${r.section==='追加購入が必要'?`<div class="text-xs text-rose-700">${e(r.date)} ${e(r.title)}・追加購入が必要 ${e(this.formatQuantityLabel(r.left,r.unit))} / 購入予定 ${e(this.formatQuantityLabel(r.listed,r.unit))}</div>`:''}<div class="text-xs text-slate-600">在庫：${stocks.length?stocks.map(x=>e(this.formatQuantityLabel(x.amount,x.unit))).join(' / '):'未登録'} ${suggestion||r.need!==undefined?' / 必要：'+e(this.formatQuantityLabel(suggestion?suggestion.need:r.need,r.unit)):''}${stocks.some(x=>Number(x.amount)>0&&!(this.convertBetweenUnits(r.name,1,x.unit,r.unit)>0))?' / 単位換算できない在庫あり':''}</div>${r.listed-r.sharedListed>0.000001?`<div class="text-xs text-emerald-700 font-bold">✓ この献立から追加済み（充当量）：${e(this.formatQuantityLabel(r.listed-r.sharedListed,r.unit))}</div>`:''}${r.sharedListed>0?`<div class="text-xs text-slate-500">別途登録した買い物から充当見込み：${e(this.formatQuantityLabel(r.sharedListed,r.unit))}（必要なら追加可）</div>`:''}${r.purchasedListed>0?`<div class="text-xs text-slate-500">うち購入チェック済み・在庫未反映：${e(this.formatQuantityLabel(r.purchasedListed,r.unit))}</div>`:''}<label>購入量 <button type="button" class="border rounded-xl p-2 bg-amber-50" onclick="app.editShoppingDraftQty(${i})">${e(r.manual || !suggestion ? r.amount : suggestion.amount)} ${e(r.unit)} ▾</button></label></div>`}).join('')}
           <div class="border rounded-xl p-3 space-y-2 bg-sky-50"><button type="button" class="w-full bg-white border border-sky-200 rounded-xl p-2 text-sky-900 font-bold" onclick="app._addShopDraft.pickerOpen=!app._addShopDraft.pickerOpen;app.renderAddRecipeToShoppingModal()">🥕 登録済みの全材料から選択（${known.length}種） ${d.pickerOpen?'▲ 閉じる':'▼ 開く'}</button>${d.pickerOpen?`<div class="flex flex-wrap gap-2 max-h-40 overflow-y-auto">${known.map((k,i)=>`<button type="button" class="bg-white border rounded-lg px-3 py-2" onclick="app.addShoppingDraftKnown(${i})">${e(k.name)}</button>`).join('')}</div>`:''}<div class="flex gap-2"><input id="draft-free-name" value="${e(d.freeName||'')}" oninput="app._addShopDraft.freeName=this.value" placeholder="自由入力の食材名" class="border rounded-xl flex-1 min-w-0 p-2"><button type="button" class="bg-amber-500 text-white rounded-xl p-2 font-bold" onclick="app.addShoppingDraftFree()">数量・単位を選ぶ</button></div></div>
           <button class="w-full bg-amber-500 text-white rounded-xl p-3 font-bold" onclick="app.commitAddRecipeToShopping()">選択した材料を買い物リストへ追加</button></div>`);
         document.getElementById("shopping-draft-scroll").scrollTop=top;
@@ -6375,7 +6380,7 @@
         const rows=d.rows.filter(r=>r.selected).map(r=>({...r,amount:r.manual || r.original===undefined ? r.amount : this.shoppingDraftSuggestion(r).amount}));
         if(rows.some(r=>!Number.isFinite(this.parseConfirmedQuantity(r.amount)))){this.showToast('購入量を確認してください');return;}
         let count=0;
-        for(const r of rows){const amount=this.parseConfirmedQuantity(r.amount);if(amount>0){await this.mergeIntoShoppingList(r.name,this.guessShoppingCategory(r.name),String(amount),r.unit,d.date||null,d.planId||null);count++;}}
+        for(const r of rows){const amount=this.parseConfirmedQuantity(r.amount);if(amount>0){await this.mergeIntoShoppingList(r.name,this.guessShoppingCategory(r.name),String(amount),r.unit,r.date||d.date||null,r.planId||d.planId||null);count++;}}
         this.saveState(true);this.closeGenericModal();this.renderPreserveScroll();this.showToast(`🛒 ${count}品の材料を追加しました`);
       },
 
