@@ -1271,7 +1271,7 @@
       convertBetweenUnits(name, amount, from, to) {
         if (from === to) return Number(amount);
         const rules = (this.data.settings.unitConversions || []).filter(r => Number.isFinite(Number(r.factor)) && Number(r.factor)>0);
-        const specific = rules.filter(r => (r.ingredient||'').trim() === name.trim());
+        const specific = rules.filter(r => (r.ingredient||'').trim() && this.sameIngredient(r.ingredient,name));
         const general = rules.filter(r => !(r.ingredient||'').trim() && !specific.some(x=>(x.fromUnit===r.fromUnit && x.toUnit===r.toUnit)||(x.fromUnit===r.toUnit && x.toUnit===r.fromUnit)));
         const queue = [[from, Number(amount)]], seen = new Set([from]);
         while(queue.length) {
@@ -1289,7 +1289,7 @@
       groupSameNames(items) {
         const groups = new Map();
         for (const item of items) {
-          const name = item.name.trim();
+          const name = this.ingredientAliasKey(item.name);
           if (!groups.has(name)) groups.set(name, []);
           groups.get(name).push(item);
         }
@@ -1297,7 +1297,7 @@
       },
 
       async addWithDuplicateConfirmation(list, entry, inventory=false) {
-        const allMatches=list.filter(x=>x.name.trim()===entry.name.trim());
+        const allMatches=list.filter(x=>this.sameIngredient(x.name,entry.name));
         const matches=allMatches.filter(x=>inventory || !x.checked);
         for(const x of matches) {
           const converted=this.convertBetweenUnits(entry.name,this.parseQuantityInput(entry.amount),entry.unit,x.unit);
@@ -1326,11 +1326,11 @@
       getInventoryStockForIngredient(name, unit) {
         const cleanName = (name || '').trim();
         if (!cleanName) return null;
-        const exact = this.data.inventory.find(i => i.name === cleanName && i.unit === unit);
+        const exact = this.data.inventory.find(i => this.sameIngredient(i.name,cleanName) && i.unit === unit);
         if (exact) {
           return { amount: Number(exact.amount) || 0, unit: exact.unit, item: exact };
         }
-        const anyMatch = this.data.inventory.find(i => i.name === cleanName);
+        const anyMatch = this.data.inventory.find(i => this.sameIngredient(i.name,cleanName));
         if (anyMatch) {
           return { amount: Number(anyMatch.amount) || 0, unit: anyMatch.unit, item: anyMatch };
         }
@@ -1387,6 +1387,22 @@
         });
       },
 
+      ingredientAliasKey(name) {
+        const raw=String(name||'').trim();
+        const group=(this.data.settings.ingredientAliases||[]).find(g=>g.includes(raw));
+        return group ? group[0] : raw;
+      },
+      sameIngredient(a,b) { return this.ingredientAliasKey(a)===this.ingredientAliasKey(b); },
+      saveIngredientAliases() {
+        const names=[...new Set(document.getElementById('ingredient-alias-names').value.split(/[,、\n]+/).map(x=>x.trim()).filter(Boolean))];
+        if(names.length<2)return this.showToast('2種類以上の材料名を入力してください');
+        const groups=this.data.settings.ingredientAliases||[];
+        const overlap=groups.filter(g=>g.some(n=>names.includes(n)));
+        const merged=[...new Set([...names,...overlap.flat()])];
+        this.data.settings.ingredientAliases=[...groups.filter(g=>!overlap.includes(g)),merged];
+        this.saveState(true);this.renderPreserveScroll();
+      },
+      removeIngredientAliases(i) {this.data.settings.ingredientAliases.splice(i,1);this.saveState(true);this.renderPreserveScroll();},
       ingredientCategoryKey(name) {
         return String(name || '').normalize('NFKC').trim().toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0)-96));
       },
@@ -1403,21 +1419,21 @@
         this.saveState(true);this.renderDrumQuickChips();this.renderPreserveScroll();
       },
       saveIngredientCategory() {
-        const name=this.ingredientCategoryKey(document.getElementById('ingredient-category-name').value);
+        const name=this.ingredientCategoryKey(this.ingredientAliasKey(document.getElementById('ingredient-category-name').value));
         const category=document.getElementById('ingredient-category-value').value;
         if(!name || !this.data.settings.shoppingCategories.includes(category)) return;
         const rules=this.data.settings.ingredientCategoryOverrides||[];
-        this.data.settings.ingredientCategoryOverrides=[...rules.filter(r=>r.name!==name),{name,category}];
-        this.data.shoppingList.forEach(r=>{if(this.ingredientCategoryKey(r.name)===name)r.category=category;});
+        this.data.settings.ingredientCategoryOverrides=[...rules.filter(r=>this.ingredientCategoryKey(this.ingredientAliasKey(r.name))!==name),{name,category}];
+        this.data.shoppingList.forEach(r=>{if(this.ingredientCategoryKey(this.ingredientAliasKey(r.name))===name)r.category=category;});
         this.saveState(true);this.renderPreserveScroll();
       },
       removeIngredientCategory(index) {
         this.data.settings.ingredientCategoryOverrides.splice(index,1);this.saveState(true);this.renderPreserveScroll();
       },
       guessShoppingCategory(name) {
-        const n = this.ingredientCategoryKey(name);
+        const n = this.ingredientCategoryKey(this.ingredientAliasKey(name));
         const cats = this.data.settings.shoppingCategories;
-        const override = (this.data.settings.ingredientCategoryOverrides || []).find(r => r.name === n);
+        const override = (this.data.settings.ingredientCategoryOverrides || []).find(r => this.ingredientCategoryKey(this.ingredientAliasKey(r.name)) === n);
         if (override && cats.includes(override.category)) return override.category;
         const findCat = (target) => cats.includes(target) ? target : (cats.includes('その他') ? 'その他' : (cats[0] || 'その他'));
         if (['小松菜','こまつな','ほうれん草','ほうれんそう','キャベツ','きゃべつ','ピーマン','ぴーまん','じゃがいも','玉ねぎ','玉葱','たまねぎ'].some(k => n.includes(this.ingredientCategoryKey(k)))) return findCat('野菜');
@@ -3987,7 +4003,7 @@
           const name = (item.name || '').trim(); if (!name) return;
           const quantity = item.disabled && !isBase ? 0 : this.parseQuantityInput(item.amount) * (isBase ? ratio : 1);
           if (!Number.isFinite(quantity)) return;
-          let group = groups.find(g => g.name === name && this.convertBetweenUnits(name, 1, item.unit, g.unit) !== null);
+          let group = groups.find(g => this.sameIngredient(g.name,name) && this.convertBetweenUnits(name, 1, item.unit, g.unit) !== null);
           if (!group) { group = {name, unit:item.unit, expected:0, actual:0}; groups.push(group); }
           group[isBase ? 'expected' : 'actual'] += this.convertBetweenUnits(name, quantity, item.unit, group.unit);
         };
@@ -4288,7 +4304,7 @@
         const priorRemaining = (priorIngredients || []).filter(i=>!i.disabled).map(i=>({...i,left:Math.max(0,this.parseQuantityInput(i.amount)||0)}));
         const unchanged = priorIngredients !== null && remaining.every(i=>{
           let left=i.left;
-          for(const p of priorRemaining){if(p.name.trim()!==i.name.trim())continue;const f=this.convertBetweenUnits(i.name,1,p.unit,i.unit);if(!(f>0))continue;const take=Math.min(left,p.left*f);left-=take;p.left-=take/f;}
+          for(const p of priorRemaining){if(!this.sameIngredient(p.name,i.name))continue;const f=this.convertBetweenUnits(i.name,1,p.unit,i.unit);if(!(f>0))continue;const take=Math.min(left,p.left*f);left-=take;p.left-=take/f;}
           return left<1e-7;
         }) && priorRemaining.every(i=>i.left<1e-7);
         if(unchanged)return rows;
@@ -4297,7 +4313,7 @@
           const prior = old.filter(p=>p.id===inv.id && p.name===inv.name && p.unit===inv.unit).reduce((n,p)=>n+p.amount,0);
           let need=0;
           for (const i of remaining) {
-            if (i.name.trim()!==inv.name.trim()) continue;
+            if (!this.sameIngredient(i.name,inv.name)) continue;
             const factor=this.convertBetweenUnits(inv.name,1,i.unit,inv.unit);
             if (!(factor>0)) continue;
             const take=Math.min(i.left*factor, Math.max(0,(Number(inv.amount)||0)+prior-need));
@@ -4758,7 +4774,7 @@
         const amount = type === 'unused' ? '' : (this._calArrAmount || '1');
         const unit = type === 'unused' ? '' : (this._calArrUnit || '');
         const list=this._calendarDraft.adjustedIngredients;
-        const ing=list.find(i=>i.name.trim()===name && (type==='unused'||this.convertBetweenUnits(name,1,unit,i.unit)!==null));
+        const ing=list.find(i=>this.sameIngredient(i.name,name) && (type==='unused'||this.convertBetweenUnits(name,1,unit,i.unit)!==null));
         if(ing){
           const delta=type==='unused'?0:this.convertBetweenUnits(name,this.parseQuantityInput(amount),unit,ing.unit);
           const n=type==='unused'?0:Math.max(0,(ing.disabled?0:this.parseQuantityInput(ing.amount))+(type==='increase'?delta:-delta));
@@ -4907,7 +4923,7 @@
           : knownIngs;
 
         const groupedHtml = cats.map(cat => {
-          const items = this.groupSameNames(unbought.filter(i => (unbought.find(x=>x.name.trim()===i.name.trim())?.category || i.category) === cat));
+          const items = this.groupSameNames(unbought.filter(i => (unbought.find(x=>this.sameIngredient(x.name,i.name))?.category || i.category) === cat));
           if (items.length === 0) return '';
           return `
             <div class="bg-white rounded-2xl p-3 border border-slate-200/90 shadow-2xs space-y-2 min-w-0">
@@ -5389,12 +5405,18 @@
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
               <h3 class="font-bold text-sm text-slate-800">🥕 材料ごとの買い物カテゴリー設定</h3>
               <p class="text-slate-500">登録すると今後の自動分類と現在の買い物リストに反映します。</p>
-              <select class="w-full p-2 rounded-xl border border-slate-200" onchange="document.getElementById('ingredient-category-name').value=this.value"><option value="">登録済み材料から選択</option>${this.getAllKnownIngredients().map(r=>`<option value="${this.escapeHtml(r.name)}">${this.escapeHtml(r.name)}</option>`).join('')}</select>
+              <details class="border border-sky-200 rounded-xl bg-sky-50"><summary class="p-2 font-bold text-sky-800">🥕 登録済みの全材料から選択（${this.getAllKnownIngredients().length}種）</summary><div class="flex flex-wrap gap-1 max-h-40 overflow-y-auto p-2">${this.getAllKnownIngredients().map((r,i)=>`<button type="button" class="px-2 py-1 rounded-lg bg-white border border-sky-200 font-bold" onclick="document.getElementById('ingredient-category-name').value=app.getAllKnownIngredients()[${i}].name">${this.escapeHtml(r.name)}</button>`).join('')}</div></details>
               <input id="ingredient-category-name" placeholder="材料名（自由入力可）" class="w-full p-2 rounded-xl border border-slate-200" />
               <div class="flex gap-2"><select id="ingredient-category-value" class="flex-1 min-w-0 p-2 rounded-xl border border-slate-200">${s.shoppingCategories.map(c=>`<option value="${this.escapeHtml(c)}">${this.escapeHtml(c)}</option>`).join('')}</select><button onclick="app.saveIngredientCategory()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">保存</button></div>
               ${(s.ingredientCategoryOverrides||[]).map((r,i)=>`<div class="flex items-center gap-2 bg-slate-50 rounded-xl p-2"><span class="flex-1">${this.escapeHtml(r.name)} → ${this.escapeHtml(r.category)}</span><button onclick="app.removeIngredientCategory(${i})" class="text-rose-500">削除</button></div>`).join('')}
             </div>
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
+              <h3 class="font-bold text-sm text-slate-800">🥕 同じ材料名・別名の設定</h3>
+              <p class="text-slate-500">同じ材料の名前をカンマで区切って登録します。先頭を代表名として照合します。元の表記は残します。</p>
+              <textarea id="ingredient-alias-names" class="w-full p-2 rounded-xl border" placeholder="小松菜、コマツナ、こまつな"></textarea>
+              <button type="button" onclick="app.saveIngredientAliases()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">登録</button>
+              ${(s.ingredientAliases||[]).map((g,i)=>`<div class="flex gap-2 p-2 bg-slate-50 rounded-xl"><span class="flex-1">${this.escapeHtml(g.join(' ／ '))}</span><button onclick="app.removeIngredientAliases(${i})" class="text-rose-500">削除</button></div>`).join('')}
+            </div><div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
               <h3 class="font-bold text-sm text-slate-800">🔢 数量のクイック選択設定</h3>
               <p class="text-slate-500">数字をカンマで区切って、表示したい順に入力してください。</p>
               <input id="quick-number-settings" value="${this.getDrumQuickNumbers().join(', ')}" class="w-full p-2 rounded-xl border border-slate-200" />
@@ -5668,7 +5690,7 @@
         let replacedCount = 0;
         this.data.recipes.forEach(r => {
           (r.ingredients || []).forEach(ing => {
-            if ((ing.name || '').trim() !== ingName) return;
+            if (!this.sameIngredient(ing.name,ingName)) return;
             if (fromAmt && String(ing.amount).trim() !== fromAmt) return;
             if (fromUnit && (ing.unit || '').trim() !== fromUnit) return;
 
@@ -5928,7 +5950,7 @@
               <h4 class="font-extrabold text-sm text-emerald-950">🥕 材料（${servings}人分）</h4>
               <ul class="divide-y divide-emerald-100">
                 ${(rec.ingredients || []).map(ing => {
-                  const stocks = this.data.inventory.filter(i => (i.name || "").trim() === (ing.name || "").trim());
+                  const stocks = this.data.inventory.filter(i => this.sameIngredient(i.name,ing.name));
                   return `
                     <li class="py-2 flex items-center justify-between gap-2">
                       <div class="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -6003,6 +6025,7 @@
           disabled: false,
           manualEdited: false
         }));
+        this._cookedMemo = ''; this._cookedPhotoIds = [];
         this._cookedNewIngName = '';
         this._cookedNewIngAmount = this.getUnitConfig(defU).defaultAmount;
         this._cookedNewIngUnit = defU;
@@ -6068,6 +6091,12 @@
       },
       addCookedKnown(i) {const k=this.getAllKnownIngredients()[i];if(k)this.addCookedIngredient(k.name,k.amount,k.unit);},
       addCookedFree() {const name=document.getElementById('cooked-free-name').value;const u=this.data.settings.units[0]||'g';this.addCookedIngredient(name,this.getUnitConfig(u).defaultAmount,u);},
+      handleCookedPhotoUpload(event) {
+        const file=event.target.files[0]; if(!file)return;
+        const photos=this._cookedPhotoIds;
+        this.openPhotoCropperFromFile(file,async url=>{const id='img_cal_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);await ImageDB.saveImage(id,url);photos.push(id);if(this._cookedPhotoIds===photos)this.renderCookedModal();});
+        event.target.value='';
+      },
       renderCookedModal() {
         const rec = this.data.recipes.find(r => r.id === this._cookedTargetId);
         const modal = document.getElementById('cooked-modal');
@@ -6143,6 +6172,8 @@
 
           <div class="space-y-2 border border-sky-200 bg-sky-50 rounded-xl p-2"><details><summary class="p-2 font-bold text-sky-800">🥕 登録済みの全材料から選択（${this.getAllKnownIngredients().length}種）</summary><div class="flex flex-wrap gap-1 max-h-32 overflow-y-auto p-2">${this.getAllKnownIngredients().map((k,i)=>`<button type="button" class="px-2 py-1 rounded-lg bg-white border border-sky-200 font-bold" onclick="app.addCookedKnown(${i})">${this.escapeHtml(k.name)}</button>`).join('')}</div></details>
           <div class="flex gap-2"><input id="cooked-free-name" class="flex-1 min-w-0 border rounded-xl p-2" placeholder="材料名を自由入力"><button type="button" class="bg-amber-100 rounded-xl p-2" onclick="app.addCookedFree()">＋追加</button></div></div>
+          <div><label class="font-bold text-slate-600 block mb-1">メモ・感想</label><textarea rows="2" oninput="app._cookedMemo=this.value" class="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50" placeholder="感想や次回へのメモ">${this.escapeHtml(this._cookedMemo||'')}</textarea></div>
+          <div><div class="flex items-center justify-between mb-1"><label class="font-bold text-slate-600">📷 完成写真</label><label class="px-3 py-1.5 rounded-xl bg-slate-100 font-bold cursor-pointer">＋ 写真を選択（切り取り可）<input type="file" accept="image/*" class="hidden" onchange="app.handleCookedPhotoUpload(event)"></label></div><div class="flex gap-2 overflow-x-auto">${(this._cookedPhotoIds||[]).map((pid,i)=>`<div class="relative shrink-0"><img data-img-id="${pid}" class="hidden w-20 h-20 object-cover rounded-xl border"><button type="button" onclick="app._cookedPhotoIds.splice(${i},1);app.renderCookedModal()" class="absolute top-0 right-0 rounded-full bg-rose-500 text-white px-1">✕</button></div>`).join('')}</div></div>
           <button type="button" onclick="app.commitCookedRecord()"
             class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md">
             ✅ 作ったことを記録する
@@ -6150,6 +6181,7 @@
         `;
 
         modal.classList.remove('hidden');
+        this.hydrateImages();
       },
 
       commitCookedRecord() {
@@ -6178,10 +6210,10 @@
           servings: finalServings,
           actualCost: costVal,
           adjustedIngredients: JSON.parse(JSON.stringify(this._cookedIngredients || [])),
-          memo: `${finalServings}人分作成`,
+          memo: this._cookedMemo || '',
           personRatings: {},
           arrangements: autoDiffs,
-          photoIds: [], stockLedger
+          photoIds: [...(this._cookedPhotoIds||[])], stockLedger
         });
 
         this.selectedDate = this._cookedDate;
@@ -6213,7 +6245,7 @@
           if(r.original===undefined) continue;
           let left=Math.max(0,this.parseQuantityInput(r.original)*d.servings/d.base);
           if(r.selected || r===row) for(const i of available){
-            if(i.name.trim()!==r.name.trim())continue;
+            if(!this.sameIngredient(i.name,r.name))continue;
             const factor=this.convertBetweenUnits(r.name,1,i.unit,r.unit);
             if(!(factor>0))continue;
             const take=Math.min(left,i.left*factor);left-=take;i.left=Math.max(0,i.left-take/factor);
@@ -6231,7 +6263,7 @@
           <div class="p-4 border-b flex justify-between"><h3 class="font-bold">🛒 ${e(d.title)}</h3><button onclick="app.closeGenericModal()">✕</button></div>
           <div id="shopping-draft-scroll" class="p-4 overflow-y-auto space-y-3 text-sm">
           ${d.base ? `<div class="rounded-xl bg-slate-50 border p-3"><div class="font-bold mb-2">何人分</div><div class="flex items-center justify-center gap-3"><button type="button" aria-label="人数を減らす" class="w-12 h-12 rounded-xl bg-slate-200 text-2xl font-bold" onclick="app.changeShoppingDraftServings(Math.max(1,Number(app._addShopDraft.servings)-1))">−</button><input aria-label="人数" type="number" inputmode="numeric" min="1" step="1" value="${d.servings}" class="w-20 h-12 border rounded-xl text-center text-xl font-bold" onchange="app.changeShoppingDraftServings(this.value)"><button type="button" aria-label="人数を増やす" class="w-12 h-12 rounded-xl bg-amber-500 text-white text-2xl font-bold" onclick="app.changeShoppingDraftServings(Number(app._addShopDraft.servings)+1)">＋</button><span>人分</span></div></div>`:''}
-          ${d.rows.map((r,i)=>{const suggestion=r.original!==undefined?this.shoppingDraftSuggestion(r):null; const stocks=this.data.inventory.filter(x=>x.name.trim()===r.name.trim()); return `<div class="border rounded-xl p-2 space-y-1"><label class="flex gap-2 items-center"><input type="checkbox" ${r.selected?'checked':''} onchange="app._addShopDraft.rows[${i}].selected=this.checked;app.renderAddRecipeToShoppingModal()"> <b>${e(r.name)}</b></label><div class="text-xs text-slate-600">在庫：${stocks.length?stocks.map(x=>e(this.formatQuantityLabel(x.amount,x.unit))).join(' / '):'未登録'} ${suggestion?' / 必要：'+e(this.formatQuantityLabel(suggestion.need,r.unit)):''}</div><label>購入量 <button type="button" class="border rounded-xl p-2 bg-amber-50" onclick="app.editShoppingDraftQty(${i})">${e(r.manual || !suggestion ? r.amount : suggestion.amount)} ${e(r.unit)} ▾</button></label></div>`}).join('')}
+          ${d.rows.map((r,i)=>{const suggestion=r.original!==undefined?this.shoppingDraftSuggestion(r):null; const stocks=this.data.inventory.filter(x=>this.sameIngredient(x.name,r.name)); return `<div class="border rounded-xl p-2 space-y-1"><label class="flex gap-2 items-center"><input type="checkbox" ${r.selected?'checked':''} onchange="app._addShopDraft.rows[${i}].selected=this.checked;app.renderAddRecipeToShoppingModal()"> <b>${e(r.name)}</b></label><div class="text-xs text-slate-600">在庫：${stocks.length?stocks.map(x=>e(this.formatQuantityLabel(x.amount,x.unit))).join(' / '):'未登録'} ${suggestion?' / 必要：'+e(this.formatQuantityLabel(suggestion.need,r.unit)):''}</div><label>購入量 <button type="button" class="border rounded-xl p-2 bg-amber-50" onclick="app.editShoppingDraftQty(${i})">${e(r.manual || !suggestion ? r.amount : suggestion.amount)} ${e(r.unit)} ▾</button></label></div>`}).join('')}
           <div class="border rounded-xl p-3 space-y-2 bg-sky-50"><button type="button" class="w-full bg-white border border-sky-200 rounded-xl p-2 text-sky-900 font-bold" onclick="app._addShopDraft.pickerOpen=!app._addShopDraft.pickerOpen;app.renderAddRecipeToShoppingModal()">🥕 登録済みの全材料から選択（${known.length}種） ${d.pickerOpen?'▲ 閉じる':'▼ 開く'}</button>${d.pickerOpen?`<div class="flex flex-wrap gap-2 max-h-40 overflow-y-auto">${known.map((k,i)=>`<button type="button" class="bg-white border rounded-lg px-3 py-2" onclick="app.addShoppingDraftKnown(${i})">${e(k.name)}</button>`).join('')}</div>`:''}<div class="flex gap-2"><input id="draft-free-name" value="${e(d.freeName||'')}" oninput="app._addShopDraft.freeName=this.value" placeholder="自由入力の食材名" class="border rounded-xl flex-1 min-w-0 p-2"><button type="button" class="bg-amber-500 text-white rounded-xl p-2 font-bold" onclick="app.addShoppingDraftFree()">数量・単位を選ぶ</button></div></div>
           <button class="w-full bg-amber-500 text-white rounded-xl p-3 font-bold" onclick="app.commitAddRecipeToShopping()">選択した材料を買い物リストへ追加</button></div>`);
         document.getElementById("shopping-draft-scroll").scrollTop=top;
