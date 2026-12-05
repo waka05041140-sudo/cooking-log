@@ -9161,22 +9161,33 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
     });
   </script>
 
-  <!-- ▼ 本物ピクセルアート画像・16分割自動切り抜きエンジン ▼ -->
+    <!-- ▼ ピクセルアート・診断＆確実表示版 ▼ -->
   <script id="pixel-art-enhancer">
     (function () {
-      const pixelPhotoCache = new Map();
       const tileCache = new Map();
       const sheetPromises = new Map();
 
-      // 1. シート画像を読み込み、白背景を透明化しながら16分割(4x4)で切り抜く
+      function showDebugBanner(msg) {
+        let b = document.getElementById('px-debug-banner');
+        if (!b) {
+          b = document.createElement('div');
+          b.id = 'px-debug-banner';
+          b.style.cssText = 'background:#FFE4E1;color:#8B0000;font-size:12px;padding:6px 10px;border-bottom:2px solid #4A3525;text-align:center;font-weight:bold;';
+          document.body.prepend(b);
+        }
+        b.textContent = '【ピクセル診断】' + msg;
+      }
+
       function loadSheet(sheetNum) {
         if (sheetPromises.has(sheetNum)) return sheetPromises.get(sheetNum);
         const p = new Promise((resolve) => {
           const img = new Image();
-          img.crossOrigin = 'anonymous';
           img.onload = () => resolve(img);
-          img.onerror = () => resolve(null);
-          img.src = `./icons_${sheetNum}.png?v=1`;
+          img.onerror = () => {
+            showDebugBanner(`icons_${sheetNum}.png が見つかりません（GitHubのファイル名を確認してください）`);
+            resolve(null);
+          };
+          img.src = `icons_${sheetNum}.png?t=` + Date.now();
         });
         sheetPromises.set(sheetNum, p);
         return p;
@@ -9199,20 +9210,20 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(sheet, col * cw, row * ch, cw, ch, 0, 0, cw, ch);
 
-        // 白背景を自動透過
-        const imgData = ctx.getImageData(0, 0, cw, ch);
-        const d = imgData.data;
-        for (let i = 0; i < d.length; i += 4) {
-          if (d[i] > 238 && d[i + 1] > 238 && d[i + 2] > 238) d[i + 3] = 0;
-        }
-        ctx.putImageData(imgData, 0, 0);
+        try {
+          const imgData = ctx.getImageData(0, 0, cw, ch);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) d[i + 3] = 0;
+          }
+          ctx.putImageData(imgData, 0, 0);
+        } catch (e) {}
 
         const url = canvas.toDataURL('image/png');
         tileCache.set(key, url);
         return url;
       }
 
-           // 2. キーワードと [シート番号, マス番号(0〜15)] の対応表
       const ICON_MAP = [
         [['鮭', 'さば', '鯖', 'ぶり', '魚', 'ツナ'], 1, 0],
         [['鶏', '照り焼き', 'チキン', '唐揚げ'], 1, 1],
@@ -9234,107 +9245,57 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
 
       function matchIcon(text) {
         const str = String(text || '');
-        for (const [keywords, sheet, idx] of ICON_MAP) {
-          if (keywords.some(k => str.includes(k))) return [sheet, idx];
+        for (const [keywords, s, i] of ICON_MAP) {
+          if (keywords.some(k => str.includes(k))) return { s, i };
         }
-        return;
+        return { s: 1, i: 10 };
       }
 
-      // 3. 撮った料理写真の扱い（一覧は48x48減色、詳細は綺麗な実物写真）
-      function toPixelPhotoDataUrl(srcUrl, gridSize = 48) {
-        if (!srcUrl || !srcUrl.startsWith('data:image')) return Promise.resolve(srcUrl);
-        if (pixelPhotoCache.has(srcUrl)) return Promise.resolve(pixelPhotoCache.get(srcUrl));
-        return new Promise((resolve) => {
-          const img = new Image();
-          img.onload = () => {
-            try {
-              const s = Math.min(img.width, img.height), sx = (img.width - s) / 2, sy = (img.height - s) / 2;
-              const small = document.createElement('canvas'); small.width = gridSize; small.height = gridSize;
-              const sctx = small.getContext('2d'); sctx.imageSmoothingEnabled = false;
-              sctx.filter = 'contrast(1.25) saturate(1.4)';
-              sctx.drawImage(img, sx, sy, s, s, 0, 0, gridSize, gridSize);
-              const id = sctx.getImageData(0, 0, gridSize, gridSize), d = id.data, st = 255 / 4;
-              for (let i = 0; i < d.length; i += 4) {
-                d[i] = Math.round(Math.round(d[i] / st) * st);
-                d[i + 1] = Math.round(Math.round(d[i + 1] / st) * st);
-                d[i + 2] = Math.round(Math.round(d[i + 2] / st) * st);
-              }
-              sctx.putImageData(id, 0, 0);
-              const out = document.createElement('canvas'); out.width = 160; out.height = 160;
-              const octx = out.getContext('2d'); octx.imageSmoothingEnabled = false;
-              octx.drawImage(small, 0, 0, 160, 160);
-              const res = out.toDataURL('image/png');
-              pixelPhotoCache.set(srcUrl, res);
-              resolve(res);
-            } catch (_) { resolve(srcUrl); }
-          };
-          img.onerror = () => resolve(srcUrl);
-          img.src = srcUrl;
-        });
-      }
-
-      app.hydrateImages = function () {
-        document.querySelectorAll('img[data-img-id]').forEach(async (img) => {
-          const id = img.getAttribute('data-img-id'); if (!id) return;
-          const rawUrl = await ImageDB.getImage(id); if (!rawUrl) return;
-          const isDetail = img.closest('#generic-modal-body') || img.id === 'lightbox-img';
-          if (isDetail) { img.src = rawUrl; img.classList.remove('pixel-art-img'); }
-          else { img.src = await toPixelPhotoDataUrl(rawUrl, 48); img.classList.add('pixel-art-img'); }
-          img.classList.remove('hidden');
-          const ph = img.parentElement && img.parentElement.querySelector('.img-placeholder');
-          if (ph) ph.classList.add('hidden');
-        });
-      };
-
-      // 4. レシピ一覧＆在庫・買い物リストに本物ピクセルイラストを自動表示
-      function decoratePixelIcons() {
-        // (A) レシピ一覧カードの左枠
+      async function decoratePixelIcons() {
+        // レシピ一覧の左枠すべて
         document.querySelectorAll('#main-container .img-placeholder').forEach(async (ph) => {
           if (ph.dataset.pxDone) return;
           ph.dataset.pxDone = '1';
-          const card = ph.closest('[onclick*="openRecipeDetailModal"]');
-          const title = card ? (card.querySelector('h3')?.textContent || '') : '';
-          const [sheet, idx] = matchIcon(title);
-          const url = await getIconTile(sheet, idx);
+          const card = ph.closest('[onclick]');
+          const title = card ? (card.querySelector('h3')?.textContent || card.textContent || '') : '';
+          const m = matchIcon(title);
+          const url = await getIconTile(m.s, m.i);
           if (url) ph.innerHTML = `<img src="${url}" class="w-12 h-12 object-contain pixel-emoji-icon" alt="" />`;
         });
 
-        // (B) 在庫・買い物リストの各カード（「残量」または「保存情報」があるカードを確実に特定）
-        if (app.activeTab === 'inventory' || app.activeTab === 'shopping' || app.subView?.type === 'inventory') {
-          document.querySelectorAll('#main-container div').forEach(async (card) => {
-            if (card.dataset.pxCardDone) return;
-            if (!card.querySelector('button') || !card.textContent.includes('残量')) return;
-            // カード本体（一番外側の枠）だけをターゲットにする
-            const styleBorder = getComputedStyle(card).borderWidth;
-            if (!styleBorder || styleBorder === '0px' || card.parentElement?.closest('[style*="border"], .border')) return;
-            card.dataset.pxCardDone = '1';
+        // 在庫・買い物リストの各カード（「残量」を含む最小のカード枠を特定）
+        document.querySelectorAll('#main-container div').forEach(async (card) => {
+          if (card.dataset.pxCardDone) return;
+          if (!card.textContent.includes('残量:') && !card.textContent.includes('残量：')) return;
+          if (card.querySelectorAll('button').length < 2) return;
+          if (card.parentElement && card.parentElement.textContent.includes('残量:') && card.parentElement.querySelectorAll('button').length <= 4 && card.parentElement.id !== 'main-container') return;
+          card.dataset.pxCardDone = '1';
 
-            const titleEl = Array.from(card.querySelectorAll('span, div, p')).find(el => {
-              if (el.children.length > 0) return false;
-              const t = el.textContent.trim();
-              return t.length >= 1 && t.length <= 18 && !['野菜','肉類','魚類','卵・大豆製品','調味料','主食','乳製品','その他','切れ','旬','料理','追加','保存情報'].includes(t) && !t.startsWith('残量') && !t.startsWith('購入');
-            });
-            if (!titleEl) return;
-
-            const [sheet, idx] = matchIcon(titleEl.textContent.trim());
-            const url = await getIconTile(sheet, idx);
-            if (!url) return;
-
-            const iconBox = document.createElement('div');
-            iconBox.className = 'w-11 h-11 rounded-xl border-2 border-[#4A3525] bg-[#FFFDF9] flex items-center justify-center shrink-0 mr-2.5';
-            iconBox.innerHTML = `<img src="${url}" class="w-9 h-9 object-contain pixel-emoji-icon" alt="" />`;
-            const checkBtn = card.querySelector('button');
-            if (checkBtn) checkBtn.insertAdjacentElement('afterend', iconBox);
+          const titleEl = Array.from(card.querySelectorAll('span, div, p')).find(el => {
+            if (el.children.length > 0) return false;
+            const t = el.textContent.trim();
+            return t.length >= 1 && t.length <= 16 && !['野菜','肉類','魚類','卵・大豆製品','調味料','主食','乳製品','その他','切れ','旬','料理','追加','保存情報'].includes(t) && !t.startsWith('残量') && !t.startsWith('購入');
           });
-        }
+          if (!titleEl) return;
+
+          const m = matchIcon(titleEl.textContent.trim());
+          const url = await getIconTile(m.s, m.i);
+          if (!url) return;
+
+          const iconBox = document.createElement('div');
+          iconBox.className = 'w-11 h-11 rounded-xl border-2 border-[#4A3525] bg-[#FFFDF9] flex items-center justify-center shrink-0 mr-2';
+          iconBox.innerHTML = `<img src="${url}" class="w-9 h-9 object-contain pixel-emoji-icon" alt="" />`;
+          const firstBtn = card.querySelector('button');
+          if (firstBtn) firstBtn.insertAdjacentElement('afterend', iconBox);
+        });
       }
 
       const origRender = app.render.bind(app);
-      app.render = function () { origRender(); decoratePixelIcons(); };
-      setTimeout(decoratePixelIcons, 200);
+      app.render = function () { origRender(); setTimeout(decoratePixelIcons, 50); };
+      setTimeout(decoratePixelIcons, 300);
     })();
   </script>
-  <!-- ▲ 本物ピクセルアート画像・16分割自動切り抜きエンジン ▲ -->
+  <!-- ▲ ピクセルアート・診断＆確実表示版 ▲ -->
 
 
 </body>
