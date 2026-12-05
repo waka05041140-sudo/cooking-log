@@ -9365,6 +9365,210 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
     })();
   </script>
   <!-- ▲ ここまで自動ドット絵変換＆アイコン割り当てスクリプト ▲ -->
+  <!-- ▼ ここから自動ドット絵変換＆アイコン割り当てスクリプト（改良版） ▼ -->
+  <script id="pixel-art-enhancer">
+    (function () {
+      const pixelPhotoCache = new Map();
+      const pixelEmojiCache = new Map();
+
+      // 1. 撮った料理写真を「減色＋輪郭強調したドット絵カード風」に変換する関数
+      function toPixelPhotoDataUrl(srcUrl, gridSize = 48) {
+        if (!srcUrl || !srcUrl.startsWith('data:image')) return Promise.resolve(srcUrl);
+        if (pixelPhotoCache.has(srcUrl)) return Promise.resolve(pixelPhotoCache.get(srcUrl));
+
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const s = Math.min(img.width, img.height);
+              const sx = (img.width - s) / 2;
+              const sy = (img.height - s) / 2;
+
+              const small = document.createElement('canvas');
+              small.width = gridSize;
+              small.height = gridSize;
+              const sctx = small.getContext('2d');
+              sctx.imageSmoothingEnabled = false;
+              sctx.filter = 'contrast(1.25) saturate(1.4)';
+              sctx.drawImage(img, sx, sy, s, s, 0, 0, gridSize, gridSize);
+
+              // 色数を減らしてイラスト・ドット絵調にする（ポスタライズ処理）
+              const imgData = sctx.getImageData(0, 0, gridSize, gridSize);
+              const data = imgData.data;
+              const levels = 5; // 階調を絞ってドット絵らしい色使いに
+              const step = 255 / (levels - 1);
+              for (let i = 0; i < data.length; i += 4) {
+                data[i] = Math.round(Math.round(data[i] / step) * step);
+                data[i + 1] = Math.round(Math.round(data[i + 1] / step) * step);
+                data[i + 2] = Math.round(Math.round(data[i + 2] / step) * step);
+              }
+              sctx.putImageData(imgData, 0, 0);
+
+              // くっきり拡大出力
+              const out = document.createElement('canvas');
+              out.width = 160;
+              out.height = 160;
+              const octx = out.getContext('2d');
+              octx.imageSmoothingEnabled = false;
+              octx.drawImage(small, 0, 0, 160, 160);
+
+              const result = out.toDataURL('image/png');
+              pixelPhotoCache.set(srcUrl, result);
+              resolve(result);
+            } catch (_) {
+              resolve(srcUrl);
+            }
+          };
+          img.onerror = () => resolve(srcUrl);
+          img.src = srcUrl;
+        });
+      }
+
+      // 2. 絵文字を20x20のドット絵PNGに自動変換する関数
+      function emojiToPixelDataUrl(emoji, grid = 20) {
+        const key = emoji + '_' + grid;
+        if (pixelEmojiCache.has(key)) return pixelEmojiCache.get(key);
+        try {
+          const small = document.createElement('canvas');
+          small.width = grid;
+          small.height = grid;
+          const sctx = small.getContext('2d');
+          sctx.clearRect(0, 0, grid, grid);
+          sctx.font = `${Math.floor(grid * 0.82)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+          sctx.textAlign = 'center';
+          sctx.textBaseline = 'middle';
+          sctx.fillText(emoji, grid / 2, grid / 2 + 1);
+
+          const out = document.createElement('canvas');
+          out.width = 64;
+          out.height = 64;
+          const octx = out.getContext('2d');
+          octx.imageSmoothingEnabled = false;
+          octx.drawImage(small, 0, 0, 64, 64);
+
+          const url = out.toDataURL('image/png');
+          pixelEmojiCache.set(key, url);
+          return url;
+        } catch (_) {
+          return '';
+        }
+      }
+
+      // 3. 料理名・材料名からアイコンを自動判定する辞書（氷絵文字の誤判定も修正済み）
+      const KEYWORD_ICON_RULES = [
+        [['カレー'], '🍛'], [['ラーメン', '中華麺', '担々麺', 'つけ麺'], '🍜'],
+        [['パスタ', 'スパゲッティ', 'ナポリタン', 'ペペロンチーノ', 'カルボナーラ'], '🍝'],
+        [['うどん', 'そば', 'そうめん', 'にゅうめん'], '🍲'],
+        [['オムライス'], '🍛'], [['ハンバーグ', 'ステーキ', 'ローストビーフ'], '🥩'],
+        [['照り焼き', 'チキン', '唐揚げ', 'から揚げ', '親子丼', '鶏'], '🍗'],
+        [['角煮', '生姜焼き', '豚バラ', '豚こま', 'トンカツ', 'とんかつ', '肉じゃが'], '🥓'],
+        [['餃子', 'しゅうまい', '春巻き'], '🥟'], [['おにぎり', 'むすび'], '🍙'],
+        [['丼', 'そぼろ丼', '牛丼', 'カツ丼'], '🍚'],
+        [['寿司', '刺身', '海鮮丼', 'まぐろ'], '🍣'], [['鮭', 'さば', '鯖', 'ぶり', 'たら', 'ほっけ', '魚'], '🐟'],
+        [['えび', '海老', 'エビフライ'], '🍤'], [['味噌汁', 'みそ汁', '豚汁', 'スープ', 'ポタージュ', 'シチュー'], '🥣'],
+        [['サラダ', '酢の物', '和え', 'おひたし', 'ナムル'], '🥗'],
+        [['ピザ'], '🍕'], [['ハンバーガー'], '🍔'], [['サンドイッチ', 'トースト', 'パン'], '🍞'],
+        [['弁当', '作り置き'], '🍱'], [['おでん', '鍋', 'すき焼き', '豆腐', '厚揚げ', '油揚げ'], '🍲'],
+        [['ケーキ', 'タルト', 'プリン', 'パフェ', 'デザート', 'スイーツ'], '🍰'],
+        [['にんじん', '人参'], '🥕'], [['玉ねぎ', '玉葱', 'たまねぎ', 'ねぎ', 'ネギ'], '🧅'],
+        [['じゃがいも', 'さつまいも', '里芋', '長芋', '山芋', 'ポテト'], '🥔'],
+        [['トマト', 'ミニトマト'], '🍅'], [['なす', '茄子'], '🍆'],
+        [['きゅうり', '胡瓜', 'ズッキーニ', 'ゴーヤ'], '🥒'], [['ピーマン', 'パプリカ'], '🫑'],
+        [['ブロッコリー', 'カリフラワー', '小松菜', 'ほうれん草', 'キャベツ', '白菜', 'レタス', '水菜', 'ニラ', '春菊', '豆苗', '大葉'], '🥬'],
+        [['かぼちゃ', '南瓜'], '🎃'], [['とうもろこし', 'コーン'], '🌽'],
+        [['しいたけ', 'しめじ', '舞茸', 'えのき', 'エリンギ', 'マッシュルーム', 'きのこ'], '🍄'],
+        [['にんにく'], '🧄'], [['しょうが', '生姜'], '🫚'], [['アボカド'], '🥑'],
+        [['りんご'], '🍎'], [['バナナ'], '🍌'], [['いちご'], '🍓'], [['みかん', 'オレンジ', 'ゆず'], '🍊'], [['レモン'], '🍋'],
+        [['卵', 'たまご', 'かきたま', 'オムレツ', '目玉焼き'], '🥚'],
+        [['ベーコン', 'ハム', 'ウインナー', 'ソーセージ'], '🥓'],
+        [['豚', '牛', 'ひき肉', '挽き肉'], '🥩'],
+        [['牛乳', '豆乳', '生クリーム', 'ヨーグルト'], '🥛'], [['チーズ'], '🧀'], [['バター'], '🧈'],
+        [['米', 'ご飯', 'ごはん'], '🍚'], [['納豆', '大豆'], '🫘'],
+        [['醤油', 'しょうゆ', 'みりん', '酒', '味噌', 'みそ', '酢', '油', '塩', '砂糖', 'マヨネーズ', 'ケチャップ', 'だし'], '🧂']
+      ];
+
+      function detectFoodEmoji(text, fallbackEmoji = '🍽️') {
+        const str = String(text || '');
+        for (const [keywords, emoji] of KEYWORD_ICON_RULES) {
+          if (keywords.some(k => str.includes(k))) return emoji;
+        }
+        return fallbackEmoji;
+      }
+
+      app.hydrateImages = function () {
+        document.querySelectorAll('img[data-img-id]').forEach(async (img) => {
+          const id = img.getAttribute('data-img-id');
+          if (!id) return;
+          const rawUrl = await ImageDB.getImage(id);
+          if (!rawUrl) return;
+
+          const isDetailOrLightbox = img.closest('#generic-modal-body') || img.id === 'lightbox-img';
+          if (isDetailOrLightbox) {
+            img.src = rawUrl;
+            img.classList.remove('pixel-art-img');
+          } else {
+            const pixelUrl = await toPixelPhotoDataUrl(rawUrl, 48);
+            img.src = pixelUrl;
+            img.classList.add('pixel-art-img');
+          }
+          img.classList.remove('hidden');
+          const ph = img.parentElement && img.parentElement.querySelector('.img-placeholder');
+          if (ph) ph.classList.add('hidden');
+        });
+      };
+
+      function decoratePixelIcons() {
+        document.querySelectorAll('#bottom-nav .nav-btn > span:first-child').forEach(sp => {
+          if (sp.dataset.pxDone) return;
+          const emoji = sp.textContent.trim();
+          const url = emojiToPixelDataUrl(emoji, 18);
+          if (url) {
+            sp.innerHTML = `<img src="${url}" class="w-6 h-6 mx-auto pixel-emoji-icon" alt="${emoji}" />`;
+            sp.dataset.pxDone = '1';
+          }
+        });
+
+        document.querySelectorAll('#main-container .img-placeholder').forEach(ph => {
+          if (ph.dataset.pxDone) return;
+          const card = ph.closest('[onclick*="openRecipeDetailModal"]');
+          const title = card ? (card.querySelector('h3')?.textContent || '') : '';
+          const emoji = detectFoodEmoji(title, ph.textContent.trim() || '🍽️');
+          const url = emojiToPixelDataUrl(emoji, 20);
+          if (url) {
+            ph.innerHTML = `<img src="${url}" class="w-11 h-11 pixel-emoji-icon" alt="" />`;
+            ph.dataset.pxDone = '1';
+          }
+        });
+
+        if (app.activeTab === 'inventory' || app.activeTab === 'shopping' || app.subView?.type === 'inventory') {
+          document.querySelectorAll('#main-container span.font-bold.text-sm, #main-container span.font-bold.text-xs.text-slate-800').forEach(el => {
+            if (el.dataset.pxBadgeDone || el.closest('button') || el.querySelector('.px-ing-badge')) return;
+            const name = el.textContent.trim();
+            if (!name || name.length > 20) return;
+            const emoji = detectFoodEmoji(name, '');
+            if (!emoji) return;
+            const url = emojiToPixelDataUrl(emoji, 16);
+            if (url) {
+              const badge = document.createElement('span');
+              badge.className = 'px-ing-badge';
+              badge.innerHTML = `<img src="${url}" class="w-4 h-4 pixel-emoji-icon" alt="" />`;
+              el.prepend(badge);
+              el.dataset.pxBadgeDone = '1';
+            }
+          });
+        }
+      }
+
+      const origRender = app.render.bind(app);
+      app.render = function () {
+        origRender();
+        decoratePixelIcons();
+      };
+
+      setTimeout(decoratePixelIcons, 150);
+    })();
+  </script>
+  <!-- ▲ ここまで自動ドット絵変換＆アイコン割り当てスクリプト（改良版） ▲ -->
 
 </body>
 </html>
