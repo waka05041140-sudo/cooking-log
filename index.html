@@ -9160,295 +9160,168 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
       window.addEventListener('focus',refreshPlans);
     });
   </script>
-    <!-- ▼ 32x32 高精細ピクセルアートシステム（1/3） ▼ -->
+
+  <!-- ▼ 本物ピクセルアート画像・16分割自動切り抜きエンジン ▼ -->
   <script id="pixel-art-enhancer">
     (function () {
       const pixelPhotoCache = new Map();
-      const spriteCache = new Map();
+      const tileCache = new Map();
+      const sheetPromises = new Map();
 
-      // 32x32 リアルドット絵用・陰影つきカラーパレット
-      const PAL = {
-        '.': null,
-        'K': '#3B2314', // 輪郭の焦げ茶
-        'W': '#FFFFFF', // ハイライト白
-        'C': '#F7EFE5', // お皿・ご飯ベース
-        'S': '#D6C4B0', // お皿の影・立体感
-        'A': '#A8947E', // お皿の濃い影
-        'R': '#E04F3E', // 赤（トマト・肉赤身）
-        'M': '#A62C2B', // 濃い赤（肉の影・照り）
-        'P': '#F5988C', // サーモンピンク（鮭の身）
-        'O': '#F2852E', // オレンジ（かぼちゃ・にんじん・焼き色）
-        'B': '#9C5221', // 茶色（厚揚げ・角煮・醤油）
-        'D': '#59290E', // 焦げ茶（焼き目・海苔・お椀影）
-        'Y': '#F7C844', // 黄色（卵・スープ・だし）
-        'L': '#FCE99F', // 薄黄（ハイライト・豆腐）
-        'G': '#4E9A3E', // 緑（野菜・ネギ・わかめ）
-        'E': '#8AD173', // 黄緑（野菜のハイライト）
-        'U': '#4A7BC7', // 青（お魚皮・器）
-        'V': '#7D4EA8'  // 紫（なす）
-      };
+      // 1. シート画像を読み込み、白背景を透明化しながら16分割(4x4)で切り抜く
+      function loadSheet(sheetNum) {
+        if (sheetPromises.has(sheetNum)) return sheetPromises.get(sheetNum);
+        const p = new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = `./icons_${sheetNum}.png?v=1`;
+        });
+        sheetPromises.set(sheetNum, p);
+        return p;
+      }
 
-      // 32x32 ドット絵描画エンジン（GPTが新しい料理を足す時は SPRITES に32行の配列を追加するだけ）
-      const SPRITES = {};
+      async function getIconTile(sheetNum, index) {
+        const key = `${sheetNum}_${index}`;
+        if (tileCache.has(key)) return tileCache.get(key);
+        const sheet = await loadSheet(sheetNum);
+        if (!sheet) return '';
 
-      function renderSpriteDataUrl(spriteKey) {
-        const key = SPRITES[spriteKey] ? spriteKey : 'dish';
-        if (spriteCache.has(key)) return spriteCache.get(key);
+        const col = index % 4;
+        const row = Math.floor(index / 4);
+        const cw = Math.floor(sheet.width / 4);
+        const ch = Math.floor(sheet.height / 4);
 
-        const grid = SPRITES[key];
-        const size = 32;
-        const small = document.createElement('canvas');
-        small.width = size;
-        small.height = size;
-        const sctx = small.getContext('2d');
+        const canvas = document.createElement('canvas');
+        canvas.width = cw;
+        canvas.height = ch;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(sheet, col * cw, row * ch, cw, ch, 0, 0, cw, ch);
 
-        for (let row = 0; row < grid.length; row++) {
-          const line = grid[row] || '';
-          for (let col = 0; col < line.length; col++) {
-            const color = PAL[line[col]];
-            if (color) {
-              sctx.fillStyle = color;
-              sctx.fillRect(col, row, 1, 1);
-            }
-          }
+        // 白背景を自動透過
+        const imgData = ctx.getImageData(0, 0, cw, ch);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i] > 238 && d[i + 1] > 238 && d[i + 2] > 238) d[i + 3] = 0;
         }
+        ctx.putImageData(imgData, 0, 0);
 
-        const out = document.createElement('canvas');
-        out.width = 128;
-        out.height = 128;
-        const octx = out.getContext('2d');
-        octx.imageSmoothingEnabled = false;
-        octx.drawImage(small, 0, 0, 128, 128);
-
-        const url = out.toDataURL('image/png');
-        spriteCache.set(key, url);
+        const url = canvas.toDataURL('image/png');
+        tileCache.set(key, url);
         return url;
       }
-      // 32x32 リアルドット絵データ（焼き鮭・具だくさん味噌汁・彩りおかず皿）
-      Object.assign(SPRITES, {
-        fish: [
-          '................................',
-          '................................',
-          '..........KKKKKKKKKKKK..........',
-          '........KKUUUUUUUUUUUUKK........',
-          '......KKUUWWWWUUUUUUUUUUKK......',
-          '.....KUUWWKKKKUUUUUUUUUUUUK.....',
-          '....KUUWKKWWWWKUUUUUUUUUUUUK....',
-          '...KUUWWKWWWWWWKUUUUUUUUUUUUK...',
-          '..KUUUWWKWWKKWWKUUUUUUUUUUUUKK..',
-          '.KUUUUWWKWWKKWWKUUUUUUUUUUUUKUK.',
-          'KUUUUUUWKWWWWWWKUUUUUUUUUUUUKPUK',
-          'KPPPPPPPPKKKKKKPPPPPPPPPPPPPKPUK',
-          'KPPPPPPPPPPPPPPPPPPPPPPPPPPPKPPK',
-          '.KPPPPPPPPPPPPPPPPPPPPPPPPPPKPK.',
-          '..KKPPPPPPPPPPPPPPPPPPPPPPKK.K..',
-          '....KKKKKKKKKKKKKKKKKKKKKK......',
-          '.....KCCCCCCCCCCCCCCCCCCK.......',
-          '...KKCCCCCCCCCCCCCCCCCCCCKK.....',
-          '..KCCSSSSSSSSSSSSSSSSSSSSCCK....',
-          '.KCCSSSSSSSSSSSSSSSSSSSSSSCCK...',
-          '.KCCSSAAAAAAAAAAAAAAAAAASSCCK...',
-          '..KCCSSSSSSSSSSSSSSSSSSSSCCK....',
-          '...KKCCCCCCCCCCCCCCCCCCCCKK.....',
-          '.....KKKKKKKKKKKKKKKKKKKK.......',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................'
-        ],
-        soup: [
-          '................................',
-          '..........WW........WW..........',
-          '.........WW..........WW.........',
-          '..........WW........WW..........',
-          '...........WW......WW...........',
-          '................................',
-          '.......KKKKKKKKKKKKKKKKKK.......',
-          '.....KKYYYYYYYYYYYYYYYYYYKK.....',
-          '....KYYYYGGGGYYYYOOOOYYYYYYK....',
-          '...KYYYYGEEEEGYYOLLLLOOYYYYYK...',
-          '...KYYYYGGGGYYYYOOOOYYYYYYYYK...',
-          '...KYYYYYYYYLLLLYYYYGGGGYYYYK...',
-          '....KYYYYYYLLLLLLYYGEEEEGYYK....',
-          '.....KKYYYYLLLLLLYYGGGGYYKK.....',
-          '...KKKKKKKKKKKKKKKKKKKKKKKKKK...',
-          '..KRRRRRRRRRRRRRRRRRRRRRRRRRRK..',
-          '..KRRRRRRRRRRRRRRRRRRRRRRRRRRK..',
-          '...KRRRRRRRRRRRRRRRRRRRRRRRRK...',
-          '...KMMMMMMMMMMMMMMMMMMMMMMMMK...',
-          '....KMMMMMMMMMMMMMMMMMMMMMMK....',
-          '.....KKMMMMMMMMMMMMMMMMMMKK.....',
-          '.......KKKKKKKKKKKKKKKKKK.......',
-          '.........KDDDDDDDDDDDDK.........',
-          '.........KKKKKKKKKKKKKK.........',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................'
-        ],
-        dish: [
-          '................................',
-          '................................',
-          '..........KKKKKKKKKKKK..........',
-          '........KKGGGGGGGGGGGGKK........',
-          '......KKGGEEEEEEEEEEEEGGKK......',
-          '.....KGGEEOOOOOOOOOOOOEEGGK.....',
-          '....KGGEOOLLLLLLLLLLLLOOEGGK....',
-          '...KGGEEOOLLLLLLLLLLLLOOEEGGK...',
-          '..KGGEEEOORRRRRRRRRRRROOEEEGGK..',
-          '.KGGEEEEOORRWWWWWWWWRROOEEEEGGK.',
-          'KGGEEEEEOORRRRRRRRRRRROOEEEEEGGK',
-          'KGGGGGGEEEOOOOOOOOOOOOEEEGGGGGGK',
-          '.KGGGGGGGEEEEEEEEEEEEEEGGGGGGGK.',
-          '..KKGGGGGGGGGGGGGGGGGGGGGGGGKK..',
-          '....KKKKKKKKKKKKKKKKKKKKKKKK....',
-          '.....KCCCCCCCCCCCCCCCCCCCCK.....',
-          '...KKCCCCCCCCCCCCCCCCCCCCCCKK...',
-          '..KCCSSSSSSSSSSSSSSSSSSSSSSCCK..',
-          '.KCCSSSSSSSSSSSSSSSSSSSSSSSSCCK.',
-          '.KCCSSAAAAAAAAAAAAAAAAAAAASSCCK.',
-          '..KCCSSSSSSSSSSSSSSSSSSSSSSCCK..',
-          '...KKCCCCCCCCCCCCCCCCCCCCCCKK...',
-          '.....KKKKKKKKKKKKKKKKKKKKKK.....',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................'
-        ]
-      });
-      // 料理名・材料名からスプライト名を自動判定するルール（料理名を優先）
-      const SPRITE_RULES = [
-        [['味噌汁', 'みそ汁', '豚汁', 'スープ', 'ポタージュ', 'おでん', '鍋', 'シチュー'], 'soup'],
-        [['鮭', 'さば', '鯖', 'ぶり', 'たら', 'ほっけ', '魚', 'まぐろ', 'えび', 'いか', 'たこ', 'しらす', 'ツナ'], 'fish']
+
+      // 2. キーワードと [シート番号, マス番号(0〜15)] の対応表（今後ここに1行ずつ足すだけ！）
+      const ICON_MAP = [
+        // --- icons_1.png (0〜15) ---
+        [['鮭', 'さば', '鯖', 'ぶり', '魚', 'ツナ'], 1, 0],
+        [['鶏', '照り焼き', 'チキン', '唐揚げ'], 1, 1],
+        [['生姜焼き', '豚こま', '豚バラ', '豚'], 1, 2],
+        [['角煮', '肉じゃが', '牛'], 1, 3],
+        [['厚揚げ', '油揚げ', '豆腐'], 1, 4],
+        [['かぼちゃ', '南瓜'], 1, 5],
+        [['ポテトサラダ', 'サラダ', '酢の物', '和え'], 1, 6],
+        [['なす', '茄子'], 1, 7],
+        [['味噌汁', 'みそ汁', '豚汁'], 1, 8],
+        [['スープ', 'ポタージュ', 'かきたま'], 1, 9],
+        [['丼', 'そぼろ', 'ご飯', 'ごはん'], 1, 10],
+        [['おにぎり', 'むすび'], 1, 11],
+        [['キャベツ', '白菜', 'レタス'], 1, 12],
+        [['小松菜', 'ほうれん草', 'ブロッコリー', 'ピーマン', 'きゅうり'], 1, 13],
+        [['にんじん', '人参', 'じゃがいも', '大根'], 1, 14],
+        [['舞茸', 'しめじ', 'しいたけ', 'えのき', 'きのこ'], 1, 15]
       ];
 
-      function detectSpriteKey(text) {
+      function matchIcon(text) {
         const str = String(text || '');
-        for (const [keywords, spriteKey] of SPRITE_RULES) {
-          if (keywords.some(k => str.includes(k))) return spriteKey;
+        for (const [keywords, sheet, idx] of ICON_MAP) {
+          if (keywords.some(k => str.includes(k))) return [sheet, idx];
         }
-        return 'dish';
+        return; // 未登録はとりあえず丼(1-10)を表示
       }
 
-      // 撮った料理写真を48x48・5色減色のイラスト風ドット絵に変換
+      // 3. 撮った料理写真の扱い（一覧は48x48減色、詳細は綺麗な実物写真）
       function toPixelPhotoDataUrl(srcUrl, gridSize = 48) {
         if (!srcUrl || !srcUrl.startsWith('data:image')) return Promise.resolve(srcUrl);
         if (pixelPhotoCache.has(srcUrl)) return Promise.resolve(pixelPhotoCache.get(srcUrl));
-
         return new Promise((resolve) => {
           const img = new Image();
           img.onload = () => {
             try {
-              const s = Math.min(img.width, img.height);
-              const sx = (img.width - s) / 2;
-              const sy = (img.height - s) / 2;
-
-              const small = document.createElement('canvas');
-              small.width = gridSize;
-              small.height = gridSize;
-              const sctx = small.getContext('2d');
-              sctx.imageSmoothingEnabled = false;
+              const s = Math.min(img.width, img.height), sx = (img.width - s) / 2, sy = (img.height - s) / 2;
+              const small = document.createElement('canvas'); small.width = gridSize; small.height = gridSize;
+              const sctx = small.getContext('2d'); sctx.imageSmoothingEnabled = false;
               sctx.filter = 'contrast(1.25) saturate(1.4)';
               sctx.drawImage(img, sx, sy, s, s, 0, 0, gridSize, gridSize);
-
-              const imgData = sctx.getImageData(0, 0, gridSize, gridSize);
-              const d = imgData.data;
-              const step = 255 / 4;
+              const id = sctx.getImageData(0, 0, gridSize, gridSize), d = id.data, st = 255 / 4;
               for (let i = 0; i < d.length; i += 4) {
-                d[i] = Math.round(Math.round(d[i] / step) * step);
-                d[i + 1] = Math.round(Math.round(d[i + 1] / step) * step);
-                d[i + 2] = Math.round(Math.round(d[i + 2] / step) * step);
+                d[i] = Math.round(Math.round(d[i] / st) * st);
+                d[i + 1] = Math.round(Math.round(d[i + 1] / st) * st);
+                d[i + 2] = Math.round(Math.round(d[i + 2] / st) * st);
               }
-              sctx.putImageData(imgData, 0, 0);
-
-              const out = document.createElement('canvas');
-              out.width = 160;
-              out.height = 160;
-              const octx = out.getContext('2d');
-              octx.imageSmoothingEnabled = false;
+              sctx.putImageData(id, 0, 0);
+              const out = document.createElement('canvas'); out.width = 160; out.height = 160;
+              const octx = out.getContext('2d'); octx.imageSmoothingEnabled = false;
               octx.drawImage(small, 0, 0, 160, 160);
-
-              const result = out.toDataURL('image/png');
-              pixelPhotoCache.set(srcUrl, result);
-              resolve(result);
-            } catch (_) {
-              resolve(srcUrl);
-            }
+              const res = out.toDataURL('image/png');
+              pixelPhotoCache.set(srcUrl, res);
+              resolve(res);
+            } catch (_) { resolve(srcUrl); }
           };
           img.onerror = () => resolve(srcUrl);
           img.src = srcUrl;
         });
       }
 
-      // 一覧ではドット絵化、詳細モーダルやライトボックスでは実物写真を表示
       app.hydrateImages = function () {
         document.querySelectorAll('img[data-img-id]').forEach(async (img) => {
-          const id = img.getAttribute('data-img-id');
-          if (!id) return;
-          const rawUrl = await ImageDB.getImage(id);
-          if (!rawUrl) return;
-
+          const id = img.getAttribute('data-img-id'); if (!id) return;
+          const rawUrl = await ImageDB.getImage(id); if (!rawUrl) return;
           const isDetail = img.closest('#generic-modal-body') || img.id === 'lightbox-img';
-          if (isDetail) {
-            img.src = rawUrl;
-            img.classList.remove('pixel-art-img');
-          } else {
-            img.src = await toPixelPhotoDataUrl(rawUrl, 48);
-            img.classList.add('pixel-art-img');
-          }
+          if (isDetail) { img.src = rawUrl; img.classList.remove('pixel-art-img'); }
+          else { img.src = await toPixelPhotoDataUrl(rawUrl, 48); img.classList.add('pixel-art-img'); }
           img.classList.remove('hidden');
           const ph = img.parentElement && img.parentElement.querySelector('.img-placeholder');
           if (ph) ph.classList.add('hidden');
         });
       };
 
-      // 写真未登録レシピ＆材料名への自動ドット絵反映
+      // 4. レシピ一覧＆材料名に本物ピクセルイラストを自動表示
       function decoratePixelIcons() {
-        document.querySelectorAll('#main-container .img-placeholder').forEach(ph => {
+        document.querySelectorAll('#main-container .img-placeholder').forEach(async (ph) => {
           if (ph.dataset.pxDone) return;
+          ph.dataset.pxDone = '1';
           const card = ph.closest('[onclick*="openRecipeDetailModal"]');
           const title = card ? (card.querySelector('h3')?.textContent || '') : '';
-          ph.innerHTML = `<img src="${renderSpriteDataUrl(detectSpriteKey(title))}" class="w-12 h-12 pixel-emoji-icon" alt="" />`;
-          ph.dataset.pxDone = '1';
+          const [sheet, idx] = matchIcon(title);
+          const url = await getIconTile(sheet, idx);
+          if (url) ph.innerHTML = `<img src="${url}" class="w-12 h-12 object-contain pixel-emoji-icon" alt="" />`;
         });
 
         if (app.activeTab === 'inventory' || app.activeTab === 'shopping' || app.subView?.type === 'inventory') {
-          document.querySelectorAll('#main-container span.font-bold.text-sm, #main-container span.font-bold.text-xs.text-slate-800').forEach(el => {
+          document.querySelectorAll('#main-container span.font-bold.text-sm, #main-container span.font-bold.text-xs.text-slate-800').forEach(async (el) => {
             if (el.dataset.pxBadgeDone || el.closest('button') || el.querySelector('.px-ing-badge')) return;
-            const name = el.textContent.trim();
-            if (!name || name.length > 20) return;
-            const badge = document.createElement('span');
-            badge.className = 'px-ing-badge';
-            badge.innerHTML = `<img src="${renderSpriteDataUrl(detectSpriteKey(name))}" class="w-4 h-4 pixel-emoji-icon" alt="" />`;
-            el.prepend(badge);
+            const name = el.textContent.trim(); if (!name || name.length > 20) return;
             el.dataset.pxBadgeDone = '1';
+            const [sheet, idx] = matchIcon(name);
+            const url = await getIconTile(sheet, idx);
+            if (url) {
+              const badge = document.createElement('span');
+              badge.className = 'px-ing-badge';
+              badge.innerHTML = `<img src="${url}" class="w-5 h-5 object-contain pixel-emoji-icon" alt="" />`;
+              el.prepend(badge);
+            }
           });
         }
       }
 
       const origRender = app.render.bind(app);
-      app.render = function () {
-        origRender();
-        decoratePixelIcons();
-      };
-
+      app.render = function () { origRender(); decoratePixelIcons(); };
       setTimeout(decoratePixelIcons, 150);
     })();
   </script>
-  <!-- ▲ 32x32 高精細ピクセルアートシステム（3/3・ここまで） ▲ -->
+  <!-- ▲ 本物ピクセルアート画像・16分割自動切り抜きエンジン ▲ -->
 
 </body>
 </html>
