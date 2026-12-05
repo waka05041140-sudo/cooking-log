@@ -4542,7 +4542,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
             class="bg-white rounded-2xl p-2.5 border border-slate-200/90 shadow-2xs hover:border-amber-400 transition cursor-pointer flex gap-2.5 items-center min-w-0 max-w-full overflow-hidden">
             <div class="w-16 h-16 sm:w-18 sm:h-18 rounded-xl bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center relative border border-slate-200/70">
               ${coverImg ? `<img data-img-id="${coverImg}" class="hidden w-full h-full object-cover" alt="" />` : ''}
-              <div class="img-placeholder text-xl">${this.getDishEmoji(r.dishCategory)}</div>
+              <button type="button" class="px-icon-slot img-placeholder text-xl" data-px-kind="recipe" data-px-id="${this.escapeHtml(r.id)}" data-px-name="${this.escapeHtml(r.title)}">${this.getDishEmoji(r.dishCategory)}</button>
               <span class="absolute bottom-0.5 inset-x-0.5 text-center bg-slate-900/70 text-white text-[8px] font-bold px-1 rounded truncate">${this.escapeHtml(r.dishCategory)}</span>
             </div>
 
@@ -4882,6 +4882,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
                     <div class="flex items-center gap-2 min-w-0 flex-1">
                       <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="app.toggleInventorySelect('${item.id}')"
                         class="w-4 h-4 accent-emerald-600 rounded shrink-0" />
+                      <button type="button" class="px-icon-slot" data-px-kind="ingredient" data-px-name="${this.escapeHtml(item.name)}">♧</button>
                       <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1 min-w-0">
                           <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0">${this.escapeHtml(catName)}</span>
@@ -7378,7 +7379,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 257</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 259</span></h2>
             ${!isLocked?this.renderNutritionSettings()+this.renderCookingReportSettings():""}
 <details class="settings-group bg-white border border-slate-200 rounded-2xl" ${this._settingsGroups?.['recipe']?'open':''} ontoggle="if(this.isConnected){app._settingsGroups=app._settingsGroups||{};app._settingsGroups['recipe']=this.open}"><summary class="flex items-center gap-3 p-3 cursor-pointer"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0" style="background:#fff1dc">🍳</span><span class="flex-1 min-w-0"><span class="block font-bold text-sm text-slate-800">レシピ・材料</span><span class="block text-[11px] text-slate-500 mt-1">単位・器具・カテゴリー・数量</span></span><span class="settings-chevron text-slate-400">›</span></summary><div class="p-2 space-y-3 border-t border-slate-100">${this.renderMasterSettings()}<!-- 3. 料理カテゴリー追加・編集 -->
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
@@ -9161,141 +9162,294 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
     });
   </script>
 
-    <!-- ▼ ピクセルアート・診断＆確実表示版 ▼ -->
-  <script id="pixel-art-enhancer">
-    (function () {
-      const tileCache = new Map();
-      const sheetPromises = new Map();
+    <script id="pixel-art-enhancer">
+(() => {
+  'use strict';
 
-      function showDebugBanner(msg) {
-        let b = document.getElementById('px-debug-banner');
-        if (!b) {
-          b = document.createElement('div');
-          b.id = 'px-debug-banner';
-          b.style.cssText = 'background:#FFE4E1;color:#8B0000;font-size:12px;padding:6px 10px;border-bottom:2px solid #4A3525;text-align:center;font-weight:bold;';
-          document.body.prepend(b);
-        }
-        b.textContent = '【ピクセル診断】' + msg;
-      }
+  const sheets = {
+    1: '焼き鮭|鶏照り焼き|豚生姜焼き|豚角煮|厚揚げ|かぼちゃ煮|ポテトサラダ|なす醤油焼き|味噌汁|スープ|そぼろ丼|おにぎり|キャベツ|小松菜|にんじん|舞茸',
+    2: '玉ねぎ|じゃがいも|大根|トマト|きゅうり|ピーマン|ブロッコリー|もやし|生卵|鶏むね肉|豚こま肉|ひき肉|ツナ缶|ちくわ|納豆|食パン',
+    3: '白菜|レタス|長ねぎ|ほうれん草|ごぼう|れんこん|さつまいも|アボカド|しめじ|えのき|しいたけ|豆腐|牛乳|チーズ|バター|お米',
+    4: '豚ロース|牛肉|鶏手羽元|豚バラブロック|さば|ししゃも|生鮭|ホタテ|サバ缶|ウインナー|かまぼこ|しらたき|焼き海苔|昆布|わかめ|しらす',
+    5: '鶏もも肉|ベーコン|ハム|えび|いか|うどん|そば|中華麺|パスタ|もち|小麦粉|コーン缶|トマト缶|ヨーグルト|醤油|味噌',
+    6: 'にんにく|しょうが|大葉|トマト|オクラ|りんご|バナナ|レモン|マヨネーズ|ケチャップ|ソース|サラダ油|みりん|料理酒|お酢|砂糖',
+    7: 'とうもろこし|塩|コンソメ|ごま油|油揚げ|こんにゃく|高野豆腐|ひじき|片栗粉|パン粉|鶏がらスープ|カレールー|いちご|みかん|キウイ|アスパラ',
+    8: '豆苗|水菜|ニラ|ズッキーニ|エリンギ|みょうが|枝豆|春雨|めんつゆ|オイスターソース|ポン酢|白だし|オリーブオイル|焼肉のたれ|黒こしょう|大豆缶',
+    9: '切り干し大根|干ししいたけ|とろろ昆布|かつお節|いりごま|天かす|紅しょうが|梅干し|キムチ|カニカマ|魚肉ソーセージ|はんぺん|つみれ|厚切りベーコン|手羽先|豚ひき肉',
+    10: 'かいわれ大根|パプリカ|三つ葉|刻みねぎ|なめこ|かぶ|たけのこ|山芋|豆板醤|コチュジャン|わさびチューブ|しょうがチューブ|スライスチーズ|ピザ用チーズ|あさり|明太子',
+    11: 'チンゲン菜|春菊|セロリ|スナップえんどう|ゴーヤ|そら豆|にんにくチューブ|からしチューブ|餃子の皮|お麩|ホットケーキミックス|きな粉|タコ|マグロ|うずらの卵|生クリーム',
+    12: 'ぶり|さんま|あじ|いくら|むきえび|豚バラ薄切り|牛ひき肉|生ハム|クリームチーズ|粉チーズ|マーガリン|豆乳|がんもどき|おから|ゆで卵|温泉卵',
+    13: 'マッシュルーム|きくらげ|水煮たけのこ|里芋|とろろ|スプラウト|パセリ|バジル|オレンジ|グレープフルーツ|パイナップル|ブルーベリー|桃|ぶどう|栗|長芋',
+    14: 'ごまだれ|ドレッシング|タルタルソース|ナンプラー|カレー粉|七味唐辛子|山椒|乾燥バジル|シナモン|はちみつ|メープルシロップ|いちごジャム|ピーナッツバター|あんこ|黒蜜|トマトピューレ',
+    15: 'そうめん|マカロニ|春巻きの皮|オートミール|クロワッサン|バゲット|ロールパン|みかん缶|あずき缶|焼き鳥缶|スパム缶|高菜|らっきょう|ザーサイ|桜えび|塩昆布',
+    16: '刻み青じそ|にんにくチップ|鷹の爪|ローズマリー|あおさ|とろろ昆布|板ゼラチン|乾燥わかめ|黒豆|ひよこ豆|アーモンド|くるみ|酒粕|塩麹|シチュールー|ベーキングパウダー',
+    17: '鯛|かつお|たら|うなぎ|あわび|牡蠣|ムール貝|ズワイガニ|うに|いわし|しじみ|きす|ケッパー|ブラックオリーブ|サラミ|ゴルゴンゾーラ',
+    18: '無糖ココア|ダークチョコ|ホワイトチョコ|バニラビーンズ|粉糖|練乳|重曹|ドライイースト|アーモンドプードル|チョコチップ|ココナッツフレーク|レーズン|オレンジピール|抹茶|カラースプレー|コーンスターチ',
+    19: '中国黒酢|花椒|八角|生ターメリック|レモングラス|パクチー|ラー油|芝麻醤|ライスペーパー|ビーフン|テンペ|メンマ|塩辛|味付けくらげ|からすみ|とびこ',
+    20: 'わらび|ぜんまい|ふき|たらの芽|こごみ|食用菊|山うど|よもぎ|柚子|すだち|菊芋|ゆり根|ぎんなん|生麩|湯葉|生梅',
+    '20b': 'なす|かぼちゃ|さやいんげん|グリーンピース|鶏ひき肉|あなご|たらこ|天ぷら粉|米粉|すりごま|粒マスタード|ささみ|絹さや|強力粉|焼き豆腐|たくあん',
+    21: 'カレー|ハンバーグ|オムライス|野菜炒め|きんぴら|おひたし|肉じゃが|卵焼き|唐揚げ|餃子|焼きそば|ナポリタン|きつねうどん|ラーメン|お鍋|ショートケーキ'
+  };
 
-      function loadSheet(sheetNum) {
-        if (sheetPromises.has(sheetNum)) return sheetPromises.get(sheetNum);
-        const p = new Promise((resolve) => {
-          const img = new Image();
-          img.onload = () => resolve(img);
-          img.onerror = () => {
-            showDebugBanner(`icons_${sheetNum}.png が見つかりません（GitHubのファイル名を確認してください）`);
-            resolve(null);
-          };
-          img.src = `icons_${sheetNum}.png.jpg?t=` + Date.now();
-        });
-        sheetPromises.set(sheetNum, p);
-        return p;
-      }
+  const aliases = {
+    '1:0':'鮭の塩焼き|塩焼き鮭', '1:1':'鶏の照り焼き|照り焼きチキン|てりやきチキン', '1:2':'豚の生姜焼き|しょうが焼き|生姜焼き',
+    '1:3':'角煮', '1:5':'かぼちゃの煮物|南瓜煮', '1:6':'ポテサラ', '1:7':'なすの醤油焼き|茄子の醤油焼き',
+    '1:8':'みそ汁|豚汁', '1:11':'おむすび', '1:14':'人参', '1:15':'まいたけ',
+    '2:0':'たまねぎ|玉葱', '2:1':'ジャガ芋', '2:4':'胡瓜', '2:8':'卵|たまご|玉子|鶏卵', '2:9':'鶏胸肉|鶏むね|鶏胸', '2:10':'豚こま|豚小間肉|豚こま切れ肉', '2:11':'挽き肉|合いびき肉|合挽き肉', '2:12':'シーチキン',
+    '3:2':'長葱|白ねぎ|白ネギ', '3:3':'菠菜', '3:4':'牛蒡', '3:5':'蓮根', '3:6':'薩摩芋', '3:9':'えのき茸', '3:10':'椎茸', '3:15':'米|白米|精米',
+    '4:0':'豚ロース肉', '4:2':'手羽元', '4:3':'豚バラかたまり肉|豚バラ塊', '4:4':'鯖', '4:6':'鮭|さけ|サーモン', '4:7':'帆立', '4:8':'鯖缶', '4:9':'ウィンナー|ウインナーソーセージ', '4:10':'蒲鉾', '4:12':'焼きのり',
+    '5:0':'鶏腿肉|鶏モモ|鶏もも', '5:3':'海老|エビ', '5:4':'烏賊', '5:6':'蕎麦', '5:8':'スパゲッティ', '5:9':'餅|切り餅', '5:10':'薄力粉', '5:14':'しょうゆ|正油', '5:15':'みそ',
+    '6:0':'大蒜', '6:1':'生姜', '6:2':'青じそ|青紫蘇|しそ', '6:5':'林檎', '6:14':'酢|穀物酢|米酢',
+    '7:0':'玉蜀黍|生コーン', '7:1':'食塩', '7:10':'鶏ガラスープの素|鶏がらスープの素', '7:11':'カレールウ', '7:15':'アスパラガス',
+    '8:2':'韮', '8:5':'茗荷', '8:8':'麺つゆ', '8:10':'ぽん酢', '8:14':'ブラックペッパー|黒胡椒',
+    '9:3':'鰹節', '9:4':'炒りごま|いり胡麻', '9:5':'揚げ玉', '9:9':'かにかまぼこ', '9:15':'豚挽肉|豚ミンチ',
+    '10:0':'貝割れ大根', '10:3':'小ねぎ|青ねぎ', '10:5':'蕪', '10:6':'筍', '10:10':'チューブわさび', '10:11':'チューブ生姜', '10:14':'浅利', '10:15':'辛子明太子',
+    '11:0':'青梗菜', '11:4':'ゴーヤー|にがうり', '11:6':'チューブにんにく', '11:7':'チューブからし', '11:12':'蛸', '11:13':'鮪',
+    '12:0':'鰤', '12:1':'秋刀魚', '12:2':'鯵', '12:5':'豚バラ|豚バラ肉', '12:6':'牛挽肉|牛ミンチ',
+    '14:9':'蜂蜜', '14:13':'餡子', '16:13':'塩こうじ', '16:14':'シチュールウ',
+    '17:1':'鰹', '17:2':'鱈|真だら|塩たら', '17:3':'鰻', '17:5':'かき|カキ', '17:9':'鰯', '17:11':'鱚',
+    '18:0':'純ココア|ココアパウダー', '18:4':'粉砂糖', '18:8':'アーモンドパウダー', '19:12':'いかの塩辛', '20:8':'ゆず', '20:12':'銀杏',
+    '20b:0':'茄子|生なす', '20b:1':'南瓜|生かぼちゃ', '20b:2':'いんげん|さや隠元', '20b:4':'鶏挽肉|鶏ミンチ',
+    '20b:5':'穴子|焼きあなご', '20b:6':'鱈子', '20b:9':'すり胡麻', '20b:11':'鶏ささみ|鶏ささ身', '20b:12':'きぬさや', '20b:15':'沢庵',
+    '21:5':'お浸し', '21:7':'玉子焼き|卵焼', '21:8':'からあげ|竜田揚げ', '21:9':'ぎょうざ', '21:14':'寄せ鍋|水炊き|鍋料理'
+  };
 
-      async function getIconTile(sheetNum, index) {
-        const key = `${sheetNum}_${index}`;
-        if (tileCache.has(key)) return tileCache.get(key);
-        const sheet = await loadSheet(sheetNum);
-        if (!sheet) return '';
+  const sheetOrder = [...Array.from({length:20}, (_, i) => String(i + 1)), '20b', '21'];
+  const normalize = value => String(value ?? '').normalize('NFKC').toLowerCase()
+    .replace(/[ァ-ヶ]/g, char => String.fromCharCode(char.charCodeAt(0) - 96))
+    .replace(/[\s・]/g, '');
+  const icons = new Map();
+  for (const sheet of sheetOrder) {
+    sheets[sheet].split('|').forEach((name, index) => {
+      const key = `${sheet}:${index}`;
+      const kind = sheet === '21' || (sheet === '1' && index < 12) ? 'recipe' : 'ingredient';
+      const terms = [name, ...(aliases[key] || '').split('|').filter(Boolean)].map(normalize);
+      icons.set(key, {key, sheet, index, name, kind, terms});
+    });
+  }
 
-        const col = index % 4;
-        const row = Math.floor(index / 4);
-        const cw = Math.floor(sheet.width / 4);
-        const ch = Math.floor(sheet.height / 4);
+  const byKind = {recipe: [], ingredient: []};
+  for (const icon of icons.values()) {
+    for (const term of icon.terms) byKind[icon.kind].push({term, icon});
+  }
+  for (const terms of Object.values(byKind)) terms.sort((a, b) => b.term.length - a.term.length);
 
-        const canvas = document.createElement('canvas');
-        canvas.width = cw;
-        canvas.height = ch;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(sheet, col * cw, row * ch, cw, ch, 0, 0, cw, ch);
+  function matchIcon(kind, name) {
+    const text = normalize(name);
+    const terms = byKind[kind];
+    return terms.find(entry => entry.term === text)?.icon || terms.find(({term}) =>
+      kind === 'recipe' ? (term === 'お鍋' ? text.endsWith(term) : text.includes(term)) :
+        term.length >= 3 && (text.startsWith(term) || text.endsWith(term))
+    )?.icon;
+  }
 
-        try {
-          const imgData = ctx.getImageData(0, 0, cw, ch);
-          const d = imgData.data;
-          for (let i = 0; i < d.length; i += 4) {
-            if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) d[i + 3] = 0;
-          }
-          ctx.putImageData(imgData, 0, 0);
-        } catch (e) {}
+  const sheetPromises = new Map();
+  const tilePromises = new Map();
+  const preferenceKey = 'ouchi-recipe-pixel-icons-v1';
+  let preferences = new Map();
+  try { preferences = new Map(Object.entries(JSON.parse(localStorage.getItem(preferenceKey) || '{}'))); } catch {}
 
-        const url = canvas.toDataURL('image/png');
-        tileCache.set(key, url);
-        return url;
-      }
+  function loadImage(path) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => resolve(img.naturalWidth === img.naturalHeight && img.naturalWidth >= 4 ? img : null);
+      img.onerror = () => resolve(null);
+      img.src = path;
+    });
+  }
 
-      const ICON_MAP = [
-        [['鮭', 'さば', '鯖', 'ぶり', '魚', 'ツナ'], 1, 0],
-        [['鶏', '照り焼き', 'チキン', '唐揚げ'], 1, 1],
-        [['生姜焼き', '豚こま', '豚バラ', '豚'], 1, 2],
-        [['角煮', '肉じゃが', '牛'], 1, 3],
-        [['厚揚げ', '油揚げ', '豆腐'], 1, 4],
-        [['かぼちゃ', '南瓜'], 1, 5],
-        [['ポテトサラダ', 'サラダ', '酢の物', '和え'], 1, 6],
-        [['なす', '茄子'], 1, 7],
-        [['味噌汁', 'みそ汁', '豚汁'], 1, 8],
-        [['スープ', 'ポタージュ', 'かきたま'], 1, 9],
-        [['丼', 'そぼろ', 'ご飯', 'ごはん'], 1, 10],
-        [['おにぎり', 'むすび'], 1, 11],
-        [['キャベツ', '白菜', 'レタス'], 1, 12],
-        [['小松菜', 'ほうれん草', 'ブロッコリー', 'ピーマン', 'きゅうり'], 1, 13],
-        [['にんじん', '人参', 'じゃがいも', '大根', '玉ねぎ'], 1, 14],
-        [['舞茸', 'しめじ', 'しいたけ', 'えのき', 'きのこ'], 1, 15]
-      ];
+  function loadSheet(sheet) {
+    if (!sheetPromises.has(sheet)) {
+      const base = `icons_${sheet}.png`;
+      const paths = sheet === '1' ? [`${base}.jpg`, base] : [base, `${base}.jpg`];
+      sheetPromises.set(sheet, loadImage(paths[0]).then(image => image || loadImage(paths[1])));
+    }
+    return sheetPromises.get(sheet);
+  }
 
-      function matchIcon(text) {
-        const str = String(text || '');
-        for (const [keywords, s, i] of ICON_MAP) {
-          if (keywords.some(k => str.includes(k))) return { s, i };
-        }
-        return { s: 1, i: 10 };
-      }
+  function clearBackground(frame) {
+    const {width, height, data} = frame;
+    const seen = new Uint8Array(width * height);
+    const queue = new Int32Array(seen.length);
+    let head = 0;
+    let tail = 0;
+    function visit(x, y) {
+      const index = y * width + x;
+      if (seen[index]) return;
+      seen[index] = 1;
+      const p = index * 4;
+      const low = Math.min(data[p], data[p + 1], data[p + 2]);
+      const high = Math.max(data[p], data[p + 1], data[p + 2]);
+      if (data[p + 3] !== 0 && (low < 235 || high - low > 17)) return;
+      data[p + 3] = 0;
+      queue[tail++] = index;
+    }
+    for (let x = 0; x < width; x++) { visit(x, 0); visit(x, height - 1); }
+    for (let y = 0; y < height; y++) { visit(0, y); visit(width - 1, y); }
+    while (head < tail) {
+      const index = queue[head++];
+      const x = index % width;
+      const y = Math.floor(index / width);
+      if (x > 0) visit(x - 1, y);
+      if (x + 1 < width) visit(x + 1, y);
+      if (y > 0) visit(x, y - 1);
+      if (y + 1 < height) visit(x, y + 1);
+    }
+  }
 
-      async function decoratePixelIcons() {
-        // レシピ一覧の左枠すべて
-        document.querySelectorAll('#main-container .img-placeholder').forEach(async (ph) => {
-          if (ph.dataset.pxDone) return;
-          ph.dataset.pxDone = '1';
-          const card = ph.closest('[onclick]');
-          const title = card ? (card.querySelector('h3')?.textContent || card.textContent || '') : '';
-          const m = matchIcon(title);
-          const url = await getIconTile(m.s, m.i);
-          if (url) ph.innerHTML = `<img src="${url}" class="w-12 h-12 object-contain pixel-emoji-icon" alt="" />`;
-        });
+  function tile(icon) {
+    if (!tilePromises.has(icon.key)) tilePromises.set(icon.key, (async () => {
+      const sheet = await loadSheet(icon.sheet);
+      if (!sheet) return '';
+      const size = sheet.naturalWidth;
+      const col = icon.index % 4;
+      const row = Math.floor(icon.index / 4);
+      const x = Math.floor(size * col / 4);
+      const y = Math.floor(size * row / 4);
+      const width = Math.floor(size * (col + 1) / 4) - x;
+      const height = Math.floor(size * (row + 1) / 4) - y;
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d', {willReadFrequently: true});
+      ctx.drawImage(sheet, x, y, width, height, 0, 0, width, height);
+      const frame = ctx.getImageData(0, 0, width, height);
+      clearBackground(frame);
+      ctx.putImageData(frame, 0, 0);
+      return canvas.toDataURL('image/png');
+    })().catch(() => ''));
+    return tilePromises.get(icon.key);
+  }
 
-        // 在庫・買い物リストの各カード（「残量」を含む最小のカード枠を特定）
-        document.querySelectorAll('#main-container div').forEach(async (card) => {
-          if (card.dataset.pxCardDone) return;
-          if (!card.textContent.includes('残量:') && !card.textContent.includes('残量：')) return;
-          if (card.querySelectorAll('button').length < 2) return;
-          if (card.parentElement && card.parentElement.textContent.includes('残量:') && card.parentElement.querySelectorAll('button').length <= 4 && card.parentElement.id !== 'main-container') return;
-          card.dataset.pxCardDone = '1';
+  function putArt(element, url, fallback) {
+    if (!url) { element.textContent = fallback; return; }
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = url;
+    img.className = 'px-icon-art';
+    element.replaceChildren(img);
+  }
 
-          const titleEl = Array.from(card.querySelectorAll('span, div, p')).find(el => {
-            if (el.children.length > 0) return false;
-            const t = el.textContent.trim();
-            return t.length >= 1 && t.length <= 16 && !['野菜','肉類','魚類','卵・大豆製品','調味料','主食','乳製品','その他','切れ','旬','料理','追加','保存情報'].includes(t) && !t.startsWith('残量') && !t.startsWith('購入');
-          });
-          if (!titleEl) return;
+  const style = document.createElement('style');
+  style.textContent = `
+    .px-icon-slot { flex:none; width:34px; height:34px; display:grid; place-items:center; padding:0; border:1px solid #d7c6ae; border-radius:9px; background:#fffdf9; cursor:pointer; }
+    .px-icon-slot.img-placeholder { width:44px; height:44px; margin-bottom:8px; border:0; background:transparent; }
+    .px-icon-slot.hidden { display:none; }
+    .px-icon-art { width:100%; height:100%; object-fit:contain; image-rendering:pixelated; pointer-events:none; }
+    .px-icon-picker { margin:auto; width:min(430px, calc(100vw - 24px)); max-height:85dvh; overflow:auto; padding:16px; border:1px solid #b99c7e; border-radius:16px; background:#fffdf9; color:#423224; }
+    .px-icon-picker::backdrop { background:#23170ea0; }
+    .px-picker-actions { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
+    .px-icon-picker button, .px-icon-picker select { padding:5px 9px; border:1px solid #d7c6ae; background:white; border-radius:8px; cursor:pointer; min-height:34px; }
+    .px-picker-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-top:8px; }
+    .px-picker-grid button { display:grid; justify-items:center; align-content:start; gap:4px; padding:4px; min-width:0; font-size:11px; overflow-wrap:anywhere; }
+    .px-picker-grid img { width:38px; height:38px; }
+    .px-picker-grid [aria-pressed=true] { border-color:#835426; background:#fff0d3; }
+    .px-picker-grid button:disabled { opacity:.48; cursor:default; }
+  `;
+  document.head.append(style);
 
-          const m = matchIcon(titleEl.textContent.trim());
-          const url = await getIconTile(m.s, m.i);
-          if (!url) return;
+  const main = document.getElementById('main-container');
+  const slots = new WeakMap();
+  let activeSlot;
+  let pickerDraw = 0;
+  const picker = document.createElement('dialog');
+  picker.className = 'px-icon-picker';
+  picker.setAttribute('aria-labelledby', 'px-picker-title');
+  picker.innerHTML = `<h2 id="px-picker-title"></h2>
+    <div class="px-picker-actions"><button type="button" data-auto>自動に戻す</button><button type="button" data-close>閉じる</button></div>
+    <label>シート <select></select></label>
+    <p role="status"></p><div class="px-picker-grid"></div>`;
+  document.body.append(picker);
+  const select = picker.querySelector('select');
+  const grid = picker.querySelector('.px-picker-grid');
+  const status = picker.querySelector('[role=status]');
+  const groups = new Map();
+  for (const sheet of sheetOrder) {
+    const label = sheet === '1' ? '料理・食材' : sheet === '21' ? '料理' : '食材';
+    select.add(new Option(`${sheet} ${label}`, sheet));
+    groups.set(sheet, [...icons.values()].filter(icon => icon.sheet === sheet));
+  }
 
-          const iconBox = document.createElement('div');
-          iconBox.className = 'w-11 h-11 rounded-xl border-2 border-[#4A3525] bg-[#FFFDF9] flex items-center justify-center shrink-0 mr-2';
-          iconBox.innerHTML = `<img src="${url}" class="w-9 h-9 object-contain pixel-emoji-icon" alt="" />`;
-          const firstBtn = card.querySelector('button');
-          if (firstBtn) firstBtn.insertAdjacentElement('afterend', iconBox);
-        });
-      }
+  function savePreference(icon) {
+    if (icon) preferences.set(activeSlot.key, icon.key);
+    else preferences.delete(activeSlot.key);
+    try {
+      localStorage.setItem(preferenceKey, JSON.stringify(Object.fromEntries(preferences)));
+    } catch {
+      alert('この端末には保存できませんでした。今回の表示にだけ反映します。');
+    }
+    picker.close();
+    for (const slot of main.querySelectorAll('.px-icon-slot')) {
+      if (slots.get(slot)?.key === activeSlot.key) update(slot);
+    }
+  }
 
-      const origRender = app.render.bind(app);
-      app.render = function () { origRender(); setTimeout(decoratePixelIcons, 50); };
-      setTimeout(decoratePixelIcons, 300);
-    })();
-  </script>
-  <!-- ▲ ピクセルアート・診断＆確実表示版 ▲ -->
+  async function drawPicker() {
+    const draw = ++pickerDraw;
+    const sheet = select.value;
+    grid.replaceChildren();
+    status.textContent = '画像を読み込み中…';
+    if (!await loadSheet(sheet)) {
+      if (draw === pickerDraw && picker.open) status.textContent = `シート ${sheet} の画像がありません。`;
+      return;
+    }
+    if (draw !== pickerDraw || !picker.open) return;
+    status.textContent = '';
+    const selected = preferences.get(activeSlot.key) || matchIcon(activeSlot.kind, activeSlot.name)?.key;
+    for (const icon of groups.get(sheet)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.disabled = true;
+      button.setAttribute('aria-pressed', String(selected === icon.key));
+      const art = document.createElement('span');
+      const label = document.createElement('span');
+      label.textContent = icon.name;
+      button.append(art, label);
+      button.addEventListener('click', () => savePreference(icon));
+      grid.append(button);
+      tile(icon).then(url => { putArt(art, url, ''); button.disabled = !url; });
+    }
+  }
+
+  select.addEventListener('change', drawPicker);
+  picker.querySelector('[data-close]').addEventListener('click', () => picker.close());
+  picker.querySelector('[data-auto]').addEventListener('click', () => savePreference());
+
+  async function update(slot) {
+    const meta = slots.get(slot);
+    const revision = ++meta.revision;
+    const auto = matchIcon(meta.kind, meta.name);
+    const picked = icons.get(preferences.get(meta.key));
+    let url = picked ? await tile(picked) : '';
+    if (!url && auto && auto !== picked) url = await tile(auto);
+    if (slot.isConnected && revision === meta.revision) putArt(slot, url, meta.fallback);
+  }
+
+  function decorate() {
+    for (const slot of main.querySelectorAll('button.px-icon-slot[data-px-kind]')) {
+      if (slots.has(slot)) continue;
+      const {pxKind:kind, pxName:name, pxId:id} = slot.dataset;
+      const key = JSON.stringify([kind, kind === 'recipe' ? id : normalize(name)]);
+      const meta = {kind, name, key, fallback:slot.textContent, revision:0};
+      slots.set(slot, meta);
+      slot.setAttribute('aria-label', `${name}のアイコンを選ぶ`);
+      slot.title = 'アイコンを選ぶ';
+      slot.addEventListener('click', event => {
+        event.stopPropagation();
+        activeSlot = meta;
+        picker.querySelector('h2').textContent = `${name}のアイコン`;
+        select.value = (icons.get(preferences.get(key)) || matchIcon(kind, name))?.sheet || (kind === 'recipe' ? '21' : '1');
+        picker.showModal();
+        drawPicker();
+      });
+      update(slot);
+    }
+  }
+
+  new MutationObserver(decorate).observe(main, {childList:true, subtree:true});
+  decorate();
+})();
+</script>
 
 
 </body>
