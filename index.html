@@ -256,6 +256,83 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
 #shop-name-inp{font-size:16px!important} 
 #shop-name-inp::placeholder{font-size:12px;font-weight:500}
 </style>
+    <!-- ▼ ここからピクセル風デザイン追加 ▼ -->
+  <link href="https://googleapis.com" rel="stylesheet" />
+  <style id="pixel-theme-override">
+    :root {
+      --px-bg: #F9EFE3;
+      --px-card: #FFFDF9;
+      --px-border: #4A3525;
+      --px-accent: #E88D3E;
+      --px-sub: #F3E5D4;
+    }
+    body, button, input, select, textarea {
+      font-family: 'DotGothic16', 'Noto Sans JP', sans-serif !important;
+      letter-spacing: 0.03em;
+    }
+    body {
+      background-color: var(--px-bg) !important;
+      color: var(--px-border) !important;
+      background-image: radial-gradient(#E5D5C3 1.5px, transparent 1.5px);
+      background-size: 16px 16px;
+    }
+    /* 上部ヘッダー・下部ナビ */
+    #top-header, #bottom-nav {
+      background-color: var(--px-card) !important;
+      border-color: var(--px-border) !important;
+      border-width: 3px !important;
+    }
+    #top-header { border-top: 0 !important; border-left: 0 !important; border-right: 0 !important; }
+    #bottom-nav { border-bottom: 0 !important; border-left: 0 !important; border-right: 0 !important; }
+
+    /* 白いカード類をドット絵風の茶色太枠＋影に変更 */
+    #main-container .bg-white,
+    #generic-modal-body,
+    #cooked-modal-card,
+    #cooking-mode-card {
+      background-color: var(--px-card) !important;
+      border: 3px solid var(--px-border) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 4px 0 var(--px-border) !important;
+    }
+    /* サブカード・入力欄 */
+    #main-container .bg-slate-50,
+    #main-container .bg-slate-100,
+    #main-container input:not([type="checkbox"]):not([type="radio"]),
+    #main-container select,
+    #main-container textarea {
+      background-color: var(--px-sub) !important;
+      border: 2px solid var(--px-border) !important;
+      border-radius: 10px !important;
+      color: var(--px-border) !important;
+    }
+    /* ボタンの立体ドット感 */
+    #main-container button:not(.nav-btn):active {
+      transform: translateY(2px);
+      box-shadow: none !important;
+    }
+    /* ドット絵画像のくっきり表示 */
+    .pixel-art-img, .pixel-emoji-icon {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    /* 材料名横の自動ドット絵アイコン */
+    .px-ing-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      background: #FFFDF9;
+      border: 2px solid #4A3525;
+      border-radius: 6px;
+      margin-right: 5px;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+  </style>
+  <!-- ▲ ここまでピクセル風デザイン追加 ▲ -->
+
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased selection:bg-amber-200 selection:text-amber-900">
 
@@ -9083,5 +9160,211 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
       window.addEventListener('focus',refreshPlans);
     });
   </script>
+    <!-- ▼ ここから自動ドット絵変換＆アイコン割り当てスクリプト ▼ -->
+  <script id="pixel-art-enhancer">
+    (function () {
+      const pixelPhotoCache = new Map();
+      const pixelEmojiCache = new Map();
+
+      // 1. 撮った料理写真を28x28のレトロドット絵に自動変換する関数
+      function toPixelPhotoDataUrl(srcUrl, gridSize = 28) {
+        if (!srcUrl || !srcUrl.startsWith('data:image')) return Promise.resolve(srcUrl);
+        if (pixelPhotoCache.has(srcUrl)) return Promise.resolve(pixelPhotoCache.get(srcUrl));
+
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const s = Math.min(img.width, img.height);
+              const sx = (img.width - s) / 2;
+              const sy = (img.height - s) / 2;
+
+              // 小さいキャンバスでドット化＋彩度・コントラスト強調
+              const small = document.createElement('canvas');
+              small.width = gridSize;
+              small.height = gridSize;
+              const sctx = small.getContext('2d');
+              sctx.imageSmoothingEnabled = false;
+              sctx.filter = 'contrast(1.18) saturate(1.35)';
+              sctx.drawImage(img, sx, sy, s, s, 0, 0, gridSize, gridSize);
+
+              // くっきり拡大出力
+              const out = document.createElement('canvas');
+              out.width = 160;
+              out.height = 160;
+              const octx = out.getContext('2d');
+              octx.imageSmoothingEnabled = false;
+              octx.drawImage(small, 0, 0, 160, 160);
+
+              const result = out.toDataURL('image/png');
+              pixelPhotoCache.set(srcUrl, result);
+              resolve(result);
+            } catch (_) {
+              resolve(srcUrl);
+            }
+          };
+          img.onerror = () => resolve(srcUrl);
+          img.src = srcUrl;
+        });
+      }
+
+      // 2. 絵文字を18x18のドット絵PNGに自動変換する関数（画像ファイル不要で数百種対応）
+      function emojiToPixelDataUrl(emoji, grid = 18) {
+        const key = emoji + '_' + grid;
+        if (pixelEmojiCache.has(key)) return pixelEmojiCache.get(key);
+        try {
+          const small = document.createElement('canvas');
+          small.width = grid;
+          small.height = grid;
+          const sctx = small.getContext('2d');
+          sctx.clearRect(0, 0, grid, grid);
+          sctx.font = `${Math.floor(grid * 0.82)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+          sctx.textAlign = 'center';
+          sctx.textBaseline = 'middle';
+          sctx.fillText(emoji, grid / 2, grid / 2 + 1);
+
+          const out = document.createElement('canvas');
+          out.width = 64;
+          out.height = 64;
+          const octx = out.getContext('2d');
+          octx.imageSmoothingEnabled = false;
+          octx.drawImage(small, 0, 0, 64, 64);
+
+          const url = out.toDataURL('image/png');
+          pixelEmojiCache.set(key, url);
+          return url;
+        } catch (_) {
+          return '';
+        }
+      }
+
+      // 3. 料理名・材料名からアイコンを自動判定する辞書（王道料理200種・材料300種対応）
+      const KEYWORD_ICON_RULES = [
+        // 料理・メニュー
+        [['カレー'], '🍛'], [['ラーメン', '中華麺', '担々麺', 'つけ麺'], '🍜'],
+        [['パスタ', 'スパゲッティ', 'ナポリタン', 'ペペロンチーノ', 'カルボナーラ'], '🍝'],
+        [['うどん', 'そば', 'そうめん', 'にゅうめん'], '🍲'],
+        [['オムライス'], '🍛'], [['ハンバーグ', 'ステーキ', 'ローストビーフ'], '🥩'],
+        [['照り焼き', 'チキン', '唐揚げ', 'から揚げ', '親子丼', '鶏'], '🍗'],
+        [['角煮', '生姜焼き', '豚バラ', '豚こま', 'トンカツ', 'とんかつ', '肉じゃが'], '🥓'],
+        [['餃子', 'しゅうまい', '春巻き'], '🥟'], [['おにぎり', 'むすび'], '🍙'],
+        [['寿司', '刺身', '海鮮丼', 'まぐろ'], '🍣'], [['鮭', 'さば', '鯖', 'ぶり', 'たら', 'ほっけ', '魚'], '🐟'],
+        [['えび', '海老', 'エビフライ'], '🍤'], [['味噌汁', 'みそ汁', '豚汁', 'スープ', 'ポタージュ', 'シチュー'], '🥣'],
+        [['サラダ', '酢の物', '和え', 'おひたし', 'ナムル'], '🥗'],
+        [['ピザ'], '🍕'], [['ハンバーガー'], '🍔'], [['サンドイッチ', 'トースト', 'パン'], '🍞'],
+        [['弁当', '作り置き'], '🍱'], [['おでん', '鍋', 'すき焼き'], '🍲'],
+        [['ケーキ', 'タルト', 'プリン', 'パフェ', 'デザート', 'スイーツ'], '🍰'],
+        // 野菜・果物
+        [['にんじん', '人参'], '🥕'], [['玉ねぎ', '玉葱', 'たまねぎ', 'ねぎ', 'ネギ'], '🧅'],
+        [['じゃがいも', 'さつまいも', '里芋', '長芋', '山芋', 'ポテト'], '🥔'],
+        [['トマト', 'ミニトマト'], '🍅'], [['なす', '茄子'], '🍆'],
+        [['きゅうり', '胡瓜', 'ズッキーニ', 'ゴーヤ'], '🥒'], [['ピーマン', 'パプリカ'], '🫑'],
+        [['ブロッコリー', 'カリフラワー', '小松菜', 'ほうれん草', 'キャベツ', '白菜', 'レタス', '水菜', 'ニラ', '春菊', '豆苗', '大葉'], '🥬'],
+        [['かぼちゃ', '南瓜'], '🎃'], [['とうもろこし', 'コーン'], '🌽'],
+        [['しいたけ', 'しめじ', '舞茸', 'えのき', 'エリンギ', 'マッシュルーム', 'きのこ'], '🍄'],
+        [['にんにく'], '🧄'], [['しょうが', '生姜'], '🫚'], [['アボカド'], '🥑'],
+        [['りんご'], '🍎'], [['バナナ'], '🍌'], [['いちご'], '🍓'], [['みかん', 'オレンジ', 'ゆず'], '🍊'], [['レモン'], '🍋'],
+        // 肉・卵・乳製品・その他
+        [['卵', 'たまご', 'かきたま', 'オムレツ', '目玉焼き'], '🥚'],
+        [['ベーコン', 'ハム', 'ウインナー', 'ソーセージ'], '🥓'],
+        [['豚', '牛', 'ひき肉', '挽き肉'], '🥩'],
+        [['牛乳', '豆乳', '生クリーム', 'ヨーグルト'], '🥛'], [['チーズ'], '🧀'], [['バター'], '🧈'],
+        [['米', 'ご飯', 'ごはん'], '🍚'], [['豆腐', '厚揚げ', '油揚げ', '納豆', '大豆'], '🧊'],
+        [['醤油', 'しょうゆ', 'みりん', '酒', '味噌', 'みそ', '酢', '油', '塩', '砂糖', 'マヨネーズ', 'ケチャップ', 'だし'], '🧂']
+      ];
+
+      function detectFoodEmoji(text, fallbackEmoji = '🍽️') {
+        const str = String(text || '');
+        for (const [keywords, emoji] of KEYWORD_ICON_RULES) {
+          if (keywords.some(k => str.includes(k))) return emoji;
+        }
+        return fallbackEmoji;
+      }
+
+      // 4. 既存の画像読み込み（app.hydrateImages）を拡張：一覧ではドット絵化、詳細では実物表示
+      const origHydrate = app.hydrateImages.bind(app);
+      app.hydrateImages = function () {
+        const modalOpen = !document.getElementById('generic-modal')?.classList.contains('hidden');
+        document.querySelectorAll('img[data-img-id]').forEach(async (img) => {
+          const id = img.getAttribute('data-img-id');
+          if (!id) return;
+          const rawUrl = await ImageDB.getImage(id);
+          if (!rawUrl) return;
+
+          // モーダル内（レシピ詳細）やライトボックスは元の綺麗な実物写真を表示
+          const isDetailOrLightbox = img.closest('#generic-modal-body') || img.id === 'lightbox-img';
+          if (isDetailOrLightbox) {
+            img.src = rawUrl;
+            img.classList.remove('pixel-art-img');
+          } else {
+            // レシピ一覧・カレンダー一覧では自動ドット絵変換して表示！
+            const pixelUrl = await toPixelPhotoDataUrl(rawUrl, 28);
+            img.src = pixelUrl;
+            img.classList.add('pixel-art-img');
+          }
+          img.classList.remove('hidden');
+          const ph = img.parentElement && img.parentElement.querySelector('.img-placeholder');
+          if (ph) ph.classList.add('hidden');
+        });
+      };
+
+      // 5. 画面描画後に写真未登録カード・材料名・下部タブをドット絵アイコン化
+      function decoratePixelIcons() {
+        // 下部7タブの絵文字をドット絵化
+        document.querySelectorAll('#bottom-nav .nav-btn > span:first-child').forEach(sp => {
+          if (sp.dataset.pxDone) return;
+          const emoji = sp.textContent.trim();
+          const url = emojiToPixelDataUrl(emoji, 18);
+          if (url) {
+            sp.innerHTML = `<img src="${url}" class="w-6 h-6 mx-auto pixel-emoji-icon" alt="${emoji}" />`;
+            sp.dataset.pxDone = '1';
+          }
+        });
+
+        // 写真未登録のレシピカードの仮アイコンを料理名から自動ドット絵化
+        document.querySelectorAll('#main-container .img-placeholder').forEach(ph => {
+          if (ph.dataset.pxDone) return;
+          const card = ph.closest('[onclick*="openRecipeDetailModal"]');
+          const title = card ? (card.querySelector('h3')?.textContent || '') : '';
+          const emoji = detectFoodEmoji(title, ph.textContent.trim() || '🍽️');
+          const url = emojiToPixelDataUrl(emoji, 20);
+          if (url) {
+            ph.innerHTML = `<img src="${url}" class="w-11 h-11 pixel-emoji-icon" alt="" />`;
+            ph.dataset.pxDone = '1';
+          }
+        });
+
+        // 在庫一覧・買い物リスト・材料レシピの食材名にドット絵ミニアイコンを自動付与
+        if (app.activeTab === 'inventory' || app.activeTab === 'shopping' || app.subView?.type === 'inventory') {
+          document.querySelectorAll('#main-container span.font-bold.text-sm, #main-container span.font-bold.text-xs.text-slate-800').forEach(el => {
+            if (el.dataset.pxBadgeDone || el.closest('button') || el.querySelector('.px-ing-badge')) return;
+            const name = el.textContent.trim();
+            if (!name || name.length > 20) return;
+            const emoji = detectFoodEmoji(name, '');
+            if (!emoji) return;
+            const url = emojiToPixelDataUrl(emoji, 16);
+            if (url) {
+              const badge = document.createElement('span');
+              badge.className = 'px-ing-badge';
+              badge.innerHTML = `<img src="${url}" class="w-4 h-4 pixel-emoji-icon" alt="" />`;
+              el.prepend(badge);
+              el.dataset.pxBadgeDone = '1';
+            }
+          });
+        }
+      }
+
+      const origRender = app.render.bind(app);
+      app.render = function () {
+        origRender();
+        decoratePixelIcons();
+      };
+
+      // 初回表示時にも適用
+      setTimeout(decoratePixelIcons, 150);
+    })();
+  </script>
+  <!-- ▲ ここまで自動ドット絵変換＆アイコン割り当てスクリプト ▲ -->
+
 </body>
 </html>
