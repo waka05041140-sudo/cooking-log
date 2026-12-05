@@ -9160,374 +9160,180 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
       window.addEventListener('focus',refreshPlans);
     });
   </script>
-  <!-- ▼ ピクセルアート＆写真ドット化システム（1/3） ▼ -->
+    <!-- ▼ 32x32 高精細ピクセルアートシステム（1/3） ▼ -->
   <script id="pixel-art-enhancer">
     (function () {
       const pixelPhotoCache = new Map();
       const spriteCache = new Map();
 
-      // 1. カラーパレット（焦げ茶フチ線 + 温かみのあるゲーム風配色）
+      // 32x32 リアルドット絵用・陰影つきカラーパレット
       const PAL = {
         '.': null,
-        'K': '#3B2314', // 焦げ茶フチ線
-        'W': '#FFFDF9', // 白・ハイライト
-        'C': '#F5E6D3', // クリーム・お皿
-        'S': '#D8C3A5', // 影・お皿の縁
-        'R': '#E85D4A', // 赤（トマト・梅・肉）
-        'P': '#F4978E', // ピンク（鮭・ハム）
-        'O': '#F28C38', // オレンジ（にんじん・かぼちゃ・照り焼き）
-        'B': '#A85A28', // 茶色（角煮・厚揚げ・醤油・きのこ傘）
-        'D': '#6E3818', // 濃茶（ソース・焼き目・海苔）
-        'Y': '#F7C948', // 黄色（卵・スープ・レモン）
-        'L': '#FCE694', // 薄黄（豆腐・ごはんハイライト）
-        'G': '#5BA84B', // 緑（野菜・葉物・ネギ）
-        'E': '#8CD17D', // 黄緑（キャベツ・レタス）
-        'U': '#5A8DEE', // 青（お魚・お椀）
-        'V': '#8B5FBF', // 紫（なす・さつまいも）
-        'M': '#C99E7A'  // 肌色・きのこ軸・パン
+        'K': '#3B2314', // 輪郭の焦げ茶
+        'W': '#FFFFFF', // ハイライト白
+        'C': '#F7EFE5', // お皿・ご飯ベース
+        'S': '#D6C4B0', // お皿の影・立体感
+        'A': '#A8947E', // お皿の濃い影
+        'R': '#E04F3E', // 赤（トマト・肉赤身）
+        'M': '#A62C2B', // 濃い赤（肉の影・照り）
+        'P': '#F5988C', // サーモンピンク（鮭の身）
+        'O': '#F2852E', // オレンジ（かぼちゃ・にんじん・焼き色）
+        'B': '#9C5221', // 茶色（厚揚げ・角煮・醤油）
+        'D': '#59290E', // 焦げ茶（焼き目・海苔・お椀影）
+        'Y': '#F7C844', // 黄色（卵・スープ・だし）
+        'L': '#FCE99F', // 薄黄（ハイライト・豆腐）
+        'G': '#4E9A3E', // 緑（野菜・ネギ・わかめ）
+        'E': '#8AD173', // 黄緑（野菜のハイライト）
+        'U': '#4A7BC7', // 青（お魚皮・器）
+        'V': '#7D4EA8'  // 紫（なす）
       };
 
-      // 2. 自前ドット絵スプライト図鑑（前半10種）
-      const SPRITES = {
-        atsuage: [
-          '.....KKKKKK.....',
-          '...KKBBBBBBKK...',
-          '..KBBGGGBBBBBK..',
-          '.KBBGGEGGBBBBBK.',
-          '.KBBBBBBBBBBBBK.',
-          '.KLLLLLLLLLLLLK.',
-          '.KLYYYYYYYYYYLK.',
-          '.KLLLLLLLLLLLLK.',
-          '..KKLLLLLLLLKK..',
-          '....KKKKKKKK....',
-          '..CCCCCCCCCCCC..',
-          '...SSSSSSSSSS...'
-        ],
-        tofu: [
-          '.....KKKKKK.....',
-          '...KKWWWWWWKK...',
-          '..KWWGGWWWWWWK..',
-          '.KWWGGEGWWWWWWK.',
-          '.KWWWWWWWWWWWWK.',
-          '.KLLLLLLLLLLLLK.',
-          '.KLSSSSSSSSSSLK.',
-          '.KLLLLLLLLLLLLK.',
-          '..KKLLLLLLLLKK..',
-          '....KKKKKKKK....',
-          '..CCCCCCCCCCCC..',
-          '...SSSSSSSSSS...'
-        ],
-        donburi: [
-          '.....KKKKKK.....',
-          '...KKWWWWWWKK...',
-          '..KWWBBBBBBWWK..',
-          '.KWBBBBGGGBBBWK.',
-          '.KWWWWWWWWWWWWK.',
-          'KKKKKKKKKKKKKKKK',
-          'KRRRRRRRRRRRRRRK',
-          '.KRRRRRRRRRRRRK.',
-          '..KDDDDDDDDDDK..',
-          '...KKKKKKKKKK...',
-          '....KDDDDDDK....',
-          '....KKKKKKKK....'
-        ],
-        onigiri: [
-          '.......KK.......',
-          '......KWWK......',
-          '.....KWWWWK.....',
-          '....KWWWWWWK....',
-          '...KWWWWWWWWK...',
-          '..KWWWWWWWWWWK..',
-          '.KWWWWKKKKWWWWK.',
-          '.KWWWKDDDDKWWWK.',
-          '.KWWWKDDDDKWWWK.',
-          '..KKKDDDDDDKKK..',
-          '....KKKKKKKK....',
-          '................'
-        ],
-        soup: [
-          '................',
-          '..KKKKKKKKKKKK..',
-          '.KYYYYYYYYYYYYK.',
-          'KYYGGYYYYOOYYYYK',
-          'KKKKKKKKKKKKKKKK',
-          'KRRRRRRRRRRRRRRK',
-          '.KRRRRRRRRRRRRK.',
-          '.KDDDDDDDDDDDDK.',
-          '..KDDDDDDDDDDK..',
-          '...KKKKKKKKKK...',
-          '....KDDDDDDK....',
-          '....KKKKKKKK....'
-        ],
-        fish: [
-          '.....KKKKKK.....',
-          '...KKUUUUUUKK...',
-          '..KUUWWUUUUUUK.K',
-          '.KUUWKWUUUUUUUKK',
-          'KUUUUUUUUUUUUUUK',
-          'KPPPPPPPPPPPPPPU',
-          '.KPPPPPPPPPPPPUK',
-          '..KKPPPPPPPPKK.K',
-          '....KKKKKKKK....',
-          '..CCCCCCCCCCCC..',
-          '...SSSSSSSSSS...',
-          '................'
-        ],
-        chicken: [
-          '.....KKKKKK.....',
-          '...KKOOOOOOKK...',
-          '..KOOYYYYOOOOK..',
-          '.KOOYOOOOOOOOBK.',
-          '.KOOOOOOOOOOBBKK',
-          '.KBBBBBBBBBKKWWK',
-          '..KKBBBBKK..KWWK',
-          '....KKKK.....KK.',
-          '..CCCCCCCCCCCC..',
-          '...SSSSSSSSSS...',
-          '................',
-          '................'
-        ],
-        meat: [
-          '....KKKKKKKK....',
-          '..KKBBBBBBBBKK..',
-          '.KBBYYYYBBBBBBK.',
-          '.KBBBBBBBBBBBBK.',
-          '.KRRRRRRRRRRRRK.',
-          '.KPPPPPPPPPPPPRK',
-          '.KRRRRRRRRRRRRK.',
-          '..KKBBBBBBBBKK..',
-          '....KKKKKKKK....',
-          '..CCCCCCCCCCCC..',
-          '...SSSSSSSSSS...',
-          '................'
-        ],
-        pumpkin: [
-          '.......KK.......',
-          '......KGGK......',
-          '....KKKKKKKK....',
-          '..KKOOOKKOOOKK..',
-          '.KOOOOKYYKOOOOK.',
-          '.KOOOKYYYYKOOOK.',
-          '.KOOOKYYYYKOOOK.',
-          '.KOOOKYYYYKOOOK.',
-          '.KOOOOKYYKOOOOK.',
-          '..KKOOOKKOOOKK..',
-          '....KKKKKKKK....',
-          '................'
-        ],
-        carrot: [
-          '..........KK.KK.',
-          '.........KGGKGGK',
-          '........KKGGGGKK',
-          '.......KOOOOOOK.',
-          '......KOOYOOOOK.',
-          '.....KOOOOOOOK..',
-          '....KOOYOOOOK...',
-          '...KOOOOOOOK....',
-          '..KOOOOOOOK.....',
-          '..KOOOOOK.......',
-          '...KKKKK........',
-          '................'
-        ]
-      };
-      // 2-B. 自前ドット絵スプライト図鑑（後半10種）
-      Object.assign(SPRITES, {
-        eggplant: [
-          '.........KKKK...',
-          '........KGGGGK..',
-          '.......KGGGGGGK.',
-          '......KVVVVVVVK.',
-          '.....KVVWVVVVVK.',
-          '....KVVWVVVVVK..',
-          '...KVVVVVVVVK...',
-          '..KVVVVVVVVK....',
-          '..KVVVVVVKK.....',
-          '...KKKKKK.......',
-          '................',
-          '................'
-        ],
-        veggie: [
-          '....KKKKKKKK....',
-          '..KKEEEEEEEEKK..',
-          '.KEEWEEEEEEEEGK.',
-          '.KEEEEEEEEEGGGK.',
-          'KEEEGGEEEEGGGGGK',
-          'KEEGGGGEEGGGGGGK',
-          '.KGGGGGGGGGGGGK.',
-          '.KGGGGGGGGGGGGK.',
-          '..KKGGGGGGGGKK..',
-          '....KKKKKKKK....',
-          '................',
-          '................'
-        ],
-        salad: [
-          '....KKKKKKKK....',
-          '..KKEERRGGOOKK..',
-          '.KEERRGGGGOOEEK.',
-          'KGGGGGRRGGGGOOGK',
-          'KKKKKKKKKKKKKKKK',
-          'KWWWWWWWWWWWWWWK',
-          '.KCCCCCCCCCCCCK.',
-          '..KSSSSSSSSSSK..',
-          '...KKKKKKKKKK...',
-          '................',
-          '................',
-          '................'
-        ],
-        mushroom: [
-          '....KKKKKKKK....',
-          '..KKBBBBBBBBKK..',
-          '.KBBMBBBBBMBBBK.',
-          'KBBBBBBBBBBBBBBK',
-          'KBBBBMBBBBBBMBBK',
-          '.KKKKKKKKKKKKKK.',
-          '.....KMMMMK.....',
-          '.....KMWMMK.....',
-          '.....KMMMMK.....',
-          '......KKKK......',
-          '................',
-          '................'
-        ],
-        egg: [
-          '.....KKKKKK.....',
-          '...KKWWWWWWKK...',
-          '..KWWWWWWWWWWK..',
-          '.KWWWWYYYYWWWWK.',
-          '.KWWWYYYYYYWWWK.',
-          '.KWWWYYYYYYWWWK.',
-          '.KWWWWYYYYWWWWK.',
-          '..KWWWWWWWWWWK..',
-          '...KKWWWWWWKK...',
-          '.....KKKKKK.....',
-          '................',
-          '................'
-        ],
-        curry: [
-          '....KKKKKKKK....',
-          '..KKWWWWBBBBKK..',
-          '.KWWWWWWBBBBBBK.',
-          'KWWWWWWWBBGGBBBK',
-          'KWWWWWWWBBBBBBBK',
-          '.KKWWWWBBBBBBKK.',
-          '..CCCCCCCCCCCC..',
-          '...SSSSSSSSSS...',
-          '................',
-          '................',
-          '................',
-          '................'
-        ],
-        noodle: [
-          '.....KKKKKK.....',
-          '....KYYYYYYK....',
-          '...KYYRRRRYYK...',
-          '..KYYYYYYYYYYK..',
-          'KKKKKKKKKKKKKKKK',
-          'KRRRRRRRRRRRRRRK',
-          '.KRRRRRRRRRRRRK.',
-          '..KDDDDDDDDDDK..',
-          '...KKKKKKKKKK...',
-          '................',
-          '................',
-          '................'
-        ],
-        seasoning: [
-          '......KKKK......',
-          '......KRRK......',
-          '.....KKKKKK.....',
-          '....KWWWWWWK....',
-          '....KWBBBBWK....',
-          '....KBBBBBBK....',
-          '....KBBBBBBK....',
-          '....KBBBBBBK....',
-          '....KBBBBBBK....',
-          '.....KKKKKK.....',
-          '................',
-          '................'
-        ],
-        dessert: [
-          '......KKKK......',
-          '.....KRRRRK.....',
-          '....KKKKKKKK....',
-          '...KWWWWWWWWK...',
-          '..KWWPPPPPPWWK..',
-          '.KYYYYYYYYYYYYK.',
-          '.KWWWWWWWWWWWWK.',
-          '.KYYYYYYYYYYYYK.',
-          '..CCCCCCCCCCCC..',
-          '...SSSSSSSSSS...',
-          '................',
-          '................'
-        ],
-        dish: [
-          '.....KKKKKK.....',
-          '...KKYYYYYYKK...',
-          '..KYYGGOORRYYK..',
-          '.KYYYYYYYYYYYYK.',
-          '..KKYYYYYYYYKK..',
-          '....KKKKKKKK....',
-          '..CCCCCCCCCCCC..',
-          '...SSSSSSSSSS...',
-          '................',
-          '................',
-          '................',
-          '................'
-        ]
-      });
+      // 32x32 ドット絵描画エンジン（GPTが新しい料理を足す時は SPRITES に32行の配列を追加するだけ）
+      const SPRITES = {};
 
-      // 3. 料理名・材料名からスプライト名を自動判定するルール
-      const SPRITE_RULES = [
-        [['厚揚げ', '油揚げ', 'がんも'], 'atsuage'],
-        [['豆腐', '納豆', '大豆'], 'tofu'],
-        [['丼', 'そぼろ', '牛丼', '親子丼', 'カツ丼', 'ご飯', 'ごはん', '米'], 'donburi'],
-        [['おにぎり', 'むすび'], 'onigiri'],
-        [['カレー', 'シチュー', 'ハヤシ'], 'curry'],
-        [['味噌汁', 'みそ汁', '豚汁', 'スープ', 'ポタージュ', 'おでん', '鍋'], 'soup'],
-        [['鮭', 'さば', '鯖', 'ぶり', 'たら', 'ほっけ', '魚', 'まぐろ', 'えび', 'いか', 'たこ', 'しらす', 'ツナ'], 'fish'],
-        [['鶏', 'チキン', '照り焼き', '唐揚げ', 'から揚げ', 'ささみ'], 'chicken'],
-        [['豚', '牛', '角煮', '肉', 'ハンバーグ', 'ステーキ', 'ローストビーフ', 'ベーコン', 'ハム', 'ウインナー'], 'meat'],
-        [['かぼちゃ', '南瓜'], 'pumpkin'],
-        [['にんじん', '人参', 'じゃがいも', 'さつまいも', '里芋', '大根', 'ごぼう', 'れんこん'], 'carrot'],
-        [['なす', '茄子'], 'eggplant'],
-        [['サラダ', '酢の物', '和え', 'おひたし', 'ナムル'], 'salad'],
-        [['しいたけ', 'しめじ', '舞茸', 'えのき', 'エリンギ', 'きのこ'], 'mushroom'],
-        [['卵', 'たまご', 'かきたま', 'オムレツ', 'オムライス'], 'egg'],
-        [['ラーメン', 'パスタ', 'スパゲッティ', 'うどん', 'そば', 'そうめん', '春雨', '焼きそば'], 'noodle'],
-        [['キャベツ', '小松菜', 'ほうれん草', 'ブロッコリー', 'ピーマン', 'きゅうり', 'レタス', '白菜', '玉ねぎ', 'ねぎ', 'トマト', '野菜'], 'veggie'],
-        [['ケーキ', 'プリン', 'タルト', 'デザート', 'スイーツ', 'りんご', 'バナナ', 'いちご'], 'dessert'],
-        [['醤油', 'しょうゆ', 'みりん', '酒', '味噌', 'みそ', '酢', '油', '塩', '砂糖', 'マヨネーズ', 'ケチャップ', 'だし', 'コンソメ'], 'seasoning']
-      ];
-      // 4. 自前ドット絵をPNG画像として描画
       function renderSpriteDataUrl(spriteKey) {
         const key = SPRITES[spriteKey] ? spriteKey : 'dish';
         if (spriteCache.has(key)) return spriteCache.get(key);
 
         const grid = SPRITES[key];
+        const size = 32;
         const small = document.createElement('canvas');
-        small.width = 16;
-        small.height = 16;
+        small.width = size;
+        small.height = size;
         const sctx = small.getContext('2d');
 
         for (let row = 0; row < grid.length; row++) {
-          for (let col = 0; col < 16; col++) {
-            const color = PAL[grid[row][col]];
+          const line = grid[row] || '';
+          for (let col = 0; col < line.length; col++) {
+            const color = PAL[line[col]];
             if (color) {
               sctx.fillStyle = color;
-              sctx.fillRect(col, row + 2, 1, 1);
+              sctx.fillRect(col, row, 1, 1);
             }
           }
         }
 
         const out = document.createElement('canvas');
-        out.width = 96;
-        out.height = 96;
+        out.width = 128;
+        out.height = 128;
         const octx = out.getContext('2d');
         octx.imageSmoothingEnabled = false;
-        octx.drawImage(small, 0, 0, 96, 96);
+        octx.drawImage(small, 0, 0, 128, 128);
 
         const url = out.toDataURL('image/png');
         spriteCache.set(key, url);
         return url;
       }
+      // 32x32 リアルドット絵データ（焼き鮭・具だくさん味噌汁・彩りおかず皿）
+      Object.assign(SPRITES, {
+        fish: [
+          '................................',
+          '................................',
+          '..........KKKKKKKKKKKK..........',
+          '........KKUUUUUUUUUUUUKK........',
+          '......KKUUWWWWUUUUUUUUUUKK......',
+          '.....KUUWWKKKKUUUUUUUUUUUUK.....',
+          '....KUUWKKWWWWKUUUUUUUUUUUUK....',
+          '...KUUWWKWWWWWWKUUUUUUUUUUUUK...',
+          '..KUUUWWKWWKKWWKUUUUUUUUUUUUKK..',
+          '.KUUUUWWKWWKKWWKUUUUUUUUUUUUKUK.',
+          'KUUUUUUWKWWWWWWKUUUUUUUUUUUUKPUK',
+          'KPPPPPPPPKKKKKKPPPPPPPPPPPPPKPUK',
+          'KPPPPPPPPPPPPPPPPPPPPPPPPPPPKPPK',
+          '.KPPPPPPPPPPPPPPPPPPPPPPPPPPKPK.',
+          '..KKPPPPPPPPPPPPPPPPPPPPPPKK.K..',
+          '....KKKKKKKKKKKKKKKKKKKKKK......',
+          '.....KCCCCCCCCCCCCCCCCCCK.......',
+          '...KKCCCCCCCCCCCCCCCCCCCCKK.....',
+          '..KCCSSSSSSSSSSSSSSSSSSSSCCK....',
+          '.KCCSSSSSSSSSSSSSSSSSSSSSSCCK...',
+          '.KCCSSAAAAAAAAAAAAAAAAAASSCCK...',
+          '..KCCSSSSSSSSSSSSSSSSSSSSCCK....',
+          '...KKCCCCCCCCCCCCCCCCCCCCKK.....',
+          '.....KKKKKKKKKKKKKKKKKKKK.......',
+          '................................',
+          '................................',
+          '................................',
+          '................................',
+          '................................',
+          '................................',
+          '................................',
+          '................................'
+        ],
+        soup: [
+          '................................',
+          '..........WW........WW..........',
+          '.........WW..........WW.........',
+          '..........WW........WW..........',
+          '...........WW......WW...........',
+          '................................',
+          '.......KKKKKKKKKKKKKKKKKK.......',
+          '.....KKYYYYYYYYYYYYYYYYYYKK.....',
+          '....KYYYYGGGGYYYYOOOOYYYYYYK....',
+          '...KYYYYGEEEEGYYOLLLLOOYYYYYK...',
+          '...KYYYYGGGGYYYYOOOOYYYYYYYYK...',
+          '...KYYYYYYYYLLLLYYYYGGGGYYYYK...',
+          '....KYYYYYYLLLLLLYYGEEEEGYYK....',
+          '.....KKYYYYLLLLLLYYGGGGYYKK.....',
+          '...KKKKKKKKKKKKKKKKKKKKKKKKKK...',
+          '..KRRRRRRRRRRRRRRRRRRRRRRRRRRK..',
+          '..KRRRRRRRRRRRRRRRRRRRRRRRRRRK..',
+          '...KRRRRRRRRRRRRRRRRRRRRRRRRK...',
+          '...KMMMMMMMMMMMMMMMMMMMMMMMMK...',
+          '....KMMMMMMMMMMMMMMMMMMMMMMK....',
+          '.....KKMMMMMMMMMMMMMMMMMMKK.....',
+          '.......KKKKKKKKKKKKKKKKKK.......',
+          '.........KDDDDDDDDDDDDK.........',
+          '.........KKKKKKKKKKKKKK.........',
+          '................................',
+          '................................',
+          '................................',
+          '................................',
+          '................................',
+          '................................',
+          '................................',
+          '................................'
+        ],
+        dish: [
+          '................................',
+          '................................',
+          '..........KKKKKKKKKKKK..........',
+          '........KKGGGGGGGGGGGGKK........',
+          '......KKGGEEEEEEEEEEEEGGKK......',
+          '.....KGGEEOOOOOOOOOOOOEEGGK.....',
+          '....KGGEOOLLLLLLLLLLLLOOEGGK....',
+          '...KGGEEOOLLLLLLLLLLLLOOEEGGK...',
+          '..KGGEEEOORRRRRRRRRRRROOEEEGGK..',
+          '.KGGEEEEOORRWWWWWWWWRROOEEEEGGK.',
+          'KGGEEEEEOORRRRRRRRRRRROOEEEEEGGK',
+          'KGGGGGGEEEOOOOOOOOOOOOEEEGGGGGGK',
+          '.KGGGGGGGEEEEEEEEEEEEEEGGGGGGGK.',
+          '..KKGGGGGGGGGGGGGGGGGGGGGGGGKK..',
+          '....KKKKKKKKKKKKKKKKKKKKKKKK....',
+          '.....KCCCCCCCCCCCCCCCCCCCCK.....',
+          '...KKCCCCCCCCCCCCCCCCCCCCCCKK...',
+          '..KCCSSSSSSSSSSSSSSSSSSSSSSCCK..',
+          '.KCCSSSSSSSSSSSSSSSSSSSSSSSSCCK.',
+          '.KCCSSAAAAAAAAAAAAAAAAAAAASSCCK.',
+          '..KCCSSSSSSSSSSSSSSSSSSSSSSCCK..',
+          '...KKCCCCCCCCCCCCCCCCCCCCCCKK...',
+          '.....KKKKKKKKKKKKKKKKKKKKKK.....',
+          '................................',
+          '................................',
+          '................................',
+          '................................',
+          '................................',
+          '................................',
+          '................................',
+          '................................',
+          '................................'
+        ]
+      });
+      // 料理名・材料名からスプライト名を自動判定するルール（料理名を優先）
+      const SPRITE_RULES = [
+        [['味噌汁', 'みそ汁', '豚汁', 'スープ', 'ポタージュ', 'おでん', '鍋', 'シチュー'], 'soup'],
+        [['鮭', 'さば', '鯖', 'ぶり', 'たら', 'ほっけ', '魚', 'まぐろ', 'えび', 'いか', 'たこ', 'しらす', 'ツナ'], 'fish']
+      ];
 
       function detectSpriteKey(text) {
         const str = String(text || '');
@@ -9537,7 +9343,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
         return 'dish';
       }
 
-      // 5. 撮った料理写真を48x48・5色減色のイラスト風ドット絵に変換
+      // 撮った料理写真を48x48・5色減色のイラスト風ドット絵に変換
       function toPixelPhotoDataUrl(srcUrl, gridSize = 48) {
         if (!srcUrl || !srcUrl.startsWith('data:image')) return Promise.resolve(srcUrl);
         if (pixelPhotoCache.has(srcUrl)) return Promise.resolve(pixelPhotoCache.get(srcUrl));
@@ -9587,7 +9393,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
         });
       }
 
-      // 6. 一覧ではドット絵化、詳細モーダルやライトボックスでは実物写真を表示
+      // 一覧ではドット絵化、詳細モーダルやライトボックスでは実物写真を表示
       app.hydrateImages = function () {
         document.querySelectorAll('img[data-img-id]').forEach(async (img) => {
           const id = img.getAttribute('data-img-id');
@@ -9609,7 +9415,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
         });
       };
 
-      // 7. 写真未登録レシピ＆材料名への自動ドット絵反映
+      // 写真未登録レシピ＆材料名への自動ドット絵反映
       function decoratePixelIcons() {
         document.querySelectorAll('#main-container .img-placeholder').forEach(ph => {
           if (ph.dataset.pxDone) return;
@@ -9642,7 +9448,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
       setTimeout(decoratePixelIcons, 150);
     })();
   </script>
-  <!-- ▲ ピクセルアート＆写真ドット化システム（3/3・ここまで） ▲ -->
+  <!-- ▲ 32x32 高精細ピクセルアートシステム（3/3・ここまで） ▲ -->
 
 </body>
 </html>
