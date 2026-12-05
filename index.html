@@ -9212,9 +9212,8 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
         return url;
       }
 
-      // 2. キーワードと [シート番号, マス番号(0〜15)] の対応表（今後ここに1行ずつ足すだけ！）
+           // 2. キーワードと [シート番号, マス番号(0〜15)] の対応表
       const ICON_MAP = [
-        // --- icons_1.png (0〜15) ---
         [['鮭', 'さば', '鯖', 'ぶり', '魚', 'ツナ'], 1, 0],
         [['鶏', '照り焼き', 'チキン', '唐揚げ'], 1, 1],
         [['生姜焼き', '豚こま', '豚バラ', '豚'], 1, 2],
@@ -9229,7 +9228,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
         [['おにぎり', 'むすび'], 1, 11],
         [['キャベツ', '白菜', 'レタス'], 1, 12],
         [['小松菜', 'ほうれん草', 'ブロッコリー', 'ピーマン', 'きゅうり'], 1, 13],
-        [['にんじん', '人参', 'じゃがいも', '大根'], 1, 14],
+        [['にんじん', '人参', 'じゃがいも', '大根', '玉ねぎ'], 1, 14],
         [['舞茸', 'しめじ', 'しいたけ', 'えのき', 'きのこ'], 1, 15]
       ];
 
@@ -9238,7 +9237,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
         for (const [keywords, sheet, idx] of ICON_MAP) {
           if (keywords.some(k => str.includes(k))) return [sheet, idx];
         }
-        return; // 未登録はとりあえず丼(1-10)を表示
+        return;
       }
 
       // 3. 撮った料理写真の扱い（一覧は48x48減色、詳細は綺麗な実物写真）
@@ -9287,7 +9286,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
         });
       };
 
-          // 4. レシピ一覧＆在庫・買い物リストに本物ピクセルイラストを自動表示
+      // 4. レシピ一覧＆在庫・買い物リストに本物ピクセルイラストを自動表示
       function decoratePixelIcons() {
         // (A) レシピ一覧カードの左枠
         document.querySelectorAll('#main-container .img-placeholder').forEach(async (ph) => {
@@ -9300,16 +9299,20 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
           if (url) ph.innerHTML = `<img src="${url}" class="w-12 h-12 object-contain pixel-emoji-icon" alt="" />`;
         });
 
-        // (B) 在庫・買い物リストの各カード（「残量:」を含むカードに確実にアイコン枠を追加）
+        // (B) 在庫・買い物リストの各カード（「残量」または「保存情報」があるカードを確実に特定）
         if (app.activeTab === 'inventory' || app.activeTab === 'shopping' || app.subView?.type === 'inventory') {
-          document.querySelectorAll('#main-container .bg-white').forEach(async (card) => {
-            if (card.dataset.pxCardDone || !card.textContent.includes('残量')) return;
+          document.querySelectorAll('#main-container div').forEach(async (card) => {
+            if (card.dataset.pxCardDone) return;
+            if (!card.querySelector('button') || !card.textContent.includes('残量')) return;
+            // カード本体（一番外側の枠）だけをターゲットにする
+            const styleBorder = getComputedStyle(card).borderWidth;
+            if (!styleBorder || styleBorder === '0px' || card.parentElement?.closest('[style*="border"], .border')) return;
             card.dataset.pxCardDone = '1';
 
             const titleEl = Array.from(card.querySelectorAll('span, div, p')).find(el => {
               if (el.children.length > 0) return false;
               const t = el.textContent.trim();
-              return t.length >= 1 && t.length <= 18 && !['野菜','肉','魚','調味料','主食','乳製品','その他','切れ','旬','料理','追加','保存情報'].includes(t) && !t.startsWith('残量') && !t.startsWith('購入');
+              return t.length >= 1 && t.length <= 18 && !['野菜','肉類','魚類','卵・大豆製品','調味料','主食','乳製品','その他','切れ','旬','料理','追加','保存情報'].includes(t) && !t.startsWith('残量') && !t.startsWith('購入');
             });
             if (!titleEl) return;
 
@@ -9320,10 +9323,8 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
             const iconBox = document.createElement('div');
             iconBox.className = 'w-11 h-11 rounded-xl border-2 border-[#4A3525] bg-[#FFFDF9] flex items-center justify-center shrink-0 mr-2.5';
             iconBox.innerHTML = `<img src="${url}" class="w-9 h-9 object-contain pixel-emoji-icon" alt="" />`;
-            const row = card.firstElementChild;
-            if (row && row.firstElementChild) {
-              row.firstElementChild.insertAdjacentElement('afterend', iconBox);
-            }
+            const checkBtn = card.querySelector('button');
+            if (checkBtn) checkBtn.insertAdjacentElement('afterend', iconBox);
           });
         }
       }
@@ -9334,6 +9335,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
     })();
   </script>
   <!-- ▲ 本物ピクセルアート画像・16分割自動切り抜きエンジン ▲ -->
+
 
 </body>
 </html>
