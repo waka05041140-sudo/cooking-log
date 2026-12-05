@@ -9287,8 +9287,9 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
         });
       };
 
-      // 4. レシピ一覧＆材料名に本物ピクセルイラストを自動表示
+      // 4. レシピ一覧＆在庫・買い物リストに本物ピクセルイラストを自動表示
       function decoratePixelIcons() {
+        // (A) レシピ一覧カードの左枠
         document.querySelectorAll('#main-container .img-placeholder').forEach(async (ph) => {
           if (ph.dataset.pxDone) return;
           ph.dataset.pxDone = '1';
@@ -9299,19 +9300,29 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
           if (url) ph.innerHTML = `<img src="${url}" class="w-12 h-12 object-contain pixel-emoji-icon" alt="" />`;
         });
 
+        // (B) 在庫・買い物リストの各カード（「かぼちゃ」「にんじん」等の左横に36px枠を追加）
         if (app.activeTab === 'inventory' || app.activeTab === 'shopping' || app.subView?.type === 'inventory') {
-          document.querySelectorAll('#main-container span.font-bold.text-sm, #main-container span.font-bold.text-xs.text-slate-800').forEach(async (el) => {
-            if (el.dataset.pxBadgeDone || el.closest('button') || el.querySelector('.px-ing-badge')) return;
-            const name = el.textContent.trim(); if (!name || name.length > 20) return;
-            el.dataset.pxBadgeDone = '1';
-            const [sheet, idx] = matchIcon(name);
+          document.querySelectorAll('#main-container input[type="checkbox"]').forEach(async (chk) => {
+            const card = chk.closest('.bg-white');
+            if (!card || card.dataset.pxCardDone) return;
+            card.dataset.pxCardDone = '1';
+
+            // カード内の材料名テキストを取得（「野菜」「切れ」などのバッジを除く）
+            const titleEl = Array.from(card.querySelectorAll('span, div, p')).find(el => {
+              if (el.children.length > 0) return false;
+              const t = el.textContent.trim();
+              return t.length >= 1 && t.length <= 18 && !['野菜','肉','魚','調味料','主食','乳製品','その他','切れ','旬','料理','追加','保存情報'].includes(t) && !t.startsWith('残量') && !t.startsWith('購入');
+            });
+            if (!titleEl) return;
+
+            const [sheet, idx] = matchIcon(titleEl.textContent.trim());
             const url = await getIconTile(sheet, idx);
-            if (url) {
-              const badge = document.createElement('span');
-              badge.className = 'px-ing-badge';
-              badge.innerHTML = `<img src="${url}" class="w-5 h-5 object-contain pixel-emoji-icon" alt="" />`;
-              el.prepend(badge);
-            }
+            if (!url) return;
+
+            const iconBox = document.createElement('div');
+            iconBox.className = 'w-11 h-11 rounded-xl border-2 border-[#4A3525] bg-[#FFFDF9] flex items-center justify-center shrink-0 mr-2.5';
+            iconBox.innerHTML = `<img src="${url}" class="w-9 h-9 object-contain pixel-emoji-icon" alt="" />`;
+            chk.insertAdjacentElement('afterend', iconBox);
           });
         }
       }
@@ -9322,6 +9333,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
     })();
   </script>
   <!-- ▲ 本物ピクセルアート画像・16分割自動切り抜きエンジン ▲ -->
+
 
 </body>
 </html>
