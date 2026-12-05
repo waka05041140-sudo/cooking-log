@@ -9187,7 +9187,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
             showDebugBanner(`icons_${sheetNum}.png が見つかりません（GitHubのファイル名を確認してください）`);
             resolve(null);
           };
-          img.src = `icons_${sheetNum}.png?t=` + Date.now();
+          img.src = `icons_${sheetNum}.png.jpeg?t=` + Date.now();
         });
         sheetPromises.set(sheetNum, p);
         return p;
