@@ -7254,7 +7254,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 260</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 261</span></h2>
             ${!isLocked?this.renderNutritionSettings()+this.renderCookingReportSettings():""}
 <details class="settings-group bg-white border border-slate-200 rounded-2xl" ${this._settingsGroups?.['recipe']?'open':''} ontoggle="if(this.isConnected){app._settingsGroups=app._settingsGroups||{};app._settingsGroups['recipe']=this.open}"><summary class="flex items-center gap-3 p-3 cursor-pointer"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0" style="background:#fff1dc">🍳</span><span class="flex-1 min-w-0"><span class="block font-bold text-sm text-slate-800">レシピ・材料</span><span class="block text-[11px] text-slate-500 mt-1">単位・器具・カテゴリー・数量</span></span><span class="settings-chevron text-slate-400">›</span></summary><div class="p-2 space-y-3 border-t border-slate-100">${this.renderMasterSettings()}<!-- 3. 料理カテゴリー追加・編集 -->
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
@@ -9178,15 +9178,57 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
     });
   }
 
+  const uploadedSheetFiles = {
+    "1": "icons_1.png.jpg",
+    "2": "icons_2.png.jpg",
+    "3": "icons_3.png.jpg",
+    "4": "icons_4.png.jpg",
+    "5": "icons_5.png.jpg",
+    "6": "icons_6.png.jpg",
+    "7": "icons_7.png.jpg",
+    "8": "icons_8.png.jpg",
+    "9": "icons_9.png.jpg",
+    "10": "icons_10.png.jpg",
+    "11": "icons_11.png.jpg",
+    "12": "icons_12.png.jpg",
+    "13": "icons_13.png.jpg",
+    "14": "icons_14.png.jpg",
+    "15": "icons_15.png.jpg",
+    "16": "icons_16.png.jpg",
+    "17": "icons_17.png.PNG",
+    "18": "icons_18.png.PNG",
+    "19": "icons_19.png.PNG",
+    "20": "icons_20.png.PNG",
+    "20b": "icons_20b.png.PNG",
+    "21": "icons_21.png.jpg",
+    "22": "icons_22.png.PNG",
+    "23": " icons_23.png.PNG",
+    "24": " icons_24.png.PNG",
+    "25": " icons_25.png.PNG",
+    "26": " icons_26.png.PNG",
+    "27": " icons_27.png.PNG",
+    "28": " icons_28.png.PNG",
+    "29": "icons_29.png.JPG",
+    "30": "icons_30.png.JPG",
+    "31": "icons_31.png.JPG",
+    "32": "icons_32.png.JPG",
+    "33": "icons_33.png.JPG",
+    "34": "icons_34.png.PNG",
+    "35": "icons_35.png.PNG",
+    "36": "icons_36.png.JPG",
+    "37": "icons_37.png.JPG",
+    "38": "icons_38.png.JPG",
+    "39": "icons_39.png.JPG"
+  };
+
   function loadSheet(sheet) {
     if (!sheetPromises.has(sheet)) {
-      const base = `icons_${sheet}.png`;
       const stem = `icons_${sheet}`;
-      const formats = [base, `${base}.jpg`, `${base}.PNG`, `${stem}.jpeg`, `${stem}.jpg`, `${stem}.PNG`];
-      const preferred = (Number(sheet) <= 16 || sheet === '21') ? `${base}.jpg`
-        : (Number(sheet) <= 20 || sheet === '20b') ? `${base}.PNG`
-        : (Number(sheet) >= 29 && Number(sheet) <= 33) ? `${stem}.jpeg` : base;
-      const paths = [preferred, ...formats.filter(path => path !== preferred)];
+      const suffixes = ['.png', '.png.jpg', '.png.JPG', '.png.PNG', '.jpeg', '.jpg', '.JPG', '.PNG', '.JPEG'];
+      const formats = suffixes.map(suffix => stem + suffix);
+      const paths = [...new Set([uploadedSheetFiles[sheet], ...formats, ...formats.map(path => ' ' + path)])]
+        .filter(Boolean)
+        .map(path => './' + encodeURIComponent(path));
       sheetPromises.set(sheet, (async () => {
         for (const path of paths) {
           const image = await loadImage(path);
