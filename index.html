@@ -7,113 +7,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="おうちレシピ" />
   <title>おうちレシピ＆在庫管理</title>
-  <link id="apple-touch-icon-link" rel="apple-touch-icon" href="" />
-  <link id="favicon-link" rel="icon" type="image/png" href="" />
-  <script>
-    (function generateAppIcons() {
-      try {
-        const size = 512;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        const grad = ctx.createLinearGradient(0, 0, size, size);
-        grad.addColorStop(0, '#fef3c7');
-        grad.addColorStop(1, '#fed7aa');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, size, size);
-
-        ctx.fillStyle = '#fb923c';
-        ctx.beginPath();
-        ctx.moveTo(290, 225);
-        ctx.lineTo(385, 145);
-        ctx.lineTo(480, 225);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(315, 222, 140, 145);
-        ctx.strokeStyle = '#ea580c';
-        ctx.lineWidth = 10;
-        ctx.strokeRect(315, 222, 140, 145);
-
-        ctx.fillStyle = '#fdba74';
-        ctx.fillRect(365, 290, 42, 77);
-        ctx.fillStyle = '#bae6fd';
-        ctx.fillRect(340, 242, 34, 34);
-        ctx.fillRect(398, 242, 34, 34);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#334155';
-        ctx.lineWidth = 10;
-        ctx.beginPath();
-        ctx.roundRect(105, 248, 86, 115, 24);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#fde68a';
-        ctx.beginPath();
-        ctx.arc(148, 205, 42, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#1e293b';
-        ctx.beginPath();
-        ctx.arc(138, 200, 5, 0, Math.PI * 2);
-        ctx.arc(162, 200, 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(150, 212, 14, 0.15 * Math.PI, 0.85 * Math.PI);
-        ctx.stroke();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(124, 152, 26, 0, Math.PI * 2);
-        ctx.arc(148, 142, 30, 0, Math.PI * 2);
-        ctx.arc(172, 152, 26, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillRect(114, 156, 68, 22);
-        ctx.strokeRect(114, 156, 68, 22);
-
-        ctx.strokeStyle = '#334155';
-        ctx.lineWidth = 10;
-        ctx.beginPath();
-        ctx.moveTo(185, 275);
-        ctx.lineTo(235, 295);
-        ctx.stroke();
-
-        ctx.fillStyle = '#16a34a';
-        ctx.fillRect(218, 286, 10, 32);
-        ctx.fillStyle = '#f97316';
-        ctx.beginPath();
-        ctx.moveTo(244, 290);
-        ctx.lineTo(256, 322);
-        ctx.lineTo(234, 322);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#f8fafc';
-        ctx.strokeStyle = '#0284c7';
-        ctx.lineWidth = 8;
-        ctx.beginPath();
-        ctx.roundRect(206, 312, 62, 68, 12);
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(237, 312, 16, Math.PI, 0);
-        ctx.stroke();
-
-        const dataUrl = canvas.toDataURL('image/png');
-        const touchLink = document.getElementById('apple-touch-icon-link');
-        const favLink = document.getElementById('favicon-link');
-        if (touchLink) touchLink.href = dataUrl;
-        if (favLink) favLink.href = dataUrl;
-      } catch (_) {}
-    })();
-  </script>
+  <link rel="apple-touch-icon" href="./ouchi-recipe-icon.png" />
+  <link rel="icon" type="image/png" href="./ouchi-recipe-icon.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -340,28 +235,8 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
   <header id="top-header" class="fixed top-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/90 shadow-2xs">
     <div class="max-w-3xl mx-auto px-3 h-14 flex items-center justify-between gap-2 min-w-0">
       <button type="button" onclick="app.switchTab('categories')" class="flex items-center gap-2 min-w-0 text-left">
-        <span class="w-11 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shadow-2xs shrink-0 overflow-hidden" title="おうちへお買い物">
-          <svg class="w-10 h-9" viewBox="0 0 64 52" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M37 22L48.5 12L60 22H37Z" fill="#FB923C" stroke="#EA580C" stroke-width="1.6" stroke-linejoin="round"/>
-            <rect x="40" y="22" width="17" height="19" rx="1.5" fill="#FFF7ED" stroke="#EA580C" stroke-width="1.6"/>
-            <rect x="46.5" y="30" width="4.5" height="11" rx="0.8" fill="#FDBA74"/>
-            <rect x="42.5" y="24.5" width="3.5" height="3.5" rx="0.5" fill="#7DD3FC"/>
-            <circle cx="13.5" cy="12.5" r="3.4" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
-            <circle cx="17" cy="11" r="3.8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
-            <circle cx="20.5" cy="12.5" r="3.4" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
-            <rect x="12.5" y="13.5" width="9" height="3" rx="1" fill="#FFFFFF" stroke="#334155" stroke-width="1.4"/>
-            <circle cx="17" cy="21" r="4.8" fill="#FDE68A" stroke="#334155" stroke-width="1.5"/>
-            <circle cx="18.3" cy="20.4" r="0.8" fill="#1E293B"/>
-            <path d="M16.5 22.6C17.3 23.4 18.6 23.4 19.3 22.6" stroke="#1E293B" stroke-width="1.2" stroke-linecap="round"/>
-            <rect x="12" y="26.5" width="10" height="11.5" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
-            <path d="M15 38L13.5 44M19 38L21.5 44" stroke="#334155" stroke-width="1.8" stroke-linecap="round"/>
-            <path d="M21 29.5L27.5 32" stroke="#334155" stroke-width="1.6" stroke-linecap="round"/>
-            <path d="M27.5 30.5L26.5 26.5" stroke="#16A34A" stroke-width="2" stroke-linecap="round"/>
-            <path d="M30.5 30.5L32 27" stroke="#F97316" stroke-width="2" stroke-linecap="round"/>
-            <path d="M25.5 32.5H33.5L34.3 41.5C34.4 42.3 33.8 43 33 43H26C25.2 43 24.6 42.3 24.7 41.5L25.5 32.5Z" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.5" stroke-linejoin="round"/>
-            <path d="M27.3 32.5V30.8C27.3 29.8 28.2 29 29.5 29C30.8 29 31.7 29.8 31.7 30.8V32.5" stroke="#0284C7" stroke-width="1.4" stroke-linecap="round"/>
-          </svg>
-        </span>
+        <img id="header-app-icon" src="./ouchi-recipe-icon.png" width="40" height="40" alt=""
+          class="w-10 h-10 rounded-xl border border-amber-200 object-contain shrink-0" />
         <span id="header-view-title" class="font-extrabold text-sm sm:text-base text-slate-800 truncate">カテゴリー</span>
       </button>
 
@@ -7379,7 +7254,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 259</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1">⚙️ 設定・管理 <span class="text-[10px] text-slate-400">修正版 260</span></h2>
             ${!isLocked?this.renderNutritionSettings()+this.renderCookingReportSettings():""}
 <details class="settings-group bg-white border border-slate-200 rounded-2xl" ${this._settingsGroups?.['recipe']?'open':''} ontoggle="if(this.isConnected){app._settingsGroups=app._settingsGroups||{};app._settingsGroups['recipe']=this.open}"><summary class="flex items-center gap-3 p-3 cursor-pointer"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0" style="background:#fff1dc">🍳</span><span class="flex-1 min-w-0"><span class="block font-bold text-sm text-slate-800">レシピ・材料</span><span class="block text-[11px] text-slate-500 mt-1">単位・器具・カテゴリー・数量</span></span><span class="settings-chevron text-slate-400">›</span></summary><div class="p-2 space-y-3 border-t border-slate-100">${this.renderMasterSettings()}<!-- 3. 料理カテゴリー追加・編集 -->
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
@@ -9188,13 +9063,31 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
     19: '中国黒酢|花椒|八角|生ターメリック|レモングラス|パクチー|ラー油|芝麻醤|ライスペーパー|ビーフン|テンペ|メンマ|塩辛|味付けくらげ|からすみ|とびこ',
     20: 'わらび|ぜんまい|ふき|たらの芽|こごみ|食用菊|山うど|よもぎ|柚子|すだち|菊芋|ゆり根|ぎんなん|生麩|湯葉|生梅',
     '20b': 'なす|かぼちゃ|さやいんげん|グリーンピース|鶏ひき肉|あなご|たらこ|天ぷら粉|米粉|すりごま|粒マスタード|ささみ|絹さや|強力粉|焼き豆腐|たくあん',
-    21: 'カレー|ハンバーグ|オムライス|野菜炒め|きんぴら|おひたし|肉じゃが|卵焼き|唐揚げ|餃子|焼きそば|ナポリタン|きつねうどん|ラーメン|お鍋|ショートケーキ'
+    21: 'カレー|ハンバーグ|オムライス|野菜炒め|きんぴら|おひたし|肉じゃが|卵焼き|唐揚げ|餃子|焼きそば|ナポリタン|きつねうどん|ラーメン|お鍋|ショートケーキ',
+    22: '天丼|とり天|なすの揚げ浸し|魚の煮付け|カレーうどん|すき焼き|とんかつ|カツ丼|親子丼|牛丼|チャーハン|タコライス|西京焼き|アジフライ|だし巻き卵|茶碗蒸し',
+    23: 'さばの塩焼き|さばの味噌煮|ぶりの照り焼き|鮭のムニエル|豆腐ステーキ|エビフライ|かにクリームコロッケ|ポテトコロッケ|チーズインハンバーグ|チキン南蛮|焼き鳥|つくね|麻婆豆腐|酢豚|回鍋肉|エビチリ',
+    24: 'きゅうりの塩昆布和え|ほうれん草のごま和え|紅白なます|ひじきの煮物|バンサンスー|トマトと玉ねぎのサラダ|冷奴|なすのおろしポン酢|にんじんしりしり|小松菜と油揚げの煮浸し|切り干し大根の煮物|アスパラベーコン巻き|豚汁|わかめと卵のスープ|コーンポタージュ|ミネストローネ',
+    25: '鮭のホイル焼き|肉巻きおにぎり|ロールキャベツ|豚もやし炒め|白菜と豚バラのミルフィーユ鍋|白菜と厚揚げの煮物|豚の生姜焼き丼|カツカレー|きのこの炊き込みご飯|鮭茶漬け|卵雑炊|ドライカレー|お好み焼き|たこ焼き|焼きおにぎり|いなり寿司',
+    26: 'クリームシチュー|ビーフシチュー|マカロニグラタン|えびドリア|マルゲリータ|ラザニア|目玉焼きハンバーグ|チーズオムレツ|ローストチキン|鶏ときのこのクリーム煮|ハンバーガー|ホットドッグ|たまごサンド|ハムチーズホットサンド|ピザトースト|フレンチトースト',
+    27: '焼きししゃも|さんまの塩焼き|ほっけの開き|ぶり大根|筑前煮|里芋の煮っころがし|大根のそぼろあん|手羽先とゆで卵の煮物|あさりの酒蒸し|ほたてのバター醤油焼き|牡蠣のバター焼き|まぐろのたたき|鮭と枝豆の混ぜご飯|なす田楽|豆腐のきのこあんかけ|鶏肉とピーマンの味噌炒め',
+    28: 'ほうれん草入り卵焼き|鶏肉のアスパラ巻き|えのきのベーコン巻き|ピーマンの肉詰め|大葉つくね|鶏肉のチーズ巻きフライ|タコさんウインナー|照り焼きミートボール|いんげんの豚肉巻き|れんこんのはさみ揚げ|じゃがいものバター醤油焼き|さつまいものはちみつ焼き|焼きとうもろこし|ブロッコリーとゆで卵のサラダ|かぼちゃのチーズ焼き|ほうれん草とベーコンのソテー',
+    29: '焼きなす|揚げ出し豆腐|厚揚げのねぎ味噌焼き|ちくわの磯辺揚げ|かぼちゃの天ぷら|しいたけの肉詰め|豚キムチ|青椒肉絲|麻婆なす|鶏肉とカシューナッツ炒め|棒棒鶏|蒸し鶏のねぎ塩だれ|白菜とベーコンのコンソメスープ|クラムチャウダー|さつまいものポタージュ|かぼちゃのポタージュ',
+    30: '明太子パスタ|カルボナーラ|ジェノベーゼ|トマトとバジルのパスタ|ハヤシライス|オムハヤシ|チキンライス|カレードリア|ミートドリア|シーフードドリア|きのこドリア|カレーグラタン|えびマカロニグラタン|チキングラタン|野菜グラタン|ビーフシチュードリア',
+    31: '親子丼|カツ丼|牛丼|うな丼|天丼|天玉丼|エビフライ丼|ヒレカツ丼|ソースカツ丼|味噌カツ丼|麻婆豆腐丼|中華丼|チャーシュー丼|唐揚げ丼|豚キムチ丼|サーモンいくら丼',
+    32: 'ミートソースパスタ|ペペロンチーノ|和風きのこパスタ|冷やし中華|ざるそば|天ぷらそば|わかめうどん|焼きうどん|チャーシュー麺|味噌ラーメン|塩ラーメン|担々麺|パンケーキ|クロワッサン|メロンパン|カツサンド',
+    33: '漬物盛り合わせ|ほうれん草のごま和え|煮卵|枝豆|ちくわきゅうり|納豆|手羽先の甘辛焼き|冷奴|ゴーヤチャンプルー|たらこパスタ|厚焼き玉子|いかそうめん|コロッケ|塩辛（仮）|いわしの煮付け|海藻サラダ',
+    34: 'プリン|ベイクドチーズケーキ|ガトーショコラ|ティラミス|シュークリーム|エクレア|バタークッキー|カステラ|どら焼き|たい焼き|桜餅|いちご大福|みたらし団子|抹茶ようかん|あんみつ|バニラアイス',
+    35: 'バナナブレッド|アップルパイ|レモンパウンドケーキ|ブラウニー|マドレーヌ|フィナンシェ|スイートポテト|いちごジャムスコーン|コーヒーゼリー|抹茶パフェ|マンゴープリン|いちごサンド|わらび餅|水ようかん|くず餅|おしるこ',
+    36: '豚ニラ炒め|油淋鶏|エビマヨ|青梗菜の炒め物|アジの南蛮漬け|鮭のちゃんちゃん焼き|ブリの塩焼き|カレイの煮付け|肉豆腐|鶏ごぼうご飯|五目ちらし寿司|そばめし|けんちん汁|お吸い物|オニオングラタンスープ|かきたま汁',
+    37: '回鍋肉|青椒肉絲|麻婆春雨|エビチリ|鶏肉とカシューナッツ炒め|天津飯|揚げ春巻き|水餃子|ラム肉のクミン炒め|ガパオライス|パッタイ|フォー|ココナッツミルク|マンゴープリン|杏仁豆腐|フルーツタルト',
+    38: 'ポトフ|ラタトゥイユ|ビーフストロガノフ|キッシュ・ロレーヌ|グラタントースト|BLTサンド|ホットドッグ|たこ焼き|お好み焼き|焼きそば|茶碗蒸し|里芋といかの煮物|かぼちゃの煮物|ひじきの煮物|きんぴらごぼう|ポテトサラダ',
+    39: '茹でズワイガニ|うな重|かつおのたたき|さんまの塩焼き|ローストビーフ|ステーキ|パエリア|シーフードリゾット|マルゲリータピザ|マカロニグラタン|ハッシュドポテトとスクランブルエッグとベーコン|フレンチトースト|握り寿司盛り合わせ|しらす丼|まぐろとアボカドの丼|カツカレー'
   };
 
   const aliases = {
     '1:0':'鮭の塩焼き|塩焼き鮭', '1:1':'鶏の照り焼き|照り焼きチキン|てりやきチキン', '1:2':'豚の生姜焼き|しょうが焼き|生姜焼き',
     '1:3':'角煮', '1:5':'かぼちゃの煮物|南瓜煮', '1:6':'ポテサラ', '1:7':'なすの醤油焼き|茄子の醤油焼き',
-    '1:8':'みそ汁|豚汁', '1:11':'おむすび', '1:14':'人参', '1:15':'まいたけ',
+    '1:8':'みそ汁', '1:11':'おむすび', '1:14':'人参', '1:15':'まいたけ',
     '2:0':'たまねぎ|玉葱', '2:1':'ジャガ芋', '2:4':'胡瓜', '2:8':'卵|たまご|玉子|鶏卵', '2:9':'鶏胸肉|鶏むね|鶏胸', '2:10':'豚こま|豚小間肉|豚こま切れ肉', '2:11':'挽き肉|合いびき肉|合挽き肉', '2:12':'シーチキン',
     '3:2':'長葱|白ねぎ|白ネギ', '3:3':'菠菜', '3:4':'牛蒡', '3:5':'蓮根', '3:6':'薩摩芋', '3:9':'えのき茸', '3:10':'椎茸', '3:15':'米|白米|精米',
     '4:0':'豚ロース肉', '4:2':'手羽元', '4:3':'豚バラかたまり肉|豚バラ塊', '4:4':'鯖', '4:6':'鮭|さけ|サーモン', '4:7':'帆立', '4:8':'鯖缶', '4:9':'ウィンナー|ウインナーソーセージ', '4:10':'蒲鉾', '4:12':'焼きのり',
@@ -9211,10 +9104,33 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
     '18:0':'純ココア|ココアパウダー', '18:4':'粉砂糖', '18:8':'アーモンドパウダー', '19:12':'いかの塩辛', '20:8':'ゆず', '20:12':'銀杏',
     '20b:0':'茄子|生なす', '20b:1':'南瓜|生かぼちゃ', '20b:2':'いんげん|さや隠元', '20b:4':'鶏挽肉|鶏ミンチ',
     '20b:5':'穴子|焼きあなご', '20b:6':'鱈子', '20b:9':'すり胡麻', '20b:11':'鶏ささみ|鶏ささ身', '20b:12':'きぬさや', '20b:15':'沢庵',
-    '21:5':'お浸し', '21:7':'玉子焼き|卵焼', '21:8':'からあげ|竜田揚げ', '21:9':'ぎょうざ', '21:14':'寄せ鍋|水炊き|鍋料理'
+    '21:4':'きんぴらごぼう', '21:5':'お浸し', '21:7':'玉子焼き|卵焼', '21:8':'からあげ|竜田揚げ', '21:9':'ぎょうざ', '21:14':'寄せ鍋|水炊き|鍋料理',
+    '22:1':'鶏天|鶏肉の天ぷら', '22:2':'茄子の揚げ浸し', '22:6':'トンカツ|豚カツ', '22:7':'かつ丼',
+    '22:10':'炒飯|焼き飯', '22:13':'鯵フライ', '22:14':'だし巻き玉子|出汁巻き卵|だし巻き',
+    '23:0':'鯖の塩焼き|塩さば', '23:1':'鯖の味噌煮|サバ味噌煮', '23:2':'鰤の照り焼き|ブリ照り',
+    '23:10':'焼鳥|やきとり', '23:12':'マーボー豆腐', '23:14':'ホイコーロー', '23:15':'海老チリ',
+    '24:1':'ほうれん草の胡麻和え', '24:4':'春雨サラダ|バンサンスウ', '24:6':'冷ややっこ|ひややっこ',
+    '24:9':'小松菜と油揚げの煮びたし', '24:12':'とん汁|ぶた汁',
+    '25:4':'白菜と豚バラの重ね鍋|ミルフィーユ鍋', '25:7':'かつカレー', '25:9':'鮭のお茶漬け',
+    '26:4':'マルゲリータピザ', '26:12':'卵サンド|玉子サンド',
+    '27:1':'秋刀魚の塩焼き|さんまの塩焼き（大根おろし添え）', '27:11':'マグロのたたき',
+    '29:0':'焼き茄子', '29:7':'チンジャオロース', '29:8':'マーボーナス|麻婆茄子', '29:10':'バンバンジー',
+    '30:0':'明太子スパゲッティ|明太スパゲティ|明太パスタ', '30:12':'海老マカロニグラタン',
+    '31:1':'かつ丼', '31:3':'鰻丼|うなぎ丼', '32:0':'ミートソーススパゲッティ', '32:9':'みそラーメン',
+    '33:1':'ほうれん草の胡麻和え', '33:4':'きゅうりちくわ', '33:7':'冷ややっこ|ひややっこ',
+    '34:6':'バターサブレ', '35:15':'お汁粉', '36:1':'ユーリンチー', '36:2':'海老マヨ', '36:3':'チンゲン菜の炒め物',
+    '36:6':'鰤の塩焼き', '36:7':'かれいの煮付け', '36:15':'かき玉汁',
+    '37:0':'ホイコーロー', '37:1':'チンジャオロース', '37:3':'海老チリ',
+    '38:12':'かぼちゃの煮付け|かぼちゃ煮', '38:14':'きんぴら',
+    '39:1':'鰻重|うなぎ重', '39:2':'鰹のたたき', '39:3':'秋刀魚の塩焼き|さんまの塩焼き（大根おろし添え）',
+    '39:8':'マルゲリータ', '39:15':'かつカレー'
   };
 
-  const sheetOrder = [...Array.from({length:20}, (_, i) => String(i + 1)), '20b', '21'];
+  const sheetOrder = [
+    ...Array.from({length:20}, (_, i) => String(i + 1)),
+    '20b',
+    ...Array.from({length:19}, (_, i) => String(i + 21))
+  ];
   const normalize = value => String(value ?? '').normalize('NFKC').toLowerCase()
     .replace(/[ァ-ヶ]/g, char => String.fromCharCode(char.charCodeAt(0) - 96))
     .replace(/[\s・]/g, '');
@@ -9222,25 +9138,29 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
   for (const sheet of sheetOrder) {
     sheets[sheet].split('|').forEach((name, index) => {
       const key = `${sheet}:${index}`;
-      const kind = sheet === '21' || (sheet === '1' && index < 12) ? 'recipe' : 'ingredient';
+      const kind = Number(sheet) >= 21 || (sheet === '1' && index < 12) ? 'recipe' : 'ingredient';
       const terms = [name, ...(aliases[key] || '').split('|').filter(Boolean)].map(normalize);
       icons.set(key, {key, sheet, index, name, kind, terms});
     });
   }
 
   const byKind = {recipe: [], ingredient: []};
+  const manualOnly = new Set(['33:2', '33:11', '33:13', '33:14']);
   for (const icon of icons.values()) {
+    if (manualOnly.has(icon.key)) continue;
     for (const term of icon.terms) byKind[icon.kind].push({term, icon});
   }
   for (const terms of Object.values(byKind)) terms.sort((a, b) => b.term.length - a.term.length);
 
-  function matchIcon(kind, name) {
+  function matchIcons(kind, name) {
     const text = normalize(name);
-    const terms = byKind[kind];
-    return terms.find(entry => entry.term === text)?.icon || terms.find(({term}) =>
+    const entries = byKind[kind];
+    const match = entries.find(({term}) => term === text) || entries.find(({term}) =>
       kind === 'recipe' ? (term === 'お鍋' ? text.endsWith(term) : text.includes(term)) :
         term.length >= 3 && (text.startsWith(term) || text.endsWith(term))
-    )?.icon;
+    );
+    if (!match) return [];
+    return [...new Set(entries.filter(({term}) => term === match.term).map(({icon}) => icon))];
   }
 
   const sheetPromises = new Map();
@@ -9261,8 +9181,19 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
   function loadSheet(sheet) {
     if (!sheetPromises.has(sheet)) {
       const base = `icons_${sheet}.png`;
-      const paths = sheet === '1' ? [`${base}.jpg`, base] : [base, `${base}.jpg`];
-      sheetPromises.set(sheet, loadImage(paths[0]).then(image => image || loadImage(paths[1])));
+      const stem = `icons_${sheet}`;
+      const formats = [base, `${base}.jpg`, `${base}.PNG`, `${stem}.jpeg`, `${stem}.jpg`, `${stem}.PNG`];
+      const preferred = (Number(sheet) <= 16 || sheet === '21') ? `${base}.jpg`
+        : (Number(sheet) <= 20 || sheet === '20b') ? `${base}.PNG`
+        : (Number(sheet) >= 29 && Number(sheet) <= 33) ? `${stem}.jpeg` : base;
+      const paths = [preferred, ...formats.filter(path => path !== preferred)];
+      sheetPromises.set(sheet, (async () => {
+        for (const path of paths) {
+          const image = await loadImage(path);
+          if (image) return image;
+        }
+        return null;
+      })());
     }
     return sheetPromises.get(sheet);
   }
@@ -9365,7 +9296,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
   const status = picker.querySelector('[role=status]');
   const groups = new Map();
   for (const sheet of sheetOrder) {
-    const label = sheet === '1' ? '料理・食材' : sheet === '21' ? '料理' : '食材';
+    const label = sheet === '1' ? '料理・食材' : Number(sheet) >= 21 ? '料理' : '食材';
     select.add(new Option(`${sheet} ${label}`, sheet));
     groups.set(sheet, [...icons.values()].filter(icon => icon.sheet === sheet));
   }
@@ -9395,7 +9326,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
     }
     if (draw !== pickerDraw || !picker.open) return;
     status.textContent = '';
-    const selected = preferences.get(activeSlot.key) || matchIcon(activeSlot.kind, activeSlot.name)?.key;
+    const selected = preferences.get(activeSlot.key) || activeSlot.displayed?.key;
     for (const icon of groups.get(sheet)) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -9418,11 +9349,20 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
   async function update(slot) {
     const meta = slots.get(slot);
     const revision = ++meta.revision;
-    const auto = matchIcon(meta.kind, meta.name);
     const picked = icons.get(preferences.get(meta.key));
-    let url = picked ? await tile(picked) : '';
-    if (!url && auto && auto !== picked) url = await tile(auto);
-    if (slot.isConnected && revision === meta.revision) putArt(slot, url, meta.fallback);
+    const choices = [...new Set([picked, ...matchIcons(meta.kind, meta.name)].filter(Boolean))];
+    for (const icon of choices) {
+      const url = await tile(icon);
+      if (!slot.isConnected || revision !== meta.revision) return;
+      if (!url) continue;
+      meta.displayed = icon;
+      putArt(slot, url, meta.fallback);
+      return;
+    }
+    if (slot.isConnected && revision === meta.revision) {
+      meta.displayed = undefined;
+      putArt(slot, '', meta.fallback);
+    }
   }
 
   function decorate() {
@@ -9438,7 +9378,7 @@ html,body{height:100%;overflow:hidden!important}body{height:100dvh;display:flex;
         event.stopPropagation();
         activeSlot = meta;
         picker.querySelector('h2').textContent = `${name}のアイコン`;
-        select.value = (icons.get(preferences.get(key)) || matchIcon(kind, name))?.sheet || (kind === 'recipe' ? '21' : '1');
+        select.value = (icons.get(preferences.get(key)) || meta.displayed || matchIcons(kind, name)[0])?.sheet || (kind === 'recipe' ? '21' : '1');
         picker.showModal();
         drawPicker();
       });
