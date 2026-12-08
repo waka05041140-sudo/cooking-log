@@ -6264,7 +6264,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
         const st=this._cookingState;if(!st)return;
         st.locked=!st.locked;
         const button=document.getElementById("cooking-touch-lock"), end=document.getElementById("cooking-end");
-        if(button){button.textContent=st.locked?"ロックを解除":"操作をロック";button.setAttribute("aria-pressed",String(st.locked));}
+        if(button){button.innerHTML=this.cook21LockHtml(st.locked);button.title=st.locked?"ロックを解除":"操作をロック";button.setAttribute("aria-pressed",String(st.locked));}
         if(end)end.disabled=st.locked;
       },
       openCookingMode(recipeId, servings = null, confirmed=false) {
@@ -6357,13 +6357,13 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
         card.innerHTML = `
           <div class="px-2 py-1.5 bg-amber-500 text-white flex items-center justify-between gap-2 shrink-0">
             <div class="min-w-0">
-              <span class="text-xs font-extrabold block opacity-95"><span class=ui-pixel data-ui-pixel=action_cooking aria-hidden=true></span> 料理中モード・${st.servings}人分・試作20</span>
+              <span class="text-xs font-extrabold block opacity-95"><span class=ui-pixel data-ui-pixel=action_cooking aria-hidden=true></span> 料理中モード・${st.servings}人分・試作21</span>
               <h3 class="font-extrabold text-base leading-snug truncate">${this.escapeHtml(rec.title)}</h3>
             </div>
-            <button type="button" id="cooking-touch-lock" aria-pressed="${!!st.locked}" class="px-2 py-1 rounded-lg bg-black/15 text-xs font-bold" onclick="app.toggleCookingLock()">${st.locked?"ロックを解除":"操作をロック"}</button>
-            <button type="button" id="cooking-end" ${st.locked?"disabled":""} onclick="app.requestCookingEnd()"
-              class="px-2.5 py-1 rounded-lg bg-black/15 hover:bg-black/25 text-white/95 font-bold text-xs shrink-0">
-              終了
+            <button type="button" id="cooking-touch-lock" aria-pressed="${!!st.locked}" class="px-2 py-1 rounded-lg bg-black/15 text-xs font-bold" onclick="app.toggleCookingLock()">${this.cook21LockHtml(st.locked)}</button>
+            <button type="button" id="cooking-end" ${st.locked?"disabled":""} onclick="app.cook21Close()" title="タイマーを止めずに画面を閉じる"
+              class="px-2 py-1 rounded-lg bg-black/15 hover:bg-black/25 text-white/95 font-bold text-xs shrink-0">
+              閉じる
             </button>
           </div>
 
@@ -6800,7 +6800,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
             <button type="button" onclick="app.openCategoryCard('custom', '${this.escapeHtml(cat)}')"
               class="flex items-center justify-between p-3.5 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:border-amber-400 active:scale-[0.98] transition text-left min-w-0">
               <div class="flex items-center gap-2.5 min-w-0">
-                <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0"><span class=ui-pixel data-ui-pixel=nav_categories aria-hidden=true></span></span>
+                <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0"><span class=ui-pixel data-ui-pixel=nav_categories_active aria-hidden=true></span></span>
                 <span class="font-bold text-sm text-slate-800 truncate">${this.escapeHtml(cat)}</span>
               </div>
               <span class="text-xs font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full shrink-0">${cnt}</span>
@@ -6916,7 +6916,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
                 <button type="button" onclick="app.openCategoryCard('standard')"
                   class="flex items-center justify-between p-3.5 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:border-yellow-400 active:scale-[0.98] transition text-left min-w-0">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-9 h-9 rounded-xl bg-yellow-50 text-yellow-500 flex items-center justify-center text-lg shrink-0">⭐</span>
+                    <span class="w-9 h-9 rounded-xl bg-yellow-50 text-yellow-500 flex items-center justify-center text-lg shrink-0"><span class=ui-pixel data-ui-pixel=standard_star aria-hidden=true></span></span>
                     <span class="font-bold text-sm text-slate-800 truncate">定番</span>
                   </div>
                   <span class="text-xs font-bold text-yellow-700 bg-yellow-50 px-2 py-0.5 rounded-full shrink-0">${countStandard}</span>
@@ -6925,7 +6925,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
                 <button type="button" onclick="app.openCategoryCard('time')"
                   class="flex items-center justify-between p-3.5 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:border-sky-400 active:scale-[0.98] transition text-left min-w-0">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-lg shrink-0">⏱️</span>
+                    <span class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-lg shrink-0"><span class=ui-pixel data-ui-pixel=cook_stopwatch aria-hidden=true></span></span>
                     <span class="font-bold text-sm text-slate-800 truncate">調理時間別</span>
                   </div>
                   <span class="text-slate-400 text-xs font-bold shrink-0">›</span>
@@ -6934,7 +6934,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
                 <button type="button" onclick="app.openCategoryCard('scene')"
                   class="flex items-center justify-between p-3.5 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:border-orange-400 active:scale-[0.98] transition text-left min-w-0">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center text-lg shrink-0">🕒</span>
+                    <span class="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center text-lg shrink-0"><span class=ui-pixel data-ui-pixel=meal_scene aria-hidden=true></span></span>
                     <span class="font-bold text-sm text-slate-800 truncate">食事シーン別</span>
                   </div>
                   <span class="text-slate-400 text-xs font-bold shrink-0">›</span>
@@ -8403,7 +8403,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 
             <div class="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-3 min-w-0">
               <div class="flex items-center justify-between gap-2">
-                <h3 class="font-bold text-sm text-slate-800 truncate"><span class=ui-pixel data-ui-pixel=action_done aria-hidden=true></span> ${this.selectedDate}</h3>
+                <h3 class="font-bold text-sm text-slate-800 truncate"><span class=ui-pixel data-ui-pixel=action_plan aria-hidden=true></span> ${this.selectedDate}</h3>
                 <button type="button" onclick="app.openCalendarEntryChoice()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs shrink-0">＋ 献立を登録</button>
               </div>
               ${this.getMealPlans().filter(p=>p.date===this.selectedDate).map(p=>this.renderPlanCard(p)).join('')}
@@ -9986,10 +9986,10 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
         ${this.renderKitchenExpenseBreakdown(month)}
         ${this.cookingReportSettings().report?card("openCookingReport","nav_recipes","自炊通信簿","bg-emerald-100"):""}
         ${card('openPurchaseHistory','checklist','購入記録・価格くらべ','bg-amber-100')}${card('openObservedPrice','search','店頭価格を記録（購入なし）','bg-sky-100')}
-        ${card('openSaleCalendar','pin','特売カレンダー','bg-rose-100')}
+        ${card('openSaleCalendar','sale_calendar','特売カレンダー','bg-rose-100')}
         ${card('openPriceAnalysis','price_trend','価格・値引きの傾向','bg-orange-100')}
         ${card('openFoodMealCosts','action_cooking','料理ごとの材料費','bg-emerald-100')}
-        ${card('openFoodExpenses','chart','食費集計・分析','bg-purple-100')}
+        ${card('openFoodExpenses','expense_chart','食費集計・分析','bg-purple-100')}
         
 </div>`;
       },
@@ -10616,7 +10616,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
             </div>
 
             </div></details>
-<details class="settings-group bg-white border border-slate-200 rounded-2xl" ${this._settingsGroups?.['privacy']?'open':''} ontoggle="if(this.isConnected){app._settingsGroups=app._settingsGroups||{};app._settingsGroups['privacy']=this.open}"><summary class="flex items-center gap-3 p-3 cursor-pointer"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0" style="background:#f0e9fa">🔒</span><span class="flex-1 min-w-0"><span class="block font-bold text-sm text-slate-800">プライバシー・ロック</span><span class="block text-[11px] text-slate-500 mt-1">人物・記念日・暗証番号</span></span><span class="settings-chevron text-slate-400">›</span></summary><div class="p-2 space-y-3 border-t border-slate-100"><!-- 1. 統合セキュリティ設定（1つのロックでまとめて保護） -->
+<details class="settings-group bg-white border border-slate-200 rounded-2xl" ${this._settingsGroups?.['privacy']?'open':''} ontoggle="if(this.isConnected){app._settingsGroups=app._settingsGroups||{};app._settingsGroups['privacy']=this.open}"><summary class="flex items-center gap-3 p-3 cursor-pointer"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0" style="background:#f0e9fa"><span class=ui-pixel data-ui-pixel=lock aria-hidden=true></span></span><span class="flex-1 min-w-0"><span class="block font-bold text-sm text-slate-800">プライバシー・ロック</span><span class="block text-[11px] text-slate-500 mt-1">人物・記念日・暗証番号</span></span><span class="settings-chevron text-slate-400">›</span></summary><div class="p-2 space-y-3 border-t border-slate-100"><!-- 1. 統合セキュリティ設定（1つのロックでまとめて保護） -->
             <div class="bg-white rounded-2xl p-4 border-2 ${isLocked ? 'border-indigo-300 bg-indigo-50/20' : 'border-indigo-200'} space-y-3 min-w-0">
               <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
@@ -10790,7 +10790,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 
             ` : ''}
             </div></details>
-<details class="settings-group bg-white border border-slate-200 rounded-2xl" ${this._settingsGroups?.['data']?'open':''} ontoggle="if(this.isConnected){app._settingsGroups=app._settingsGroups||{};app._settingsGroups['data']=this.open}"><summary class="flex items-center gap-3 p-3 cursor-pointer"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0" style="background:#e8edf3">💾</span><span class="flex-1 min-w-0"><span class="block font-bold text-sm text-slate-800">データ管理</span><span class="block text-[11px] text-slate-500 mt-1">バックアップ・復元・初期化</span></span><span class="settings-chevron text-slate-400">›</span></summary><div class="p-2 space-y-3 border-t border-slate-100">${this._failedSaveSnapshot?'<button class="bg-amber-100 p-2 rounded-xl" onclick="app.exportFailedSave()">保存失敗データを退避</button>':''}<!-- 8. バックアップ & 全データ初期化 -->
+<details class="settings-group bg-white border border-slate-200 rounded-2xl" ${this._settingsGroups?.['data']?'open':''} ontoggle="if(this.isConnected){app._settingsGroups=app._settingsGroups||{};app._settingsGroups['data']=this.open}"><summary class="flex items-center gap-3 p-3 cursor-pointer"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0" style="background:#e8edf3"><span class=ui-pixel data-ui-pixel=save aria-hidden=true></span></span><span class="flex-1 min-w-0"><span class="block font-bold text-sm text-slate-800">データ管理</span><span class="block text-[11px] text-slate-500 mt-1">バックアップ・復元・初期化</span></span><span class="settings-chevron text-slate-400">›</span></summary><div class="p-2 space-y-3 border-t border-slate-100">${this._failedSaveSnapshot?'<button class="bg-amber-100 p-2 rounded-xl" onclick="app.exportFailedSave()">保存失敗データを退避</button>':''}<!-- 8. バックアップ & 全データ初期化 -->
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 min-w-0">
               <h3 class="font-bold text-sm text-slate-800">💾 データバックアップ・復元・初期化</h3>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -12393,7 +12393,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
     const originalCookOpen=app.openCookingMode,originalCookClose=app.closeCookingMode,originalCookRender=app.renderCookingModeModal;
     app.openCookingMode=function(id,n,confirmed=false){const r=this.data.recipes.find(r=>r.id===id);if(!confirmed||!r)return originalCookOpen.call(this,id,n,confirmed);if(this.cookingPrivate(r)&&!this.annivUnlocked)return originalCookOpen.call(this,id,n,confirmed);const ss=this._cookSession,old=ss?.states.find(t=>t.recipeId===id&&t.servings===Number(n));if(old){this._cookingState=old;this.renderCookingModeModal();document.getElementById('cook-scroll').scrollTop=old.scroll||0;this.keepCookingScreenOn();return;}if(ss&&!this._cookingState&&!this.cookingPrivate(r)&&ss.states.every(st=>this.cookingSignature(st))){if(ss.states.some(st=>st.recipeId===id)){this.showToast('この料理は調理中です。調理に戻るから確認してください');return;}if(!confirm('現在の調理とタイマーを続けたまま、この料理を追加しますか？'))return;if(!this.cookingAdd(r,Number(n)))return this.showToast('料理と人数を確認してください');this._cookingState=ss.states[ss.states.length-1];this.renderCookingModeModal();this.keepCookingScreenOn();return;}if(ss&&!confirm('現在の調理状況とタイマーを終了して、新しい調理を開始しますか？'))return;this._cookSession=null;this._cookTimers=[];originalCookOpen.call(this,id,n,confirmed);if(this._cookingState){this._cookSession={states:[this._cookingState]};this.renderCookingModeModal();}};
     app.closeCookingMode=function(){if(this._cookingState?.locked)return;if(this._cookSuspending){originalCookClose.call(this);return;}this._cookTimers=[];this._cookSession=null;originalCookClose.call(this);};
-    app.renderCookingModeModal=function(){originalCookRender.call(this);const end=document.getElementById('cooking-end');if(end&&!document.getElementById('cook-suspend')&&!this.cookingPrivate(this.data.recipes.find(r=>r.id===this._cookingState?.recipeId))){const btn=document.createElement('button');btn.id='cook-suspend';btn.type='button';btn.className='px-1 py-1 rounded bg-black/15 text-xs font-bold shrink-0';btn.style.maxWidth='76px';btn.style.whiteSpace='normal';btn.style.lineHeight='1.2';btn.textContent='調理画面を閉じる';btn.title='タイマーは止めずに通常画面へ戻ります';btn.setAttribute('aria-label','調理画面を閉じる（タイマーは継続）');btn.onclick=()=>this.cookingSuspend();end.before(btn);}};
+    app.renderCookingModeModal=function(){originalCookRender.call(this);};
     // Trial 2: local, non-private cooking session; does not change the recipe or inventory database.
     Object.assign(app,{
       cookingStorageKey(){return this.STORAGE_KEY+':cooking-trial2';},
@@ -12420,7 +12420,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
       cook4TimerOpen(id){if(!this._cookingState||this._cookingState.locked)return;const t=this._cookTimers?.find(x=>x.id===id);if(!t)return;this.unlockCookingAudio();this.cook4Panel('タイマー操作',`<div class="cook4-timer-name">${this.escapeHtml(this.cook4Name(t))}・手順${t.step+1}</div><div id="cook4-big-clock" aria-live="off"></div><div id="cook4-timer-actions" class="cook4-actions"></div><button type="button" class="cook4-wide" onclick="app.cook4Close();app.cookingJumpTimer(${id})">該当する手順へ移動</button>`);this._cook4Timer=id;this.cook4UpdateTimer();},
       cook4UpdateTimer(){if(this._cook4Timer==null)return;const t=this._cookTimers?.find(x=>x.id===this._cook4Timer),clock=document.getElementById('cook4-big-clock'),actions=document.getElementById('cook4-timer-actions');if(!t||!clock||!actions){this.cook4Close();return;}clock.textContent=this.cook4Clock(t);if(actions.dataset.status===t.status)return;actions.dataset.status=t.status;const id=t.id;actions.innerHTML=`${t.status==='running'?`<button class="cook4-wide" onclick="app.cook4Action(${id},'pause')">一時停止</button>`:t.status==='paused'?`<button class="cook4-wide" onclick="app.cook4Action(${id},'resume')">再開</button>`:''}<div class="cook5-adjust-label">時間を増やす</div><div class="cook4-extensions">${[60,180,300].map(n=>`<button onclick="app.cook4Action(${id},'extend',${n})">＋${n/60}分</button>`).join('')}</div>${t.status!=='done'?`<div class="cook5-adjust-label">時間を減らす</div><div class="cook4-extensions cook5-reductions">${[60,180,300].map(n=>`<button onclick="app.cook4Action(${id},'reduce',${n})">−${n/60}分</button>`).join('')}</div>`:''}<button class="cook4-danger cook4-wide" onclick="app.cook4Action(${id},'cancel')">${t.status==='done'?'終了して閉じる':'タイマーを取り消す'}</button>`;},
       cook4Action(id,action,n=0){const t=this._cookTimers?.find(x=>x.id===id);if(!t||this._cookingState?.locked)return;if(action==='cancel'&&t.status!=='done'&&!confirm('このタイマーを取り消しますか？'))return;if(action==='reduce'){const left=t.status==='paused'?t.remain:Math.max(0,Math.ceil((t.end-Date.now())/1000));if(t.status==='done')return;if(n>=left&&!confirm('残り時間が0になります。タイマーを終了しますか？'))return;}this.cookingTimerAction(id,action,n);if(action==='cancel')this.cook4Close();else this.cook4UpdateTimer();},
-      cookingNavHtml(){const st=this._cookingState,ss=this._cookSession;if(!ss||!st)return '';const e=x=>this.escapeHtml(String(x??''));return `<div class="px-2 py-1 border-b shrink-0 space-y-1"><div class="flex gap-1 overflow-x-auto">${ss.states.map((t,i)=>`<button type="button" class="shrink-0 px-2 py-1 rounded-lg text-xs font-bold border ${t===st?'bg-amber-500 text-white':'bg-white'}" onclick="app.cookingSwitch(${i})">${t.checkedSteps.every(Boolean)?'✓ ':''}${e(this.data.recipes.find(r=>r.id===t.recipeId)?.title||'料理')}</button>`).join('')}</div><div class="cook4-nav">${this.cookingPrivate(this.data.recipes.find(r=>r.id===st.recipeId))?'':`<button onclick="app.cook4Picker()">＋ 同時に作る料理</button>`}<button onclick="app.cook8SoundOpen()">⚙ タイマー設定</button></div></div>`;},
+      cookingNavHtml(){const st=this._cookingState,ss=this._cookSession;if(!ss||!st)return '';const e=x=>this.escapeHtml(String(x??''));return `<div class="px-2 py-1 border-b shrink-0 space-y-1"><div class="flex gap-1 overflow-x-auto">${ss.states.map((t,i)=>`<button type="button" class="shrink-0 px-2 py-1 rounded-lg text-xs font-bold border ${t===st?'bg-amber-500 text-white':'bg-white'}" onclick="app.cookingSwitch(${i})">${t.checkedSteps.every(Boolean)?'✓ ':''}${e(this.data.recipes.find(r=>r.id===t.recipeId)?.title||'料理')}</button>`).join('')}</div><div class="cook4-nav">${this.cookingPrivate(this.data.recipes.find(r=>r.id===st.recipeId))?'':`<button onclick="app.cook4Picker()">＋ 同時に作る料理</button>`}<button type="button" class="cook21-settings-icon" aria-label="タイマー設定" title="タイマー設定" onclick="app.cook8SoundOpen()"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span></button></div></div>`;},
       cook4Picker(){const st=this._cookingState,ss=this._cookSession;if(!st||st.locked||!ss||ss.states.some(t=>this.cookingPrivate(this.data.recipes.find(r=>r.id===t.recipeId))))return;const available=this.cookingAvailable().filter(r=>!ss.states.some(t=>t.recipeId===r.id));this._cook4Choices=available;this._cook4Plans=this.cookingPlanCandidates(this.getMealPlans().filter(p=>p.date===this.localDay())).filter(x=>available.some(r=>r.id===x.r.id));const cats=this.getDishCategories();this.cook4Panel('同時に作る料理を追加',`<div class="cook4-search"><input type="search" id="cook4-query" placeholder="料理名・材料で検索" aria-label="料理名・材料で検索" oninput="app.cook4List()"><select id="cook4-category" aria-label="料理の種類" onchange="app.cook4List()"><option value="">すべての種類</option>${cats.map(c=>`<option value="${this.escapeHtml(c)}">${this.escapeHtml(c)}</option>`).join('')}</select></div><div id="cook4-list" class="cook4-list"></div><div class="cook4-footer"><label>レシピから追加する人数 ${app.servingsControl(st.servings, 'cook4-servings', '', 0.5, MAX_SERVINGS, false)}  人</label><button id="cook4-add" class="cook4-wide" onclick="app.cook4Commit()">選択した料理を追加</button></div>`);this._cook4Selected=new Map();this.cook4List();},
       cook4Normalize(s){return String(s??'').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/\s+/g,'');},
       cook4List(){const el=document.getElementById('cook4-list'),sel=this._cook4Selected;if(!el||!sel)return;const q=this.cook4Normalize(document.getElementById('cook4-query').value),cat=document.getElementById('cook4-category').value,e=x=>this.escapeHtml(String(x??''));const matches=r=>(!cat||(r.dishCategory||'その他')===cat)&&(!q||this.cook4Normalize([r.title,...(r.ingredients||[]).map(i=>i.name)].join(' ')).includes(q));const row=(r,key,sub)=>`<label class="cook4-option"><input type="checkbox" ${sel.get(r.id)===key?'checked':''} onchange="app.cook4Select('${key}',this.checked)"><span><strong>${e(r.title)}</strong><small>${e(sub)}</small></span></label>`;const plans=this._cook4Plans.map((x,i)=>({x,i})).filter(({x})=>matches(x.r));const recipes=this._cook4Choices.map((r,i)=>({r,i})).filter(({r})=>matches(r));el.innerHTML=(plans.length?`<h4>今日の献立</h4>${plans.map(({x,i})=>row(x.r,'p'+i,`${x.p.mealTime||''}・${x.n}人分・献立の分量`)).join('')}`:'')+`<h4>登録レシピ（${recipes.length}件）</h4>${recipes.map(({r,i})=>row(r,'r'+i,r.dishCategory||'その他')).join('')||'<p>該当する料理がありません</p>'}`;document.getElementById('cook4-add').textContent=`選択した料理を追加（${sel.size}品）`;document.getElementById('cook4-add').disabled=!sel.size;},
@@ -13065,6 +13065,26 @@ Object.assign(app,{
 });
 app.cookingResumeBadge();
 })();
+</script>
+<style id="cook21-style">
+.ui-pixel[data-ui-pixel=standard_star]{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABTUlEQVR4nO1Xuw0CMQx9QdQswAYsQMkESLABBWIoRMEGnMQENEi3wG1AScMCUKCAcX6OzafhdZeT8z52ojvgDyNm49HVUt97l5CfCPDuLSmYE9htp6Z6tYCH6+Hk9flbAoCne0sKKgHcfbD+aQEAcz2cqFOoFpByH7wXwmkKd9tpKOB0AADMF3vRHk3bOUDbggS5Bg4ou3/0NxZ7JTlNqGk7188SUhjJz8cDlutLsJ6cgcC1Mubz8V7Hyf0MOLqYFGEgzpEDbAjpC0A+0ZyYknNwjuAUWETEiKl7vndUgFVEDXlSgEYEdy8hzwooFUpR2kN8E+ZORKz3m9VAtO/PvwmjN6FH6Yqmc5FyPBuPrrk2ZAVIiD380Emj9xC1gPa/dBro9EvEiBOIEdNoabtq0kj2Jtf/VE81NdWnIDdQTdu5d9wdATRfu9Z/xq/hBoFcqYoz7O7vAAAAAElFTkSuQmCC)}
+.ui-pixel[data-ui-pixel=cook_stopwatch]{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABrUlEQVR4nM2XsUoDQRCGf0UfwHdIldYiIIKNZQK5JpVI4EpjEsgDJD5AQGNSBkSsRDhBC4trBBEshFRWKdPnAVIkhazu7u3O7K4J598cIZmZb/+dnewBOWvLN6BaKi6p7x8/vrxy7vgCCJ0PbpXP183ToDzboQDrUu4AwVvgYnm1VFxyPbFxBx5eUrJpnTuW636bTi4GAIC7btN4QtgtMBVO3j+Nv40O9mmQbjOzJaQDcvFyu4e4Vvn+sJibA3b3AADj+yc8X/aU4jYHrADG4lrhUasOADi7usmA6BC2ZjQ2oUtxUos54loF5fYvgK2HyFPAFU8nM6STmRVC5KCUARCkQSvXFEeHCoTJhdwnoQIgrx7An1YvxLnwvxwwadSq/xw3m6Kj46A4JwBXTTsNTDsN7zh2FGeGjKTkNVUAxLPQH5JxstbmQKE/VGBc3SABxsmbN4QAEU8uhwIg5rU8w0MkuyEkcur/CewW+LrgG5sBMLlgS0QdNTnGtnojgCwXCNfiNjnfB2SJ8UoV1ovb7gNeNyIfuRRnAXQIDsZkN3ct39it2PUdMfeX09y1AjyazlF8a80lAAAAAElFTkSuQmCC)}
+.ui-pixel[data-ui-pixel=meal_scene]{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABvklEQVR4nO2WvWrDMBSFj0PXvkYHg2dDoGTyksmGLJky5QVKnaVzhiale8kUKGQp2FMWT6UQ8BzwkNfIA6iDI1Vyrq1r09LFZ4kiXd/z6Vo/Bnr1AhD6rqB+/8pLz3/TNQnVn+aFY3tuud2Vf2ZTkeaF0wpAGidZQo5HQSTqQAxzAMvtDphNBRsg9F0RL+YYBuOy4/bODDifkGQJDtkeWG2ErRpSLADDXBqfT2bQpX8YADHAhlAAdQvwyvxifMy/jESe/9MeBmM2hAJ4XL+qzpf4wWrujSZGouPnBzz/vjXEoImOEmUOAN5oclWVqp5m06u2A9DbKs0LJ/Rdoa94aUABAGUVABiViIJI7YqqT5oXzkA2AOB5+26Yx4s5OdM6UWPxYq6MqVfR+hX8ht7S9H8BdLVfhJf33HasM8Ah26u2vrjqpMfoz3YCWK82pAE10+o50JRDV+1RLHcCUM5E3QE1EFVzffZNBxH7MqIgmmK5sq4BvYScxHqMrfxWAFk6LgRlzr6MmiBC3xXr1QbyZLRVgmvOAqhCAAB1ROvGXHM2gA5RNaqL5eZVgfpNxfm47Gpc9en0Vdxmhr162fQNUAD+FKnijXsAAAAASUVORK5CYII=)}
+.ui-pixel[data-ui-pixel=sale_calendar]{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABb0lEQVR4nGNgGOmAEZ9kgLnWf2T+hpPX8KonRw8TIQNbZs9jaJk9j5AysvUQdACtwYA7gAXGQI87bIAYNYT0oKeJwRMCMLAsOxLOjpq6HKccLoBLD7o4Tgegg5rUJIKWUqIHwwGvb1yBsyc66+KUwwVI1TPgaWDUARhpQK6iiTY27Q0kzgEoejaugLOd/SMoFsMGBjwKBtwB8HIZVmav372ebMMCXbHHMzJArwuolgamTFlJlCMDzLX+IzuCYFFMDIBZ3m9nRFBt4aFzKI6gOA3Agp2Q5QqtU1DUwaIcbwhgyz7IYtjiHGbRg+ocFDFkPgwEmGv9pygNwAA+32OzvN/OiKHw0DkGBgYsIXD14G6sBuESRwfE+BwZ0KwcIMZyBgYCaUBCQJgoMUKWY0sXOB1Q0zKNoAXooPDQOXg6INbnMIBREpILiCkDGBgY4IkPwwGUAJjjCTkC3fINJ68xUtUBxALkopgquYCYTisutQDi/aLkWiRASAAAAABJRU5ErkJggg==)}
+.ui-pixel[data-ui-pixel=expense_chart]{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABDUlEQVR4nGNgGAUDDBhhjABzrf/0tHjDyWuMDAwMDCzoEmnBFjS1eNbaEyh8DAco6lsxaFg50sTyG8f2MzCgOYCJJjaRAAbcARhRgAymlmQyMDAwMGT3TCfawEAXXwyx9Xs2k+cAckHKvBSGM1eeMzAwMDBc6NuKV+2AR8GAO4CiKMAW33R1AAMDA0P43IMMpy/fY2BgYGC4NyGRZP0DHgWjDiA6DVAjwVHkAAYGBoZlM3wY3ly8yMDAwMCQN/0xVRww4FEwtBwAC35kACsDkAGsHiAGkJQGsMU7tsKHUAVEsgOmlmQyuBjIEG0oKWDA0wDeECClIUJVB9w4tp/mFsPAgEfBgHdMBjwERgEAkNg9WO80jPgAAAAASUVORK5CYII=)}
+.ui-pixel[data-ui-pixel=lock]{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABIElEQVR4nGNgGAUDDBhJURxgrvWfWLUbTl4jymwmWlhOinqiXIlsWHhBGUH1Kyd0wdmEQoJgCJBqObo6QiHBQpSJUEOtbSwYjh45geJDXJaHF5ThVQcDRKcBYgExliIDokMAHWCLW1ITKgMDDUJg1AGkApx5lJz4xAdwlQdYQ4DaluMzE2dKnporSVUHZE9+zsDAgBkSeLOhlE82xRY/2zIVr/yAJ0K8IfD9zn68mqOy9zIwMDAwLJvqjFX+9L4TBB1AdgjALEdnkwrIcgA2C8l1xICnAbIcgC3OcaUDmjgA3UJyLafIAdQCA+4AvOXA+xvX8GqGFdeE1JHtAEqBihQfEu8rVjVYq0ha1IYMDNirZKxpgNheDaWWjwIGBgYGAJa1WfE3R/5KAAAAAElFTkSuQmCC)}
+.ui-pixel[data-ui-pixel=unlock]{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABFklEQVR4nGNgGAUDDBgp0RxgrvWfWLUbTl7DahcTPSzHp56sEEA2LL93CkH1E4tz4Gz0kCA5BEi1HF0dekiwkOoAbIYi+xCX2vzeKVjVkZ0GqAXIDgF0gC2Vw4IbXwgNnxDABnDlfWQw4CGA04WkFjSEAEklIbUtx2cmzpQ7NVeSqg7InvycgYEBMyTwJkIpn2yKLX62ZSpe+QFPhHhD4Pud/Xg1R2XvZWBgYGBYNtUZq/zpfScIOoDsEIBZjs4mFZDlAGwWkuuIAU8DZDkAW5zjSgc0cQC6heRaTpEDqAUG3AF4y4H3N67h1QwrrgmpI9sBlAIVKT4k3lesarBWkbSoDRkYsFfJWNMAMS0Zalg+ChgYGBgAvfZZ6SXMPCMAAAAASUVORK5CYII=)}
+.ui-pixel[data-ui-pixel=save]{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA9UlEQVR4nGNgGAUDDBiROQHmWv9pZdGGk9cYsYkz0cpCdIDLc1hDQC65HUPho7mVDL1zJuK0oG/hDji7KN6DgYGBgaE4JZ9BLrmd4dHcSrgcekjgDAFLfTUGS301nBaSApA9hB4SdIsCXI6gmwPQHTEgDsAGRoYDrp89xXD97CmscizUsgSW9UgFJDmgOCWfLEvwgQFPA0SHALYsRDcHIBelpAJCDic6BJasW0iy5TFB8QTVDHgaGHAHkFwObN2wmaAa7wBfos0beiFAiu9o4oDRKKB2FAzeEDh+8RYKn5hSDRfQNDbDKUe3jgk6gDXPBzwKRgEAddA7sHwIMkAAAAAASUVORK5CYII=)}
+.cook4-nav .cook21-settings-icon{margin-left:auto;width:36px;min-width:36px;min-height:36px;padding:5px;display:grid;place-items:center}.cook21-settings-icon .ui-pixel{width:22px;height:22px;margin:0}.cook4-nav{gap:5px}#cooking-touch-lock{display:flex;align-items:center;gap:3px;white-space:nowrap;min-height:36px}#cooking-touch-lock .ui-pixel{width:17px;height:17px;flex:none}#cooking-end{min-height:36px;white-space:nowrap}.cook21-session-reset{border-top:1px solid #d6b47a;margin-top:10px;padding-top:10px}.cook21-session-reset small{display:block;color:#78654f;margin-top:5px}
+</style>
+<script>
+Object.assign(app,{
+ cook21LockHtml(locked){return `<span class="ui-pixel" data-ui-pixel="${locked?'lock':'unlock'}" aria-hidden="true"></span><span>${locked?'解除':'ロック'}</span>`;},
+ cook21Close(){const st=this._cookingState;if(!st||st.locked)return;const timers=this._cookTimers||[],states=this._cookSession?.states||[st];const active=timers.some(t=>t.status==='running'||t.status==='paused'||t.soundPending);if(this.cookingPrivate(this.data.recipes.find(r=>r.id===st.recipeId))){if(confirm(active?'非公開レシピの調理を閉じると、タイマーと進捗が終了します。閉じますか？':'非公開レシピの調理を終了しますか？'))this.closeCookingMode();return;}if(!active&&states.every(t=>t.checkedSteps?.length&&t.checkedSteps.every(Boolean))){if(confirm('全ての手順が完了しています。調理を終了しますか？（キャンセルで調理状況を残して閉じます）')){this.closeCookingMode();return;}}this.cookingSuspend();},
+ cook21ResetSession(){if(!this._cookSession||this._cookingState?.locked)return;if(!confirm('現在の調理状況とすべての調理タイマーを終了しますか？ レシピ・献立・在庫の記録は削除しません。'))return;document.getElementById('cook19-settings')?.close();this.closeCookingMode();this.showToast('調理状況を終了しました');}
+});
+const cook21SettingsBase=app.cook19SettingsHtml;
+app.cook19SettingsHtml=function(){return cook21SettingsBase.call(this)+(this._cookSession?'<div class="cook21-session-reset"><button type="button" class="cook4-wide" onclick="app.cook21ResetSession()">現在の調理状況を終了</button><small>調理を完全に終了したいときだけ使用します。タイマーも終了します。</small></div>':'');};
 </script>
 </body>
 </html>
