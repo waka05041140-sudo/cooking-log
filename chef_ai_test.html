@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>シェフ美 AI単体テスト</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5ecdc;color:#483528;font-family:system-ui,sans-serif;line-height:1.55}main{max-width:560px;margin:auto;padding:18px 14px 40px}h1{font-size:22px;margin:0 0 5px}h2{font-size:17px;margin:0 0 8px}p{margin:6px 0 10px}section{background:#fffaf2;border:2px solid #624b38;border-radius:16px;padding:14px;margin:12px 0}button{font:inherit;font-weight:700;color:inherit;background:#ffdf93;border:2px solid #76583e;border-radius:10px;padding:12px;width:100%;margin:5px 0}button:disabled{opacity:.4}button.secondary{background:#fffaf2}small{font-size:12px;color:#77604d}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 system-ui,sans-serif;background:#f1e6d5;border-radius:8px;padding:10px;min-height:50px;margin:8px 0}#answer{font-size:16px}#status{font-weight:700}a{color:#68482e} .note{font-size:13px}
+</style></head><body><main><h1>シェフ美 AI単体テスト</h1><p>おうちレシピとは別ページ。試作302と同じモデル・設定で確認します。</p><section><h2>現在の状態</h2><p id="status" role="status">未接続</p><small>前回の記録（この検証ページのみ）</small><pre id="previous">記録なし</pre><small>今回の記録</small><pre id="log" aria-live="polite">開始前</pre><p class="note">途中で白画面・再読み込みになった場合、再実行せず、ページを開き直して前回の記録を確認してください。アプリ本体の保存データは読み書きしません。</p></section>
+<section><h2>1. 実行ライブラリ</h2><p class="note">WebLLM 0.2.89 / Qwen3.5-0.8B-q4f16_1-MLC / コンテキスト4096。初回や不足ファイルの取得時は外部配布元へ通信します。</p><button id="connect">ライブラリ接続・キャッシュ確認</button><p id="cache">モデル保存状況：未確認</p></section>
+<section><h2>2. モデルの読み込み</h2><p class="note">キャッシュ確認済みでも、実行ファイルの追加取得が起きる場合があります。キャッシュがない場合は約500MBを目安に通信します。</p><button id="load" disabled>モデルを読み込む</button><p id="progress"></p></section>
+<section><h2>3. 応答テスト</h2><button id="short" disabled>短い挨拶（最大24トークン）</button><button id="normal" disabled>料理相談（最大120トークン）</button><pre id="answer">まだ回答はありません</pre><small>料理相談は固定の架空の食材を使います。個人情報や実際の在庫は渡しません。</small></section>
+<section><button class="secondary" id="unload" disabled>AIを停止・メモリ解放（モデルは残す）</button><small>モデルやレシピ等の削除操作はありません。実機テスト用で、完全オフライン対応は未確認です。</small></section></main>
+<script type="module">
+const MODEL='Qwen3.5-0.8B-q4f16_1-MLC';
+const URL_LIB='https://esm.run/@mlc-ai/web-llm@0.2.89';
+const KEY='ouchi.aiStandalone.test.v1';
+const $=id=>document.getElementById(id);
+let lib=null,config=null,engine=null,cached=null,busy=false,ready=false,shortOK=false,lines=[];
+try{const old=JSON.parse(localStorage.getItem(KEY)||'null');if(old&&Array.isArray(old.lines))$('previous').textContent=old.lines.join('\n');}catch(e){$('previous').textContent='前回の記録を取得できません';}
+function note(s){const line=new Date().toLocaleTimeString('ja-JP')+' '+s;lines.push(line);if(lines.length>35)lines.shift();$('log').textContent=lines.join('\n');try{localStorage.setItem(KEY,JSON.stringify({lines}));}catch(e){$('log').textContent+='\n（記録保存不可）';}}
+function paint(){$('connect').disabled=busy||!!lib;$('load').disabled=busy||!lib||!!engine;$('short').disabled=busy||!ready;$('normal').disabled=busy||!ready||!shortOK;$('unload').disabled=busy||!engine;}
+async function run(label,fn){if(busy)return;busy=true;paint();$('status').textContent=label;note(label+' 開始');try{await fn();note(label+' 完了');$('status').textContent=label+' 完了';}catch(e){let msg=String(e?.message||e).slice(0,500);note(label+' エラー: '+msg);$('status').textContent='エラー：'+msg;}finally{busy=false;paint();}}
+window.addEventListener('error',e=>note('ページエラー: '+String(e.message||'不明').slice(0,200)));
+window.addEventListener('unhandledrejection',e=>note('未処理エラー: '+String(e.reason?.message||e.reason).slice(0,200)));
+$('connect').onclick=()=>run('ライブラリ接続',async()=>{
+ if(!isSecureContext||!navigator.gpu)throw Error('HTTPSまたはWebGPUが利用できません');
+ note('WebGPU APIあり');const a=await navigator.gpu.requestAdapter();if(!a)throw Error('GPUアダプター取得不可');note('GPUアダプター取得成功 / shader-f16: '+a.features.has('shader-f16'));
+ note('ライブラリ取得中');const l=await import(URL_LIB);if(!l.prebuiltAppConfig?.model_list?.some(x=>x.model_id===MODEL))throw Error('指定モデルがライブラリにありません');
+ config={...l.prebuiltAppConfig,cacheBackend:'cache'};note('ライブラリ取得成功');
+ try{cached=await l.hasModelInCache(MODEL,config);$('cache').textContent='モデル重みキャッシュ：'+(cached?'確認済み':'未確認／なし');note($('cache').textContent);}catch(e){cached=null;$('cache').textContent='モデル保存状況：確認エラー';note('キャッシュ確認エラー: '+String(e.message||e).slice(0,200));}
+ lib=l;
+});
+$('load').onclick=()=>{if(cached!==true&&!confirm('保存済みモデルを確認できません。約500MB以上の通信が発生する可能性があります。読み込みますか？'))return;return run('モデル読み込み',async()=>{
+ shortOK=false;ready=false;let lastP=-1;note('MLCEngine作成');const e=new lib.MLCEngine({appConfig:config,initProgressCallback:r=>{const p=Math.round(Math.max(0,Math.min(1,r.progress||0))*100);$('progress').textContent=p+'% '+String(r.text||'').slice(0,180);if(p!==lastP){lastP=p;note('読み込み '+p+'% '+String(r.text||'').slice(0,100));}}});engine=e;
+ try{note('reload開始 / context 4096');await e.reload(MODEL,{context_window_size:4096});ready=true;note('reload成功');}catch(err){engine=null;try{await e.unload();}catch(_){}throw err;}
+ });};
+async function ask(prompt,max){$('answer').textContent='回答生成中…';note('推論開始 / max_tokens '+max);const start=performance.now();const r=await engine.chat.completions.create({messages:[{role:'user',content:prompt}],max_tokens:max,temperature:0,extra_body:{enable_thinking:false}});const raw=r.choices?.[0]?.message?.content;const text=typeof raw==='string'?raw.replace(/<think>[\s\S]*?<\/think>/g,'').trim():'';$('answer').textContent=text||'（空の回答）';note('推論終了 / '+Math.round((performance.now()-start)/100)/10+'秒 / '+text.length+'文字');if(!text||/<\/?think>/i.test(text))throw Error('回答が空、または思考タグが残っています');}
+$('short').onclick=()=>run('短い応答テスト',async()=>{await ask('日本語で「こんにちは」と一言だけ返してください。',24);shortOK=true;});
+$('normal').onclick=()=>run('料理相談テスト',async()=>{await ask('日本語で短く答えてください。豚こま150g、大葉5枚、玉ねぎ半分があります。いつもと違う料理を1つ提案して、簡単な作り方を教えてください。',120);});
+$('unload').onclick=()=>run('AI停止',async()=>{const e=engine;engine=null;ready=false;shortOK=false;await e.unload();});
+paint();
+</script></body></html>
