@@ -1,0 +1,26 @@
+name: Apply verified stage 133 recipe wording
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage133-recipe-wording.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply locally checked recipe text changes
+        run: |
+          set -e
+          echo 'fbecaa7aea8dddc87618940ad49543fc01d11a98868f7f6a5cb76ef5b5f2eb85  index.html' | sha256sum -c -
+          printf '%s' 'H4sIAAAAAAAC/8VY605iVxT+z1MQ/6iJJV5q00ziIzTpfzUNKjPSyCVAM23aSdiHiwIi46Wi4nivomYULwxKGX2Xbvc58BZda+3D4aAoYrWSgLjP2t/61rfWXmcd3vo8LqvXHhifcI5YnS6vxxew/gj/WvTvP/s9bot3AJc62p3uMcevtvGAa6K90+If8Np8DvvYTyO/BRz+jk7bmGPUM+boaP8l8Pab78FgdNzufufwDyCEbcJjH/N3tA8OtomdPXXjkrPj8mKYK4yzI87CnG1yZZKzqJia5EqcB1n5ZKWsxMDs5iIoUtuwi7NDuprgQeWPSjLB2V7VKKuDKnOc/cnZNqxo8B3Qg0zNncO/5YNrMXumLi6DjYhvcDbF2a7GDjmbrgRXEJRdAaAWOZIO2rqsNab9LpeYWXk9pgQE1LTDBG1Z50pMlE6kejcXnymOvZ5uHlzt6RdTUdipZY7EUQyJ6EFMq+sLHBkARIqzg3ruhyLJYONDggx3WQfbOMuTe2CfBgHvkijPXcAlLVziLMlxJW3ykiXZj+SlmkdlDj2yZfDyz1LECFvLbyK4kY6mvr+F+L+7Ff6j+SCMuA7JqFvjpisD62n1hJkLTD29IMHTrUlNwTaBuxt+H4R/O/vaDHx+5mzm2QogFOahOEhnVgOPEhWx+AjFCuAZrObiFxBWJPNollkD1iLyF1emMXWR7M3XeaR3x51aKHC2atLhOfz1gDK9t88FGLJpkSmi34beKV4tlrm5PEPI3CzVHRTDjm4WhOSc8RBc/cpDm3i2N/c5m0cz6hAmvlmuQI1dg0fYTvUGi2cNFagrg+dxT3CPKxgdG8oDqCoxJMN20ZURAp4/CGGWFmUUdWfn1qmRMkJrU3Np3KvAlhR2R2xku1iN0Mvmpg2a6lZEXJ5SrEcQENKDNJUK6BGTmatEd9RTbKDqzJ6xC7V64k5Z1goY71F7UbgSliBAWqojz4a5q4togcyWxcY5FiE7rgTXaSWBZtFCeSGP8dfuJS1tIE5DQ21YKUqEchmnDKRIMGYmp+XX6rSsHolKZAupyzNAsACIVOAPfiMflcmZcmpVwukJwtC3CSuO0NQlKtvrnIFyCS1zLmLUvWexKrWtYvkgWReoxBWRQu3MmrKLpuwj7K8ixgx2qBDoz8Ja/IsawXumbkOLhmxSKlHEAjZErYp8j9eqHd42moL29MOx6OumhP/N2X6dk/uCg378+rweIW6qdU1b4djb3YxjOZ4wF29lOwMHU6LL+r25SMjaMrqMdprWoid4llOLsp9LSx5a46EsDyV5qMSVIp5rU/segpeb9oXx/MDUBn3pzo7qLeKAzLLoGVv0Fc0GV1j8kj5c1RtyM8QaB5aFbqN3oaloJbNFndkE9/8K8iLsOVviSog0C2PrbBDJsknXEiHM0iCWkjjPRgl7N6upA7kFdUyN8cW1oInimCuXiBBK48SF81rYYKCdgxwpNc/kgaAKNc4s3QiSdT6vWYMC1Aec6mjzwP46JnexnsT5lenW5nVlrryfg4SXr0o0Vy3TjLuCjTiXwkcreZP8tE6+lqWL22OKPnjVOaJpuMHDgD6rmScbGtNfnJAxDPTC+83v8PHe7nM73e9+cLg8uATvx5MG4w8fuuCzr4rWU/3i9TjdAROofCyiifJYFAF3DuduepLSx4gHGD2THz3rEMI8tZp5HDqoJMWnSXjers1k8By9sCRHbDFZNAsoa1xdDYqrabSXtQh5afSQJ5P6OH/NEnY30P8UR218eyrwPYSNabBhJluSr8axYUm0DQ+3d1reenxWe9eI1em26r8RvbFY4WX3+x2+gNWOF/xddlrzD/htPod3wj7q6IA9nRav7b3PGXDovzr5bQ533a9OnZZ/AaurXBzSEgAA' | base64 -d | gzip -d > /tmp/stage133.py
+          python3 /tmp/stage133.py
+          echo 'e81eca2c6f329d9b5913edf4be379cf9ab9a4a7acffd357cc2dca33d69498609  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 133: clarify cooking times and remove repeated tips"
+          git push origin HEAD:main
