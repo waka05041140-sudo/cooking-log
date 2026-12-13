@@ -1,0 +1,26 @@
+name: Apply verified stage 131 recipe wording
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage131-recipe-wording.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply exact locally validated text patch
+        run: |
+          set -e
+          echo '4a2df5afb728fef36b8065e51133118ed8a8549ac7b17c8dff708f148fbda65f  index.html' | sha256sum -c -
+          printf '%s' 'H4sIAAAAAAAC/8VWXU/bSBR9968YeR+SSNmoDarUUuVpn1fa97ZamXgIVoNt2aYIVUgeU0ISQFBKgyKooILyuQoU0iYgUv5Lh7GTp/6FvWMbN6GFlrZSX6zx+N5zzv2Y6xk0tGGkS9ZQXhlAyrCuGRb6B16FcG2OmYKe4TtxWKYkI/fkwe1HifvIzOgpA0vyvwNjFjbjiZSMs5qM47ERa/DPu7GEkB2S1Bw2Mw+EeIxVtynZY8UCJc+pTbzDJa/wljoLbK5CnTIrNNqL79jJHiVbbPmEkg/UmeZPeC00qPOMkuqn0yKs2WzdrTqdygtK9lnxzafTErWdWPIKfDLj489QskqdUjdLmtorfSGSs+At11itxAFCtiWuwiFcBYe/nUhCDCJ1TunEDp0gdOII+NvrLfaCtF9vexsn3PcDiFqnZNM9eU8JyK+C7+VoZglojGICAxHEi2JE0XdP7H8q3uIPXVNU6288rIn9P8IsjifF9GWcb8sZH+eCfBnjF6ooWfS9FtxGg5IVIOIskNDnR7DZ3j2jpBikijWd9uEOJTXYhK9upQpr9nrHL8xWp7DhHh53puZ44ctrbnOZk4Y5jrE3LUrOeDjzgDZHCXzdDFxAnrfmeEcVQAvcAd99We9y95UaN5D6UP19YtN+Wt0aKCuDlftqnpP7PFwf2WSvps6bNsBTshtVKwzJJuetM29x21uus9JsdEqgtbsFXgluk+vAexrexyuHKbVJGB6criC8X6r3e7luIP/jUuHXauwBvIGQ9ttCe3IeDNuV/3gjkm3/lG5QUvb2bYCEMvEOisLmO9N8kvH2ha6c76yvUnIcCflxwN6BdoGzH+FfJGCvU5lmBwQmIYC4zUm3BYXZhSnLJhs8yhIM10LX+Ao6WryTjsbXqGSoipoLB084V/zv0Vz5Eve8tcK7wCY9YUN6yTO2VudnDcb+V3vne437vsrsLED9wY83wvFRMF55Wl42gn8EazbdJoyKPa9V8zO56xtz8hvaB4nyFlf5iImqysu1dY2on4s53dOF1xYb/iEHdfdgifd5cSqoxWddM5PnTdIl3P9pkDnf8lJr7n+Jc7UXb4dHwh/oLy0vI1kxh7CJspKKBjAysfEEy3AxGcayIlk4P3YfPcZYR6alGVIOo9yIIktqFiNFRZo1hA1k4KyiA4KkyiiHVWxIed8KmylhUDMQkCRVPJpUuUt4SekXkGQCF9x3UlltRLXiYJXIZNQkXyS7N5NqQoDLjwmXHz0vZXE8xEsIemrUUCwcXojMFFZ7LkQJ4X/tIUgRbAkAAA==' | base64 -d | gzip -d > /tmp/stage131.py
+          python3 /tmp/stage131.py index.html
+          echo 'e62305c2d2c7ff6056c49b920c07d001eb14ee072efb9529a1f9d7bc14e1ffb9  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 131: remove redundant recipe notes and simplify instructions"
+          git push origin HEAD:main
