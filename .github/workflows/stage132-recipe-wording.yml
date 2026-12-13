@@ -1,0 +1,35 @@
+name: Apply verified stage 132 recipe wording
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage132-recipe-wording.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply exact verified wording changes
+        run: |
+          set -e
+          echo 'e62305c2d2c7ff6056c49b920c07d001eb14ee072efb9529a1f9d7bc14e1ffb9  index.html' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('index.html')
+          s=p.read_bytes().decode('utf-8')
+          changes=json.loads(r'''[["玉ねぎが柔らかくなるまで煮る。","玉ねぎが柔らかくなるまで5〜8分ほど煮る。"],["だし汁に白菜を入れ柔らかくなるまで煮る。","だし汁に白菜を入れ、弱めの中火で5〜7分ほど柔らかくなるまで煮る。"],["沸騰した湯で全体に火が通るまでゆでる。","沸騰した湯で1〜2分を目安に全体に火が通るまでゆでる。"],["5mm厚に切り、柔らかくなるまでゆでて水気を切る。","5mm厚に切り、5〜8分ほど柔らかくなるまでゆでて水気を切る。"],["ふたをして弱火で柔らかくなるまで加熱する。","ふたをして弱火で3〜5分を目安に柔らかくなるまで加熱する。"],["鍋に★とかぼちゃを入れ、落としぶたをして弱めの中火で煮る。","鍋に★とかぼちゃを入れ、落としぶたをして弱めの中火で10〜15分ほど煮る。"],["大根を2cm厚の輪切りにして皮をむき、柔らかくなるまで下ゆでする。","大根を2cm厚の輪切りにして皮をむき、20〜30分を目安に竹串が通るまで下ゆでする。"],["溶き卵を流し入れ、卵が固まるまで加熱してごま油を加える。","溶き卵を流し入れ、30秒〜1分を目安に卵が固まるまで加熱してごま油を加える。"],["煮立った汁に卵を細く回し入れ、しっかり固まるまで加熱する。","煮立った汁に卵を細く回し入れ、30秒〜1分を目安にしっかり固まるまで加熱する。"],["煮立ったスープに溶き卵を細く回し入れ、卵が固まるまで加熱する。","煮立ったスープに溶き卵を細く回し入れ、30秒〜1分を目安に卵が固まるまで加熱する。"],["再び沸いたところへ溶き卵を細く回し入れ、卵が固まるまで加熱する。","再び沸いたところへ溶き卵を細く回し入れ、30秒〜1分を目安に卵が固まるまで加熱する。"],["溶き卵を回し入れ、弱火でふたをして卵全体が固まるまで加熱する。","溶き卵を回し入れ、ふたをして弱火で2〜3分を目安に卵全体が固まるまで加熱する。"],["卵を回し入れ、ふたをして弱火で卵全体が固まるまで加熱する。","卵を回し入れ、ふたをして弱火で2〜3分を目安に卵全体が固まるまで加熱する。"],["溶き卵を回し入れ、ふたをして弱火で卵が全体に固まるまで加熱する。","溶き卵を回し入れ、ふたをして弱火で2〜3分を目安に卵が全体に固まるまで加熱する。"],["容器に流して粗熱を取り、冷蔵庫で冷やし固める。","容器に流して粗熱を取り、冷蔵庫で1〜2時間を目安に冷やし固める。"],["\"pointMemo\":\"水気をよく切ってから和える。\"","\"pointMemo\":\"\""],["\"pointMemo\":\"ゆでたもやしの水分を十分に切る。\"","\"pointMemo\":\"\""],["\"pointMemo\":\"きゅうりとわかめの水分を絞ってから合わせ酢を入れる。\"","\"pointMemo\":\"\""],["\"pointMemo\":\"茎と葉の加熱時間をずらす。\"","\"pointMemo\":\"\""],["\"pointMemo\":\"とろみをつけてから卵を入れる。\"","\"pointMemo\":\"\""],["\"pointMemo\":\"バターは焼きたてのパンに塗ると溶けやすい。\"","\"pointMemo\":\"\""],["\"pointMemo\":\"弱めの火で焼き、表面に気泡が出たら返す。\"","\"pointMemo\":\"\""],["\"pointMemo\":\"味噌の塩分によって量を加減。\\n溶かした後は強く沸騰させない。\"","\"pointMemo\":\"味噌の塩分によって量を加減する。\""],["\"pointMemo\":\"煮崩れ防止のためかき混ぜすぎない。\\n煮崩れを防ぐためかき混ぜすぎない。\"","\"pointMemo\":\"煮崩れを防ぐためかき混ぜすぎない。\""]]''')
+          for a,b in changes:
+              assert a in s,a
+              s=s.replace(a,b)
+          p.write_bytes(s.encode('utf-8'))
+          PY
+          echo 'fbecaa7aea8dddc87618940ad49543fc01d11a98868f7f6a5cb76ef5b5f2eb85  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 132: add cooking time estimates and remove duplicate tips"
+          git push origin HEAD:main
