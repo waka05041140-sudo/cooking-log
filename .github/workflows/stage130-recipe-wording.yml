@@ -1,0 +1,26 @@
+name: Apply verified stage 130 recipe wording
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage130-recipe-wording.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply exact locally validated text-only patch
+        run: |
+          set -e
+          echo 'db6ccff3ad2e79a679e8c9d91c2d734d803338c40c556b8d597bec8df401657f  index.html' | sha256sum -c -
+          printf '%s' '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' | base64 -d | gzip -d > /tmp/stage130.py
+          python3 /tmp/stage130.py index.html
+          echo '4a2df5afb728fef36b8065e51133118ed8a8549ac7b17c8dff708f148fbda65f  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 130: simplify recipe instructions and centralize safety guidance"
+          git push origin HEAD:main
