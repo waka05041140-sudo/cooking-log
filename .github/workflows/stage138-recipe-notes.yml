@@ -1,0 +1,32 @@
+name: Apply stage 138 recipe notes
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage138-recipe-notes.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          echo 'be8897d79582e5be16c40d63b8fa8dc6cbcc020990cea5f6ae65e3dc8ae7d394  index.html' | sha256sum -c -
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('index.html')
+          s=p.read_bytes().decode()
+          for a,b in json.loads(r'''[["\"102\":{\"0\":{\"pointMemo\":\"なすは切ったらすぐ調理すると変色しにくい。\"},\"1\":{\"pointMemo\":\"豆板醤は焦がさず、辛さは好みに合わせて加減する。\"}}","\"102\":{\"0\":{\"pointMemo\":\"なすは切ったらすぐ調理すると変色しにくい。\"},\"2\":{\"pointMemo\":\"豆板醤は焦がさず、辛さは好みに合わせて加減する。\"}}"],["卵液を入れる前にフライパンを温める。あんは冷たい状態から","あんは冷たい状態から"],["\"105\":{\"1\":{\"pointMemo\":\"卵液を入れる前にフライパンを温める。\"},\"2\":","\"105\":{\"2\":"],[",\"pointMemo\":\"卵液を入れる前にフライパンを温める。\"",""],["水気を残さないようにする。粗熱が取れてから和えると余計な水分が出にくい。","粗熱が取れてから和えると余計な水分が出にくい。"],["\"108\":{\"1\":{\"pointMemo\":\"水気を残さないようにする。\"},\"2\":","\"108\":{\"2\":"],["なすに火が通ってから味噌だれを加える。味噌は焦げやすいので弱火で手早く仕上げる。","味噌は焦げやすいので弱火で手早く仕上げる。"],["なすに火が通ってから味噌だれを加える。\\n味噌は焦げやすいので弱火で手早く仕上げる。","味噌は焦げやすいので弱火で手早く仕上げる。"]]'''):
+              assert s.count(a)==1
+              s=s.replace(a,b)
+          p.write_bytes(s.encode())
+          PY
+          echo 'bf6dbec1377e4cb9497b36b6ff686ea6af2010c32bae1bca3ccea52e5c1a7259  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 138: align four recipe notes with steps"
+          git push origin HEAD:main
