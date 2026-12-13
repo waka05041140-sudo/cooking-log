@@ -1,0 +1,36 @@
+name: Apply verified stage 139 recipe wording
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage139-recipe-wording.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          echo 'bf6dbec1377e4cb9497b36b6ff686ea6af2010c32bae1bca3ccea52e5c1a7259  index.html' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('index.html')
+          s=p.read_bytes().decode()
+          changes=[('卵液は高温で一気に加熱すると分離しやすい。弱火で混ぜ続ける。','卵液は高温で一気に加熱すると分離しやすい。'),('いもの甘さや水分によって砂糖と牛乳を調整する。牛乳を一度に入れすぎない。','いもの甘さや水分によって砂糖と牛乳を調整する。')]
+          for a,b in changes:
+              for x in [a,a.replace('。弱火','。\\n弱火').replace('。牛乳','。\\n牛乳')]:
+                  assert s.count(x)==1
+                  s=s.replace(x,b)
+          a='"117":{"2":{"pointMemo":"にんにくを焦がさない。\\n辛さは唐辛子の量で調整する。"},"0":{"pointMemo":"塩はゆで湯用で全量を食べるわけではない。"}}'
+          b=a.replace(',"0":',',"1":')
+          assert s.count(a)==1
+          p.write_bytes(s.replace(a,b).encode())
+          PY
+          echo '72cefdca7ad77a6bc094fc073d8a0d7f4d872767140eacaae349a1a9ffe6a7fe  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Stage 139: refine three recipe notes"
+          git push origin HEAD:main
