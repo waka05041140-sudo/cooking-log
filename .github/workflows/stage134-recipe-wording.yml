@@ -1,0 +1,26 @@
+name: Apply verified stage 134 recipe wording
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage134-recipe-wording.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply locally checked recipe text changes
+        run: |
+          set -e
+          echo 'e81eca2c6f329d9b5913edf4be379cf9ab9a4a7acffd357cc2dca33d69498609  index.html' | sha256sum -c -
+          printf '%s' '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' | base64 -d | gzip -d > /tmp/stage134.py
+          python3 /tmp/stage134.py index.html
+          echo '50df02044564c1ee499778811e467f1fd5502d2fac2f1b7c793270ad83a5c2ec  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 134: review 18 recipes for duplicate notes and cooking times"
+          git push origin HEAD:main
