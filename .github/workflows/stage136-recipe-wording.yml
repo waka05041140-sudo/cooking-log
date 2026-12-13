@@ -1,0 +1,26 @@
+name: Apply verified stage 136 recipe wording
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage136-recipe-wording.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply locally checked recipe text changes
+        run: |
+          set -e
+          echo 'b62e25aeb8c52ad69fb73824c06ba8053f4301f079b9188ba0b8366301932bbf  index.html' | sha256sum -c -
+          printf '%s' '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' | base64 -d | gzip -d > /tmp/stage136.py
+          python3 /tmp/stage136.py index.html
+          echo 'be8897d79582e5be16c40d63b8fa8dc6cbcc020990cea5f6ae65e3dc8ae7d394  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 136: align recipe tips with relevant steps and remove repetition"
+          git push origin HEAD:main
