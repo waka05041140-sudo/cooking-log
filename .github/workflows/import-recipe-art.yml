@@ -1,6 +1,11 @@
 name: Import recipe art
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/import-recipe-art.yml'
+      - 'recipe-art-upload-*.zip'
 permissions:
   contents: write
 concurrency:
