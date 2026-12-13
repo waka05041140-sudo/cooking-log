@@ -1,0 +1,35 @@
+name: Apply verified stage 135 recipe wording
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage135-recipe-wording.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply exact verified recipe changes
+        run: |
+          set -e
+          echo '50df02044564c1ee499778811e467f1fd5502d2fac2f1b7c793270ad83a5c2ec  index.html' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('index.html')
+          s=p.read_bytes().decode('utf-8')
+          changes=json.loads(r'''[["キャベツは葉をはがして流水で洗い、水気を切る。硬い芯は薄切り、葉は3cm角程度に切る。","キャベツを洗って水気を切る。硬い芯は薄切りにし、葉は3cm角程度に切る。"],["\"4\":{\"1\":{\"pointMemo\":\"キャベツは水滴をよく拭き、食べる直前に和えると水っぽくなりにくい。\"}}","\"4\":{\"0\":{\"pointMemo\":\"キッチンペーパーで水滴を拭き取ると、仕上がりが水っぽくなりにくい。\"}}"],["キャベツは水滴をよく拭き、食べる直前に和えると水っぽくなりにくい。","キッチンペーパーで水滴を拭き取ると、仕上がりが水っぽくなりにくい。"],["★を沸かす。|わかめを加えて表示に従い戻るまで加熱し、白ごまを加える。","鍋に★を入れて沸かす。|乾燥わかめを加え、製品表示を目安に戻るまで加熱する。火を止めて白ごまを加える。"],["\"7\":{\"0\":{\"pointMemo\":\"乾燥わかめは膨らむので計量する。\"},\"1\":{\"pointMemo\":\"長く煮すぎない。\"}}","\"7\":{\"1\":{\"pointMemo\":\"わかめは煮すぎると食感が悪くなる。\"}}"],["乾燥わかめは膨らむので計量する。長く煮すぎない。","わかめは煮すぎると食感が悪くなる。"],["醤油、酢、砂糖を混ぜる。|油を加えてよく混ぜ、食べる直前に使う。","醤油、酢、砂糖を合わせ、砂糖が溶けるまでよく混ぜる。|サラダ油を加えてよく混ぜる。"],["\"catalog278_12\":{\"groups\":{\"0\":\"★\",\"1\":\"★\",\"3\":\"★\"},\"steps\":{\"0\":\"★を混ぜる。\"}}","\"catalog278_12\":{\"groups\":{\"0\":\"★\",\"1\":\"★\",\"3\":\"★\"},\"steps\":{\"0\":\"★を砂糖が溶けるまでよく混ぜる。\"}}"],["\"11\":{\"0\":{\"pointMemo\":\"砂糖を先に酢と醤油に溶かす。\"},\"1\":{\"pointMemo\":\"油が分離するので使う直前に混ぜ直す。\"}}","\"11\":{\"1\":{\"pointMemo\":\"時間が経つと油が分離するので、使う前に混ぜ直す。\"}}"],["砂糖を先に酢と醤油に溶かす。油が分離するので使う直前に混ぜ直す。","時間が経つと油が分離するので、使う前に混ぜ直す。"]]''')
+          for a,b in changes:
+              assert s.count(a)==1,(a,s.count(a))
+              s=s.replace(a,b)
+          p.write_bytes(s.encode('utf-8'))
+          PY
+          echo 'b62e25aeb8c52ad69fb73824c06ba8053f4301f079b9188ba0b8366301932bbf  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 135: align tips with steps and grouped ingredients"
+          git push origin HEAD:main
