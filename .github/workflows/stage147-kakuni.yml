@@ -1,0 +1,39 @@
+name: Apply verified stage 147 kakuni instructions
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage147-kakuni.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply checked recipe patch
+        run: |
+          set -e
+          echo '80d7165fddf1aec1e499b94e2f6c32ab81f1d37f4b8c1f59f06cb804b04a0b9b  index.html' | sha256sum -c -
+          cat > /tmp/stage147.py <<'PY'
+          from pathlib import Path
+          import json,sys
+          p=Path(sys.argv[1]); s=p.read_bytes().decode('utf-8'); enc=lambda x:json.dumps(x,ensure_ascii=False,separators=(',',':'))
+          def load(marker):
+           a=s.index(marker)+len(marker); o,n=json.JSONDecoder().raw_decode(s[a:]); assert s[a:a+n]==enc(o); return o,a,a+n
+          rows,rs,re=load('const catalog278Defs='); notes,ns,ne=load('const catalog293Notes='); assert re<ns
+          r=rows[83]; assert r[0]=='豚の角煮' and len(r[5].split('|'))==4
+          r[5]='|'.join(['しょうがは洗って2mm厚の薄切りにし、長ねぎは5cm長さに切る。豚肉は4cm角に切る。','フライパンを中火で熱し、油を引かずに豚肉の表面を焼く。','鍋に豚肉、しょうが、長ねぎ、肉がかぶる量の水（分量外）を入れる。煮立ったらあくを取り、弱火で約60分ゆでる。肉が湯から出ないよう、水が減ったら足す。','肉を取り出し、余分な脂を拭く。下ゆでの湯を捨て、しょうがと長ねぎを取り除き、鍋を軽く洗う。鍋に★を入れて混ぜ、肉を戻して落としぶたをし、弱火で40〜50分煮る。煮汁が減りすぎたら少量ずつ水を足す。','竹串がすっと通るほど柔らかくなったら、たれの濃さを確認する。薄ければ落としぶたを外して少し煮詰める。'])
+          notes['83']={'1':{'pointMemo':'肉の表面を焼くと香ばしさが加わり、余分な脂も落とせる。'},'2':{'pointMemo':'味付けの前に下ゆですると、余分な脂が落ち、くどくなりにくい。'},'3':{'pointMemo':'弱火でじっくり煮ると肉が柔らかく仕上がる。下ゆでに使った長ねぎは、味噌汁の具にしたり、仕上げに戻してたれを絡めたりして活用できる。'}}
+          r[6]=''.join(x['pointMemo'] for x in notes['83'].values());s=s[:ns]+enc(notes)+s[ne:];s=s[:rs]+enc(rows)+s[re:]
+          old=',{"id":"catalog278_84","title":"豚の角煮","step":3,"old":"肉を取り出し、余分な脂を拭く。鍋に★を入れて混ぜ、","new":"肉を取り出し、余分な脂を拭く。下ゆでの湯と香味野菜を除き、鍋を軽く洗う。鍋に★を入れて混ぜ、","reason":"下ゆで湯を残すと味が薄まる問題"}'
+          assert s.count(old)==1;s=s.replace(old,'');p.write_bytes(s.encode('utf-8'))
+          PY
+          python3 /tmp/stage147.py index.html
+          echo '41efad83753cbbacb04f1ffa55bfae050bc36a7955dfeba44a1dcfa8c024f269  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 147: clarify kakuni steps and reuse simmered green onion"
+          git push origin HEAD:main
