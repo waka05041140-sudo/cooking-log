@@ -1,0 +1,70 @@
+name: Apply verified stage 155 recipe tips
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage155-recipe-tips.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply locally validated patch
+        run: |
+          set -e
+          echo '283dec3bcc763f966d2a6c03a6b5b21101735325b725247d26b550229ba94bc1  index.html' | sha256sum -c -
+          cat > /tmp/stage155.py <<'PY'
+          from pathlib import Path
+          import json,sys
+          p=Path(sys.argv[1]);s=p.read_bytes().decode('utf-8');enc=lambda o:json.dumps(o,ensure_ascii=False,separators=(',',':'))
+          def load(marker):
+           a=s.index(marker)+len(marker);o,n=json.JSONDecoder().raw_decode(s[a:]);assert s[a:a+n]==enc(o);return o,a,a+n
+          rows,rs,re=load('const catalog278Defs=');notes,ns,ne=load('const catalog293Notes=');assert re<ns
+          updates=[
+          [240,'豚もやし炒め',{'0':{'pointMemo':'もやしの水気をよく切ると、炒めたときに水っぽくなりにくい。'},'2':{'pointMemo':'もやしは手早く炒めるとシャキッとした食感が残る。'}}],
+          [241,'豚バラ大根',{'1':{'pointMemo':'豚肉から出た脂で大根を炒めると、コクが出る。'},'2':{'pointMemo':'落としぶたを使うと少ない煮汁でも全体に味がなじみやすい。煮汁が減りすぎる場合は少量の水を足す。'}}],
+          [243,'目玉焼きハンバーグ',{'0':{'pointMemo':'炒めた玉ねぎを冷ましてから肉に混ぜると、肉の脂が溶け出しにくい。'},'1':{'pointMemo':'成形時に空気を抜くと焼いたときに割れにくい。'},'2':{'pointMemo':'肉を焼いたフライパンに残ったうま味をソースに利用すると、コクが出る。'}}],
+          [246,'焼肉',{'1':{'pointMemo':'肉を一度に入れすぎると温度が下がるので、数回に分けて焼くと香ばしく仕上がる。'}}],
+          [247,'赤魚の煮付け',{'2':{'pointMemo':'魚の身は崩れやすいので、裏返さずに煮汁をかけて味をなじませる。'}}],
+          [249,'ほっけの開き',{'0':{'pointMemo':'表面の余分な水分を拭くと、焼き色が付きやすい。'},'2':{'pointMemo':'干物には塩気があるので、醤油は味を見て少量ずつかける。'}}],
+          [250,'焼きししゃも',{'2':{'pointMemo':'腹が破れないよう、へらでそっと裏返すと形がきれいに残る。'}}],
+          [251,'いわしの煮付け',{'1':{'pointMemo':'煮汁を煮立ててから魚を入れると、臭みが出にくい。'},'2':{'pointMemo':'身が崩れやすいので、途中で返さず落としぶたで煮汁を回す。'}}],
+          [252,'鮭フライ',{'1':{'pointMemo':'余分な小麦粉を落としてから卵にくぐらせると、衣がはがれにくい。'},'2':{'warningMemo':'油の量は鍋の半分以下にする。'}}],
+          [254,'きゅうりの塩昆布和え',{'0':{'pointMemo':'たたいて割ると表面が不規則になり、調味料がなじみやすい。'},'1':{'pointMemo':'水気を拭き取ると塩昆布の味が薄まりにくい。'}}],
+          [255,'枝豆',{'0':{'pointMemo':'塩でもむと表面のうぶ毛が取れやすくなる。'},'1':{'pointMemo':'冷凍枝豆を使う場合は製品表示に従う。'}}],
+          [256,'煮卵',{'0':{'pointMemo':'ゆでた卵をすぐ冷水で冷やすと、殻をむきやすくなる。'},'2':{'pointMemo':'卵を途中で転がすと、全体に味がなじみやすい。','warningMemo':'漬けだれの再利用は避ける。'}}],
+          [257,'ジャーマンポテト',{'0':{'warningMemo':'じゃがいもの緑色が広いものや苦味のあるものは使わない。'},'2':{'pointMemo':'じゃがいもはあまり動かさず焼き色を付けると、表面が香ばしくなる。'}}],
+          [258,'かき揚げ',{'1':{'pointMemo':'具に粉をまぶしてから衣を絡めると、ばらけにくい。衣は混ぜすぎないと軽く仕上がる。'},'2':{'pointMemo':'厚くまとめすぎないと、中まで火が通りやすくカリッと仕上がる。','warningMemo':'油の量は鍋の半分以下にする。'}}],
+          [260,'しゃぶしゃぶ',{'2':{'pointMemo':'肉は一枚ずつ広げて加熱すると、重なった部分の加熱むらを防ぎやすい。火が通ったら引き上げると硬くなりにくい。'}}],
+          [264,'湯豆腐',{'1':{'pointMemo':'強く沸騰させず温めると、豆腐が崩れにくくなめらかな食感を保ちやすい。'}}],
+          [265,'白菜と卵の味噌汁',{'2':{'pointMemo':'味噌を溶いた後は煮立たせすぎないと、香りが残りやすい。'}}],
+          [267,'冷やしそうめん',{'2':{'pointMemo':'流水で表面のぬめりを洗い落とすと、のどごしが良くなる。水気をよく切るとつゆが薄まりにくい。'}}],
+          [272,'明太子パスタ',{'2':{'pointMemo':'弱火で混ぜながら加熱すると、明太子が硬い粒になりにくく、バターや牛乳となじみやすい。'},'3':{'pointMemo':'明太子の塩気に合わせて醤油を加減する。ソースが固ければゆで汁を少量足す。'}}],
+          [273,'和風きのこパスタ',{'1':{'pointMemo':'きのこを広げて炒め、水分を飛ばすと香ばしく仕上がる。'},'2':{'pointMemo':'ゆで汁を加えて絡めると、バターと醤油が麺全体になじみやすい。'}}],
+          [277,'鮭茶漬け',{'0':{'pointMemo':'塩鮭を使う場合は追加の塩を省く。'}}]
+          ]
+          for i,title,new in updates:
+           assert rows[i][0]==title
+           assert all(int(j)<len(rows[i][5].split('|')) for j in new)
+           notes[str(i)]=new
+           rows[i][6]=''.join(v for _,a in sorted(new.items(),key=lambda kv:int(kv[0])) for k,v in a.items() if k in ('pointMemo','warningMemo') and v)
+          rows[256][5]=rows[256][5].replace('清潔な容器','容器')
+          s=s[:ns]+enc(notes)+s[ne:];s=s[:rs]+enc(rows)+s[re:]
+          def rep(a,b):
+           global s
+           assert s.count(a)==1,(a,s.count(a));s=s.replace(a,b)
+          rep('卵は全体の1/3を肉だね用、残りを目玉焼き用に使う。','肉を焼いたフライパンに残ったうま味をソースに利用すると、コクが出る。')
+          rep('魚は途中で返さず、煮汁をかけて仕上げる。骨に注意。','魚の身は崩れやすいので、裏返さずに煮汁をかけて味をなじませる。')
+          rep('"old":"冷蔵庫で2時間以上漬ける。"','"old":"冷蔵庫で2時間以上漬ける。"')
+          p.write_bytes(s.encode('utf-8'))
+          PY
+          python3 /tmp/stage155.py index.html
+          echo '72302bbdb89ffb1baeeb38bed8d1486d999c21246bc05c2fbe9159b0cd00b262  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 155: improve 20 recipe tips and note placement"
+          git push origin HEAD:main
