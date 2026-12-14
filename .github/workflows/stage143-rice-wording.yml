@@ -1,0 +1,34 @@
+name: Apply verified stage 143 rice wording
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage143-rice-wording.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply exact locally verified changes
+        run: |
+          set -e
+          echo '95f93e698866ffdb1d2cafee9dbec7dd243f6ff76665d59d3895a8657846fc74  index.html' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('index.html')
+          s=p.read_bytes().decode('utf-8')
+          for a,b,n in json.loads(r'''[["。冷たいご飯は温めてほぐす。|大きめのフライパン","。|大きめのフライパン",1],["すぐにご飯を加え中強火でほぐしながら炒める。","すぐに温かいご飯を加え中強火でほぐしながら炒める。",1],["卵を溶き、冷たいご飯は温めてほぐす。","卵を溶く。",1],["残りの油を熱し、卵とご飯を入れて中強火で","残りの油を熱し、卵と温かいご飯を入れて中強火で",1],["冷たいご飯は温めてほぐすと、炒めたときにダマになりにくい。","冷たいご飯を使う場合は、温めてほぐしておくと炒めたときにダマになりにくい。",3],["ウインナーは輪切り、玉ねぎとピーマンは5mm角に切る。卵は溶く。冷たいご飯は温めてほぐす。\",\"imageId\":null","ウインナーは輪切り、玉ねぎとピーマンは5mm角に切る。卵は溶く。\",\"imageId\":null,\"pointMemo\":\"冷たいご飯を使う場合は、温めてほぐしておくと炒めたときにダマになりにくい。\"",1],["残りの油でウインナーと野菜を3分ほど炒め、ご飯を加えてほぐしながら炒める。","残りの油でウインナーと野菜を3分ほど炒め、温かいご飯を加えてほぐしながら炒める。",1]]'''):
+              assert s.count(a)==n,(a,s.count(a),n)
+              s=s.replace(a,b)
+          p.write_bytes(s.encode('utf-8'))
+          PY
+          echo '219e7d54ead93c4f6f85e16eed29fd69c9358f9d4390c765781d37ecfb4fd11c  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 143: use warm rice by default and move cold rice guidance into tips"
+          git push origin HEAD:main
