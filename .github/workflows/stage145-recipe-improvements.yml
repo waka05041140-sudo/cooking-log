@@ -1,0 +1,57 @@
+name: Apply verified stage 145 recipe improvements
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage145-recipe-improvements.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply checked recipe patch
+        run: |
+          set -e
+          echo '09d596ef13b41439cbae2732367eb5406ccfb6b4ff822d147930ea74ac27cb43  index.html' | sha256sum -c -
+          cat > /tmp/stage145.py <<'PY'
+          from pathlib import Path
+          import json,sys
+          p=Path(sys.argv[1]);s=p.read_bytes().decode('utf-8'); enc=lambda x:json.dumps(x,ensure_ascii=False,separators=(',',':'))
+          def load(marker):
+           a=s.index(marker)+len(marker);o,n=json.JSONDecoder().raw_decode(s[a:]);assert s[a:a+n]==enc(o);return o,a,a+n
+          rows,rs,re=load('const catalog278Defs=');notes,ns,ne=load('const catalog293Notes=');assert re<ns
+          assert [rows[i][0] for i in (74,84,86,87,147)]==['春雨サラダ','エビチリ','さばの竜田揚げ','ポークチャップ','揚げ春巻き']
+          notes['74']={'0':{'pointMemo':'春雨の水気をしっかり切ると、たれが薄まりにくい。'},'1':{'pointMemo':'きゅうりの水気を拭き取っておくと、仕上がりが水っぽくなりにくい。'}}
+          rows[84][5]=rows[84][5].replace('★をもみ込み、長ねぎは根元を除いて洗い、にんにくは皮と根元を除き、しょうがは洗って汚れを除く。3つをみじん切りにする。◆を混ぜる。','★をもみ込む。|長ねぎ、にんにく、しょうがをみじん切りにする。◆を混ぜ合わせておく。')
+          assert len(rows[84][5].split('|'))==5
+          notes['84']={'0':{'pointMemo':'えびの水気をしっかり拭くと、下味が薄まらず、油はねも抑えられる。'},'3':{'pointMemo':'豆板醤を弱火で炒めると香りが立つ。辛さは豆板醤の量で調整する。'},'4':{'pointMemo':'えびは加熱しすぎると硬くなるので、ソースと手早く絡めるとプリッとした食感を保ちやすい。'}}
+          notes['86']={'1':{'pointMemo':'漬け汁を拭いてから片栗粉をまぶすと、衣がカリッと仕上がる。'},'2':{'warningMemo':'油量は鍋の大きさに合わせ、鍋の半分以下にする。'}}
+          notes['87']={'0':{'pointMemo':'筋切りをしておくと、焼いたときに肉が反り返りにくい。薄力粉は余分な粉を落とし、薄くまぶすとたれが絡みやすくなる。'},'1':{'warningMemo':'加熱時間は目安。厚い部分まで火が通っていなければ加熱を続ける。'},'2':{'pointMemo':'ケチャップを軽く煮ると酸味が和らぐ。'},'3':{'pointMemo':'火が通った肉は長く煮込まず、手早く絡めると硬くなりにくい。'}}
+          assert notes['147']['3'].pop('warningMemo')=='揚げ物中は離れない。'
+          for i in (74,84,86,87,147):
+           assert all(int(j)<len(rows[i][5].split('|')) for j in notes[str(i)])
+           rows[i][6]=''.join(v for _,a in sorted(notes[str(i)].items(),key=lambda kv:int(kv[0])) for k,v in a.items() if k in ('pointMemo','warningMemo') and v)
+          s=s[:ns]+enc(notes)+s[ne:];s=s[:rs]+enc(rows)+s[re:]
+          def replace(a,b,n=1):
+           global s
+           assert s.count(a)==n,(a,s.count(a),n);s=s.replace(a,b)
+          replace('"id":"catalog278_85","title":"エビチリ","step":4,','"id":"catalog278_85","title":"エビチリ","step":5,')
+          replace(" else {const s=steps[target[r.id]];s.pointMemo=[s.pointMemo,'厚切りの豚ロース肉を1枚100〜120g程度の目安で選ぶ。実際の重量が分かれば材料の単位をgにして入力する。'].filter(Boolean).join(' ');}"," else {const step=steps[target[r.id]]; if(!step) return r;}")
+          replace(',"pointMemo":"厚切りの豚ロース肉を1枚100〜120g程度の目安で選ぶ。実際の重量が分かれば材料の単位をgにして入力する。"','')
+          replace('油の量は鍋の半分以下にし、加熱中は離れない。','油の量は鍋の半分以下にする。',2)
+          replace('油量は鍋に応じて調整し、加熱中は離れない。','油量は鍋に応じて調整し、鍋の半分以下にする。')
+          assert '実際の重量が分かれば材料の単位をgにして入力する。' not in s
+          assert '揚げ物中は離れない。' not in s
+          assert 'トースターや揚げ物の加熱中はその場を離れず' in s
+          p.write_bytes(s.encode('utf-8'))
+          PY
+          python3 /tmp/stage145.py index.html
+          echo 'd80d66e378cbf5500e5e2b7ae27127118f9deb6d7f30bcd6f95b46612d28da1b  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 145: improve recipe step structure and remove UI advice from cooking tips"
+          git push origin HEAD:main
