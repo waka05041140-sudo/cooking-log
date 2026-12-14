@@ -1,0 +1,53 @@
+name: Apply verified stage 151 recipe notes
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage151-recipe-notes.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply locally checked recipe patch
+        run: |
+          set -e
+          echo '284902b23728a99aeb742a2bf38a4abf51912ea2a9db7bfe162f12ad37dc6c8b  index.html' | sha256sum -c -
+          cat > /tmp/stage151.py <<'PY'
+          from pathlib import Path
+          import sys,json,hashlib
+          p=Path(sys.argv[1]);s=p.read_bytes().decode('utf-8'); enc=lambda x:json.dumps(x,ensure_ascii=False,separators=(',',':'))
+          def load(marker):
+           a=s.index(marker)+len(marker);o,n=json.JSONDecoder().raw_decode(s[a:]);assert s[a:a+n]==enc(o);return o,a,a+n
+          rows,rs,re=load('const catalog278Defs=');notes,ns,ne=load('const catalog293Notes=');assert re<ns
+          assert [rows[i][0] for i in (142,143,145)]==['あさりの酒蒸し','さんまの塩焼き','棒棒鶏']
+          tip='砂抜きされていない市販のあさりは、約3％の塩水（水500mlに塩15g・分量外）に浸し、冷暗所で1〜2時間を目安に砂抜きする。'
+          notes['142']['0']['pointMemo']=tip
+          notes['142']['2'].pop('warningMemo')
+          notes['142']['2']['pointMemo']='あさりから塩気とうま味が出るので、蒸し汁を味見してから塩を足すか決める。'
+          notes['143'].pop('2');notes['143']['0']={'pointMemo':'塩を振って出てきた水分を拭き取ると、魚の臭みが和らぐ。'}
+          notes['145'].pop('2');notes['145']['0'].pop('warningMemo');notes['145']['0']['pointMemo']='湯を激しく沸騰させ続けると鶏肉が硬くなりやすい。小さな泡が出る程度でゆでるとしっとり仕上がりやすい。'
+          notes['191']['0']['pointMemo']=tip
+          notes['232'].pop('2');notes['351']['1']['pointMemo']='佃煮の塩気があるので塩は不要。';notes['367']['3']['pointMemo']='しいたけの戻し時間は別。';notes['206']['2'].pop('pointMemo');notes['206'].pop('2')
+          for i in (142,143,145,191,232,351,367,206):
+           r=rows[i];r[6]=''.join(v for _,a in sorted(notes[str(i)].items(),key=lambda kv:int(kv[0])) for k,v in a.items() if k in ('pointMemo','warningMemo') and v)
+          s=s[:ns]+enc(notes)+s[ne:];s=s[:rs]+enc(rows)+s[re:]
+          def rep(a,b,n):
+           global s
+           assert s.count(a)==n,(a,s.count(a),n);s=s.replace(a,b)
+          rep('清潔な皿','皿',6);rep('清潔なざる','ざる',1)
+          rep('しいたけの戻し時間は別。作り置きは冷蔵し早めに食べる。','しいたけの戻し時間は別。',1)
+          rep('トースターや揚げ物の加熱中はその場を離れず、機器の取扱説明書に従ってください。','トースターや揚げ物、魚焼きグリルの加熱中はその場を離れず、機器の取扱説明書に従ってください。グリルの受け皿や庫内の脂汚れは使用後に取り除いてください。作り置きは速やかに冷蔵し、早めに食べてください。',1)
+          for a in ('脂による煙や発火に注意する。','貝が開くだけでは加熱完了と判断しない。','作り置きは速やかに冷蔵し、たれは食べる直前に。','砂抜きが必要な場合は表示に従って冷暗所で行い、調理時間とは別に見込む。'):assert a not in s,a
+          p.write_bytes(s.encode('utf-8'))
+          PY
+          python3 /tmp/stage151.py index.html
+          echo '0a4c84aa09bded464f8652e60787970f56297fb4401b793e457326f959c4a36c  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 151: improve clam preparation and consolidate routine safety notes"
+          git push origin HEAD:main
