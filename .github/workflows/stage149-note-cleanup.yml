@@ -1,0 +1,35 @@
+name: Apply verified stage 149 recipe note cleanup
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage149-note-cleanup.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply locally validated wording patch
+        run: |
+          set -e
+          echo 'b84105fab5e5c58dc503cde5f9d0ba599a062c5629c9c68161cfc0e5883c337a  index.html' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('index.html')
+          s=p.read_bytes().decode('utf-8')
+          for a,b,n in json.loads(r'''[["魚は購入後も冷蔵する。","",2],["油はねに注意。\\n","",2],["魚の骨と油はねに注意。","",2],["豆腐の水分による油はねに注意し、濡れた器具を油に入れない。","豆腐はしっかり水切りし、濡れた器具を油に入れない。",2],["硬いかぼちゃを切る際と油はねに注意。","硬いかぼちゃは安定した面を下にして切る。",2],["油はねと加熱不足に注意し、衣の色だけで判断しない。","衣の色だけで判断せず、牡蠣の中心まで指定の加熱条件を満たす。",2],["水分による油はねに注意し、網に取る。","網に取る。",1],["油はねに注意し、網に上げる。","網に上げる。",1],["水気のある具は油はねに注意。","",1],["油は鍋の深さの半分以下とし、油はねに注意する。","油は鍋の深さの半分以下にする。",1],["油は鍋の深さの半分以下にし、水分による油はねに注意する。","油は鍋の深さの半分以下にする。",1],["水気をよく拭き、油はねに注意する。","",1],["水滴があると油がはねるので注意。 ","",2],["油はねに注意。","",10]]'''):
+              assert s.count(a)==n,(a,s.count(a),n)
+              s=s.replace(a,b)
+          assert '魚は購入後も冷蔵' not in s and '油はねに注意' not in s and '油はねと加熱不足' not in s
+          p.write_bytes(s.encode('utf-8'))
+          PY
+          echo 'c9688ceda4fe2604c536a6c785f2c8648045751b08e36ccefa87f08752bc96e9  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 149: remove generic fish refrigeration and oil splatter warnings"
+          git push origin HEAD:main
