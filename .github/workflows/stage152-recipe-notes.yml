@@ -1,0 +1,26 @@
+name: Apply verified stage 152 recipe notes
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage152-recipe-notes.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply exact locally validated patch
+        run: |
+          set -e
+          echo '0a4c84aa09bded464f8652e60787970f56297fb4401b793e457326f959c4a36c  index.html' | sha256sum -c -
+          printf '%s' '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' | base64 -d | gzip -d > /tmp/stage152.py
+          python3 /tmp/stage152.py index.html
+          echo '036c539bab2aec54d7e4d34928b449bf46e2c7c756283f0f8349fea0baabc8ed  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 152: refine notes across 31 recipes"
+          git push origin HEAD:main
