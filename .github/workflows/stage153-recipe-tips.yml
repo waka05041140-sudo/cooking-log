@@ -1,0 +1,39 @@
+name: Apply verified stage 153 recipe tips
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage153-recipe-tips.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply locally validated recipe patch
+        run: |
+          set -e
+          echo '036c539bab2aec54d7e4d34928b449bf46e2c7c756283f0f8349fea0baabc8ed  index.html' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('index.html'); s=p.read_bytes().decode('utf-8')
+          enc=lambda o:json.dumps(o,ensure_ascii=False,separators=(',',':'))
+          def load(marker):
+              a=s.index(marker)+len(marker);o,n=json.JSONDecoder().raw_decode(s[a:]);assert s[a:a+n]==enc(o);return o,a,a+n
+          rows,rs,re=load('const catalog278Defs=');notes,ns,ne=load('const catalog293Notes=');assert re<ns
+          for i,title,new in json.loads(r'''[[155,"わかめごはん",{"0":{"pointMemo":"わかめの水気をよく絞ると、ご飯がべたつきにくい。"},"1":{"pointMemo":"塩分のあるわかめを使う場合は、塩を控えめにする。"}}],[160,"鶏肉の味噌漬け焼き",{"2":{"pointMemo":"表面の味噌を軽く拭うと焦げ付きにくく、皮が香ばしく焼ける。"},"3":{"pointMemo":"味噌は焦げやすいので弱火で仕上げる。","warningMemo":"生肉に触れた漬けだれは加熱せずに再利用しない。"}}],[161,"豚肉の大葉巻き",{"1":{"pointMemo":"薄切り肉が小さければ重ねて巻く。"},"2":{"pointMemo":"巻き終わりから焼くとほどけにくい。"},"3":{"pointMemo":"たれを加えたら手早く絡めると、肉が硬くなりにくい。"}}],[162,"鮭のちゃんちゃん焼き",{"1":{"pointMemo":"塩鮭を使う場合は、下味の塩や味噌だれを控えめにする。"},"3":{"pointMemo":"ふたをして野菜から出る水分で蒸すと、鮭がふっくら仕上がる。"}}],[163,"いわしの蒲焼き",{"1":{"pointMemo":"身が崩れやすいので何度も返さず、焼き色が付いてから裏返す。"},"2":{"pointMemo":"たれを煮詰めすぎると味が濃くなりやすいので、照りが出たら火を止める。"}}],[165,"豆腐ハンバーグ",{"0":{"pointMemo":"豆腐を水切りすると肉だねがまとまりやすく、形が崩れにくい。"},"3":{"pointMemo":"焼いている途中でへらで押さえないと、ふんわりした食感が残りやすい。"}}],[166,"手羽先の甘辛焼き",{"0":{"pointMemo":"骨に沿って切り込みを入れると、厚い部分にも火が通りやすい。"},"1":{"warningMemo":"骨の近くや厚い部分まで十分に火を通す。"},"2":{"pointMemo":"余分な脂を拭くと、たれが絡みやすく味がぼやけにくい。"}}],[170,"なすの煮浸し",{"0":{"pointMemo":"皮に切り込みを入れると火が通りやすく、煮汁もなじみやすい。"},"3":{"pointMemo":"少し置くと味がなじむ。冷やしてもよい。"}}],[172,"じゃがいもと玉ねぎの味噌汁",{"0":{"warningMemo":"緑色が広いじゃがいもや苦味のあるものは使わない。","pointMemo":"じゃがいもの大きさをそろえると火の通りが均一になる。"},"2":{"pointMemo":"味噌を溶いた後は煮立たせすぎないと、香りが残りやすい。"}}],[180,"チキンカツ",{"1":{"pointMemo":"余分な粉を落としてから卵にくぐらせると衣がはがれにくい。"},"2":{"pointMemo":"一度に入れすぎると油温が下がり、衣がべたつきやすい。少量ずつ揚げる。"}}],[184,"シュウマイ",{"0":{"pointMemo":"玉ねぎに片栗粉をまぶしてから肉だねに混ぜると、出てくる水分を吸ってまとまりやすくなる。"},"2":{"pointMemo":"皮の上から軽く押さえ、底を平らにすると並べやすい。"},"3":{"warningMemo":"蒸し水がなくなりそうなら足す。"}}],[185,"鶏肉とカシューナッツの炒め物",{"1":{"pointMemo":"鶏肉に片栗粉をまぶすと、肉がしっとり仕上がり、たれも絡みやすい。"},"3":{"pointMemo":"無塩のローストナッツを最後に入れると食感が残る。"}}],[187,"かぼちゃのそぼろ煮",{"0":{"warningMemo":"硬いかぼちゃは安定した面を下にして切る。"},"2":{"pointMemo":"かぼちゃは煮ている間にかき混ぜすぎないと、形が崩れにくい。"},"3":{"pointMemo":"水溶き片栗粉は沈みやすいので、入れる直前に混ぜ直す。"}}],[192,"キャベツとベーコンのスープ",{"0":{"pointMemo":"キャベツの芯も薄切りにすると柔らかく煮えて、無駄なく使える。"},"2":{"pointMemo":"ベーコンとコンソメに塩気があるので、味見してから塩を加える。"}}],[193,"きのこの味噌汁",{"0":{"pointMemo":"きのこの汚れは軽く拭く。汚れが多ければ短時間で洗い、水気を切る。"},"2":{"pointMemo":"味噌を溶いた後は煮立たせすぎないと、香りが残りやすい。"}}],[194,"たけのこご飯",{"1":{"pointMemo":"調味料を先に入れてからだし汁を目盛まで注ぐと、全体の水分量が多くなりすぎない。"},"2":{"pointMemo":"具を米に混ぜ込まず上にのせて炊くと、炊きむらを防ぎやすい。"}}],[196,"鍋焼きうどん",{"3":{"pointMemo":"卵を入れてから弱火で煮ると、白身が散りにくい。"}}],[197,"ドライカレー",{"2":{"pointMemo":"カレー粉を先に炒めると香りが立つ。煮詰めて水分を飛ばすと、ご飯に絡みやすくなる。"}}],[198,"ビビンバ",{"1":{"pointMemo":"野菜の水気をよく切ると味がぼけない。"},"4":{"pointMemo":"コチュジャンは辛さに合わせて調整する。"}}],[200,"鶏むね肉の甘酢焼き",{"0":{"pointMemo":"繊維を断つ向きに切ると噛み切りやすく、厚みをそろえると火の通りも均一になる。"},"2":{"pointMemo":"たれは弱火で手早く絡めると、焦げ付きや加熱しすぎを防げる。"}}],[202,"いかのバター醤油焼き",{"0":{"pointMemo":"いかの水気を拭くと余分な水分が出にくく、香ばしく炒めやすい。"},"1":{"pointMemo":"長く炒めすぎると硬くなるので、火が通ったらすぐ仕上げる。"}}],[203,"ぶりの塩焼き",{"0":{"pointMemo":"出た水分を拭くと臭みが和らぐ。"},"2":{"pointMemo":"表面が焼けてから火を弱めると、焦がさず中まで加熱しやすい。"}}],[205,"鶏肉とじゃがいもの照り煮",{"0":{"pointMemo":"じゃがいもの大きさをそろえると、煮え方が均一になる。"},"3":{"pointMemo":"煮崩れを防ぐため、鍋を軽く揺すって煮汁を絡める。"}}]]'''):
+              assert rows[i][0]==title
+              assert all(int(j)<len(rows[i][5].split('|')) for j in new)
+              notes[str(i)]=new
+              rows[i][6]=''.join(v for _,a in sorted(new.items(),key=lambda kv:int(kv[0])) for k,v in a.items() if k in ('pointMemo','warningMemo') and v)
+          s=s[:ns]+enc(notes)+s[ne:];s=s[:rs]+enc(rows)+s[re:];p.write_bytes(s.encode('utf-8'))
+          PY
+          echo '08a4e6ad298d3ffb593f325e0c0d03c670bf5de65a8f22e5fbefcf5315e63b1e  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 153: refine cooking tips for 23 recipes"
+          git push origin HEAD:main
