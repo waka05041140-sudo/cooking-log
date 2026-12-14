@@ -1,0 +1,53 @@
+name: Apply verified stage 141 cooking tips
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage141-cooking-tips.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply checked recipe-specific tips
+        run: |
+          set -e
+          echo 'e33d37e639cbba1de556a6f359a20648ca79c0377d56d46bdaecf965cc4937a7  index.html' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('index.html')
+          s=p.read_bytes().decode('utf-8')
+          changes=json.loads(r'''[[13,"豚の生姜焼き",{"1":"肉を広げて焼くと焼き色が付きやすく、香ばしく仕上がる。","2":"たれを加えた後は手早く絡めると、薄切り肉が硬くなりにくい。"}],[26,"きのこのマリネ",{"1":"きのこを広げて炒め、水分を飛ばすと香ばしくなり、調味料の味も薄まりにくい。"}],[27,"豆腐とわかめの味噌汁",{"2":"味噌を溶いた後は煮立たせすぎないと、味噌の香りが残りやすい。"}],[31,"塩むすび",{"1":"強く握りすぎず、形がまとまる程度にすると、ふんわりした食感になる。"}],[37,"オムライス",{"1":"ケチャップを加えたら水分を飛ばすように炒めると、酸味がやわらぎ、ご飯もべたつきにくい。"}],[38,"フレンチトースト",{"0":"途中でパンを裏返して卵液を吸わせると、両面に味がなじみやすい。","1":"火が強いと表面だけ先に焦げやすいので、じっくり焼くと中までしっとり仕上がる。"}],[40,"ホットケーキ",{"0":"粉を加えた後に混ぜすぎると生地が粘り、ふんわり膨らみにくくなる。"}],[43,"ハンバーグ",{"1":"成形するときに空気を抜き、中央をへこませると、焼いたときに割れにくく厚みも均一になりやすい。","2":"焼いている途中でへらで押さえると肉汁が流れ出やすいので、押さえずに焼く。"}],[46,"焼き餃子",{"0":"キャベツの水気を絞ると肉だねが水っぽくなりにくく、皮も破れにくくなる。","3":"蒸し焼き後に水分を飛ばしてから油を回すと、底がパリッと仕上がる。"}],[49,"チキン南蛮",{"0":"玉ねぎの水気をよく絞ると、タルタルソースが水っぽくなりにくい。","3":"揚げたての鶏肉を甘酢にくぐらせると味がなじみやすい。衣の食感を残すなら長く浸しすぎない。"}],[53,"ひじきの煮物",{"1":"具材を先に油で炒めると、煮物にコクが出る。"}]]''')
+          enc=lambda x:json.dumps(x,ensure_ascii=False,separators=(',',':'))
+          def load(marker):
+              start=s.index(marker)+len(marker)
+              obj,n=json.JSONDecoder().raw_decode(s[start:])
+              return obj,start,start+n
+          rows,rs,re=load('const catalog278Defs=')
+          notes,ns,ne=load('const catalog293Notes=')
+          assert rs<re<ns<ne
+          assert s[rs:re]==enc(rows) and s[ns:ne]==enc(notes)
+          for i,title,updates in changes:
+              assert rows[i][0]==title
+              r=notes[str(i)]
+              for j,v in updates.items():
+                  assert int(j)<len(rows[i][5].split('|'))
+                  r.setdefault(j,{})['pointMemo']=v
+              for j in list(r):
+                  if r[j].get('pointMemo')=='':r[j].pop('pointMemo')
+                  if not r[j]:r.pop(j)
+              rows[i][6]=''.join(v for _,a in sorted(r.items(),key=lambda kv:int(kv[0])) for k,v in a.items() if k in ('pointMemo','warningMemo') and v)
+          s=s[:ns]+enc(notes)+s[ne:]
+          s=s[:rs]+enc(rows)+s[re:]
+          p.write_bytes(s.encode('utf-8'))
+          PY
+          echo '4aa00a4b291eaa1ade61ed8f04e7dca597ce6ac7ff76f45af04b1f797dbfac42  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 141: add recipe-specific flavor and texture tips"
+          git push origin HEAD:main
