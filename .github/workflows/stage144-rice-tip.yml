@@ -1,0 +1,33 @@
+name: Apply verified stage 144 rice tip placement
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage144-rice-tip.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          echo '219e7d54ead93c4f6f85e16eed29fd69c9358f9d4390c765781d37ecfb4fd11c  index.html' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('index.html')
+          s=p.read_bytes().decode('utf-8')
+          for a,b in json.loads(r'''[["\"61\":{\"0\":{\"pointMemo\":\"冷たいご飯を使う場合は、温めてほぐしておくと炒めたときにダマになりにくい。\"},\"1\":{\"pointMemo\":\"一度に炒めすぎるとフライパンの温度が下がり、べたつきやすい。1〜2人分ずつ炒めるとパラッと仕上がりやすい。\"}","\"61\":{\"1\":{\"pointMemo\":\"冷たいご飯を使う場合は、あらかじめ温めておくと、炒めたときにほぐれやすい。\\n一度に炒めすぎるとフライパンの温度が下がり、べたつきやすい。1〜2人分ずつ炒めるとパラッと仕上がりやすい。\"}"],["卵を溶く。\",\"imageId\":null,\"pointMemo\":\"冷たいご飯を使う場合は、温めてほぐしておくと炒めたときにダマになりにくい。\"","卵を溶く。\",\"imageId\":null"],["豚肉を戻し、長ねぎを加え、卵が固まるまで炒め合わせる。\",\"imageId\":null,\"pointMemo\":\"一度に炒めすぎるとフライパンの温度が下がり、べたつきやすい。1〜2人分ずつ炒めるとパラッと仕上がりやすい。\"","豚肉を戻し、長ねぎを加え、卵が固まるまで炒め合わせる。\",\"imageId\":null,\"pointMemo\":\"冷たいご飯を使う場合は、あらかじめ温めておくと、炒めたときにほぐれやすい。\\n一度に炒めすぎるとフライパンの温度が下がり、べたつきやすい。1〜2人分ずつ炒めるとパラッと仕上がりやすい。\""],["残りの油でウインナーと野菜を3分ほど炒め、温かいご飯を加えてほぐしながら炒める。\",\"imageId\":null}","残りの油でウインナーと野菜を3分ほど炒め、温かいご飯を加えてほぐしながら炒める。\",\"imageId\":null,\"pointMemo\":\"冷たいご飯を使う場合は、あらかじめ温めておくと、炒めたときにほぐれやすい。\"}"],["卵は溶く。\",\"imageId\":null,\"pointMemo\":\"冷たいご飯を使う場合は、温めてほぐしておくと炒めたときにダマになりにくい。\"","卵は溶く。\",\"imageId\":null"],["冷たいご飯を使う場合は、温めてほぐしておくと炒めたときにダマになりにくい。","冷たいご飯を使う場合は、あらかじめ温めておくと、炒めたときにほぐれやすい。"]]'''):
+              assert s.count(a)==1,(a,s.count(a))
+              s=s.replace(a,b)
+          p.write_bytes(s.encode('utf-8'))
+          PY
+          echo '09d596ef13b41439cbae2732367eb5406ccfb6b4ff822d147930ea74ac27cb43  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 144: place cold rice tips at the rice cooking step"
+          git push origin HEAD:main
