@@ -1,0 +1,26 @@
+name: Apply verified stage 150 recipe cleanup
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage150-recipe-cleanup.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply checked recipe patch
+        run: |
+          set -e
+          echo '51151f41b0cfa0198cb8349d55452cfd2ea6402c' | grep -Fx "$(git hash-object index.html)"
+          printf '%s' 'H4sIAAAAAAAAA8UYW1Pb2Pndv0KlM5E1uF4gbLKFqn3Z2YfONLsz++j1ZIR9IEptySOJAF0yg2RDINwJlwDJQoGCgWLIhk3ACeHHHCTZ/6LfdyTbsg2h1+nEEUfnfOe7X9WrqWkuIxmPUnIPJ6czqmZw38FryF/rQ3rksa4qoYyI22F4j0pa35NYe1zo1sVMVCNS8mHPkEH0sBBNkoSaJGGhmyNKQkxJ6Z6kxA12IYJosj+d0cODEaLo/Rp5KOkJWRa/kVI6iegkI2mSoWq6GOYj8K+LF4RQkvRyKVVKhtOS9meiCV0hThL1qKwkyWBlrzVFlMq6W40oIiP1x++/ffA1Y0UDpjRp4KHPmB6TuoBvSdcJygZvUqsSF0XgNqwK3Rox+jWFUyNSBPZDmjqgRzT4EZHxwSdURTe4hGRIKbWv4/5XX5NeXeSFbkUF8SMK/K6H/O3dBwiBoD5pjfxO0UP+SwwJxeR4rC3O9aoaJ3OywoXb796PtHe2wf92AViM8TQ7S7M71HpPs/vUgsU5aIqaq9ScdnMf4Qmv7upFafYVNfOlN2s0O4eQZoFmN2j2kGaXqLVNsx9pdrc8PcnHQ4ztGA+E+Lj4I9/Od/3IZ1RZMf5E0irYwJ2ZoOYRNWeotUCtcWrOurgwqTUJFNzFl9S8pOaU/ayIOyMW/zTC321EgpStXWoeuyYsFpyjLcRgws4ktSac4jtcoBB5mh2h2Z8ogJkH1HrOFrPUzAFme2zafr7pjr1BSEYdxAWcIIddXPJRvX9PzVc+bznAv3D14SUDq+Hhnz5lVo2BzPHYvbjI89HHwGx4MBZg2rPCIFohqKLoEynVj24uVAzH29O/fMEjEMJ6iDvb4rHOeHfwpVXkhxGy4wt7ZJIP1Y6+jIvBF4ilTEpKkDBfskDzx1dnR/ZllpqfqLlnT5v2+BjI4qmxPLKGqgCJIv8CsLu4Ud7ecBdBewVgCI7sVVgf2hM/o8JHTGaOaTxCpe1Qcx4sBVeoee6bWKh6TWcbH4/xHfgIqE7k3dFCaf+EMbJNzQ2wjH0yX34GFig4J6fAnYNsgi8ulA4unaVT36SAO6C0e/8JoqrT2qPjqAQMDriVL++CmwHCFd8ZaqK03yCKH03MvU5OmU4r7g5hZe6ByoBL542J+yfz6LhI6cDj2N48teeAg03QI3IMDDEBSu/e+sbrbuIgmlEzYX5A0hRZ6WN8CBW1tHtqKa+tlpdfeKRQP5V4tC+2kItTyA1TQZ//nwsR0kU91qXo8VZMo0wioVWPKaQr3s2ONP8I5cATDU5CiUeS0gc5MRYKV3NEAa2b/QBkmJmPS9sX9guz9Ne8u1OE046rYhHZBxZyB8y2Fc+J8LwQCeDxPcM8tpfGAAOqA/PXNnoz7o8xfzJR8sKbAGaz4K4X7MIExgQIbQET63CHuVvex97stw3U8wzcZx6Ru2uXHnJfEstyt4qlg+nP8H+tBqpy127YhXd28ciem8dQZbevLi4hwN0JhKqiqSAOSHUb4QaSN7DKjAVPd2L96vzttQp3jhfdmWfgW+7SCcvsk1Xle7x6uKvqAlM4Syf2+N9uY6FOdqxyjeJXpar3oybT3mpR5pcVu3oS3mQS8ObSwplzAjnm0Hmbd3KzmG/AzxY3WJ4+LO3tsgDdcAtnmJu3N66KoJFDYJwxdeAnpyoL+zSbpdkVJLWz7FdKVvwa6QQ0MzWKpRmwL0+icgIVk9XQ3M1XKyd5D9CrD01Q1DpgjcQyzb4F78Z+40aM10tuHjunK56DeKnJXQeffM5K9ny9Fdz9Iks/00Ey6F4AZeWY8fcbCDNLTdUyGXYTr1nYw3qilrqCEjejzAco/9voPfGZm+erldQrwcwDcjQ7Dlqk1glaGNNEo/i3IKhcGjFRzWDzZ9OsAG6wyvmp0jetBF3LaxnanZ+gMYDfjl2EfLkAtqjrspolqKfYyCYGytFas6Xt2WVQkXfJk+NmObFFnAAGxtjVgMAeplvvbVeo1l/9HM+sAT28FgGE5m1yXxPt5u6Nh6vX8u4FA0b/Gpqxoj1nYhJSK4SgPfoe2Tv1Ghez2sbB03k993l9BqxRj2nsn4FlnDm/5Jo455xZsPSC8/M5ZqKDS3dujGlqzx7NY7YEIvMWGt67iLLNY68Btag+xYXCLXJveIDIfY+M9s57gmyQ9AMpTaJSJkOUJPQTMLfxelpKpfhIFSzC/6Xjq/u/qb7DvNjdEvlvYfKmN03tH2z/sk0MazBz9mkkKRPF0IeHY3EhqqtpEh4Uf/+9ocFZeDCqAKHhYRAIYBOp/iTMCX75QITAl4/tzp0Ypg8c1VjJhI6vekFmWIQ7d37lo9WihmykmvFipoE27wWg/qyQHkJRFBnJP/DXF0Tw61mrNJLFIBgxwerMpwp+r2jhkTNa8BzbK5SBsa4Bld/Z8Nfah1VHlu4+wvBKrUu2yHme5E7gqOrlH5hlmKO8xp1NLNDl9S3mlxgfzv4GK0sFcC8I2dLB352XM876GVb2Ty8qNWWWZe6lqqv9X+jWVVsrZxfOvYJ6Y/Wq6xXqsoK/Ca0WRH9zlrVy1YgN5K1KYoA+xw/jlWYmvUmQ5cK9atKstP3HwZnRebVRXp2zx0Yxa1oWey5g48LSkr373M5vog6zH8Cz7fOP9ugcrMuHL8sXW6WRUUxmo9PuMswmU1cXM1dnkxV+ckAR+j7M8Gx0DRStJlMK8RCO51KkB4duf4zoCnFyLyfhjt7FZSB6jLAeTaj98FcSIhJ+q9Kr8zXcFUK/5jQYr54QjqQzxhCb9LlemaSSOqcqqSE20ZOEnCGc2vOYJAydC6eIBPAp0icbcloyKle97wLIgKLiNzQpYXTjkqGUdUCjJAnkD6SZABwKoJCSEOCcQgZSskK4hNSvkyTXM8QlSYoYeCRxOqQbGJtIKMg631KdUFu6Wn74QQHXrtuCTFGDDcyRNej6Tb72NQNMzUb/Yye/6hSXIQ04y6usXz5k32zWqp86dE5SklxjeWs8vrbzqwGFMtEBDfKX//VQj4Kw7OuhEPoHiy1Sb5YUAAA=' | base64 -d | gzip -d > /tmp/stage150.py
+          python3 /tmp/stage150.py index.html
+          echo '284902b23728a99aeb742a2bf38a4abf51912ea2a9db7bfe162f12ad37dc6c8b  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 150: move roux notes to ingredients and simplify hot pot instructions"
+          git push origin HEAD:main
