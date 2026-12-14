@@ -1,0 +1,26 @@
+name: Apply verified stage 142 recipe steps and tips
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage142-recipe-steps.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply exact locally checked recipe patch
+        run: |
+          set -e
+          echo '4aa00a4b291eaa1ade61ed8f04e7dca597ce6ac7ff76f45af04b1f797dbfac42  index.html' | sha256sum -c -
+          printf '%s' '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' | base64 -d | gzip -d > /tmp/stage142.py
+          python3 /tmp/stage142.py index.html
+          echo '95f93e698866ffdb1d2cafee9dbec7dd243f6ff76665d59d3895a8657846fc74  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 142: split cooking steps and improve recipe-specific tips"
+          git push origin HEAD:main
