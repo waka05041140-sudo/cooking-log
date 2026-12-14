@@ -1,0 +1,26 @@
+name: Apply checked stage 156 recipe tips
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage156-recipe-tips.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply locally validated patch
+        run: |
+          set -e
+          echo '72302bbdb89ffb1baeeb38bed8d1486d999c21246bc05c2fbe9159b0cd00b262  index.html' | sha256sum -c -
+          printf '%s' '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' | base64 -d | gzip -d > /tmp/stage156.py
+          python3 /tmp/stage156.py index.html
+          echo 'c992ea5b674b413187e3507fa9579cedd2ec4ca1deca02c1452f25740e0bd895  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 156: refine 22 recipes and clarify cooling time"
+          git push origin HEAD:main
