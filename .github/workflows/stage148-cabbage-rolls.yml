@@ -1,0 +1,34 @@
+name: Apply verified stage 148 cabbage roll instructions
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage148-cabbage-rolls.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply locally verified recipe patch
+        run: |
+          set -e
+          echo '41efad83753cbbacb04f1ffa55bfae050bc36a7955dfeba44a1dcfa8c024f269  index.html' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('index.html')
+          s=p.read_bytes().decode('utf-8')
+          for a,b,n in json.loads(r'''[["厚い芯を薄く削る。玉ねぎは","葉の裏側にある白く硬い芯の出っ張りを、包丁を寝かせて葉を切らないように薄く削る。玉ねぎは",1],["葉を破らないよう芯を薄く削る。","芯の出っ張りを削って厚みを減らすと、葉を折り曲げやすくなり、肉だねを包みやすい。削った芯は刻んで肉だねに混ぜてもよい。",2],["ふたをして30〜35分煮る。中心まで十分に火を通す。","ふたをして30〜35分煮る。中心まで十分に火を通し、ローリエを取り除く。",1],["キャベツの葉を破らないよう外し、熱湯で2〜3分ゆでて柔らかくし、太い芯を薄く削る。\",\"imageId\":null","キャベツの葉を破らないよう外し、熱湯で2〜3分ゆでて柔らかくする。水気を切り、葉の裏側にある白く硬い芯の出っ張りを、包丁を寝かせて葉を切らないように薄く削る。\",\"imageId\":null,\"pointMemo\":\"芯の出っ張りを削って厚みを減らすと、葉を折り曲げやすくなり、肉だねを包みやすい。削った芯は刻んで肉だねに混ぜてもよい。\"",1]]'''):
+              assert s.count(a)==n,(a,s.count(a),n)
+              s=s.replace(a,b)
+          p.write_bytes(s.encode('utf-8'))
+          PY
+          echo 'b84105fab5e5c58dc503cde5f9d0ba599a062c5629c9c68161cfc0e5883c337a  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 148: clarify cabbage rib preparation and remove bay leaf after simmering"
+          git push origin HEAD:main
