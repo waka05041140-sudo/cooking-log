@@ -56,9 +56,30 @@ jobs:
               dest.write_bytes(files[path])
           PY
           test "$(git hash-object index.html)" = '31428f2e7ddb4a43ec58bc7b401c5c399f3132fd'
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('index.html'); s=p.read_text(encoding='utf-8')
+          enc=lambda o:json.dumps(o,ensure_ascii=False,separators=(',',':'))
+          def update(marker,fn):
+           global s
+           a=s.index(marker)+len(marker);o,n=json.JSONDecoder().raw_decode(s[a:]);assert s[a:a+n]==enc(o);fn(o);s=s[:a]+enc(o)+s[a+n:]
+          entries=[(480,165,7,'ココナッツミルク'),(550,174,5,'ブリの塩焼き'),(555,175,2,'麻婆春雨')]
+          def approved(a):
+           assert len(a)==630
+           for n,sh,i,name in entries:
+            k=f'{sh}:{i}';assert not any(x['key']==k or x['id']==f'remake-{n}' for x in a)
+            a.append(dict(key=k,sheet=str(sh),index=i,name=name,path=f'./recipe-art/remake/{n}.webp',id=f'remake-{n}'))
+          def preferred(a):
+           for name,k in [('ぶりの塩焼き','174:5'),('ブリの塩焼き','174:5'),('麻婆春雨','175:2'),('ココナッツミルク','165:7')]:
+            assert name not in a;a[name]=k
+          update('const approved129 = ',approved);update('const remake128PreferredRaw=',preferred)
+          p.write_text(s,encoding='utf-8')
+          PY
+          echo '6bdabd0383f3ec27b8bf21cd9cb76c0f66c336c07b04066ce011753ef788b733  index.html' | sha256sum -c -
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- index.html recipe-art/remake/
           git rm -- recipe-art-stage157-01.zip recipe-art-stage157-02.zip
-          git commit -m "Stage 157: import 326 dish images and register reviewed artwork"
+          git commit -m "Stage 158: import 326 dish images with all artwork approved"
           git push origin HEAD:main
