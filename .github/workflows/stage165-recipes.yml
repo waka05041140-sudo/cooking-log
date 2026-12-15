@@ -1,0 +1,54 @@
+name: Apply checked stage 165 artwork-linked recipes
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage165-recipes.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply verified local patch
+        run: |
+          set -e
+          echo '2af3712bae8dc76c9f94d2db27c939f2dc3eeb695dd8a50a1e8acf5766e22308  index.html' | sha256sum -c -
+          cat > /tmp/stage165.py <<'PY'
+          from pathlib import Path
+          import json,sys
+          p=Path(sys.argv[1]);s=p.read_bytes().decode('utf-8');data=Path(sys.argv[2]).read_text().strip().splitlines();enc=lambda x:json.dumps(x,ensure_ascii=False,separators=(',',':'))
+          mark='app.catalog278SyncStage23(1092);';assert s.count(mark)==1
+          add=[];equip={};pref={}
+          for n,line in enumerate(data,1093):
+           key,title,category,cuisine,time,tools,ings,*steps=line.split('|');rid=f'catalog278_{n}';assert rid not in s;assert title not in pref;pref[title]=key
+           ingredients=[]
+           for ing in ings.split(';'):
+            a=ing.split('/');assert len(a) in (3,4),a;ingredients.append(dict(name=a[0],amount=a[1],unit=a[2],**({'group':a[3]} if len(a)>3 else {})))
+           st=[]
+           for step in steps:
+            a=step.split('~');assert len(a) in (1,2);st.append(dict(text=a[0],imageId=None,**({'pointMemo':a[1]} if len(a)>1 else {})))
+           add.append(dict(id=rid,title=title,dishCategory=category,cuisine=cuisine,servings=2,scene='夜',season='通年',time=f'{time}分',estimatedCost='',tags={},cookCount=0,cookCountLegacy=0,ingredients=ingredients,steps=st));equip[rid]=list(tools)
+          assert len(add)==14
+          m='const remake128PreferredRaw=';i=s.index(m)+len(m);o,z=json.JSONDecoder().raw_decode(s[i:]);assert s[i:i+z]==enc(o);assert all(k not in o or o[k]==v for k,v in pref.items()),[(k,o.get(k),v) for k,v in pref.items() if k in o and o[k]!=v];o.update(pref);s=s[:i]+enc(o)+s[i+z:]
+          patch='/* Stage165: reviewed artwork-linked original recipes with visual checks. */\n(()=>{const additions='+enc(add)+';const prev=app.catalog278Entries;app.catalog278Entries=function(...args){return prev.apply(this,args).concat(JSON.parse(JSON.stringify(additions)));};const map=app.catalogEquipmentMap44;const extra='+enc(equip)+';app.catalogEquipmentMap44=function(){return {...map.call(this),...JSON.parse(JSON.stringify(extra))};};})();\napp.catalog278SyncStage23(1106);'
+          s=s.replace(mark,patch);p.write_bytes(s.encode('utf-8'))
+          PY
+          printf '%s' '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' | base64 -d | gzip -d > /tmp/stage165.txt
+          python3 /tmp/stage165.py index.html /tmp/stage165.txt
+          echo 'bae59b3b409493dee26f7583ec2c0406db66527a96ce1a8ae56cedee6db10b65  index.html' | sha256sum -c -
+          mkdir -p development
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          rows=[x.split('|') for x in Path('/tmp/stage165.txt').read_text().strip().splitlines()]
+          progress=dict(stage=165,recipes=1106,images=865,linked_candidates=697,missing=409,unused=167,gemini_requested=32,gemini_new_requests_paused=True,added=[dict(key=r[0],title=r[1],id=f'catalog278_{n}') for n,r in enumerate(rows,1093)],reviewed_deferred=['1:11','21:0','21:3','21:8','21:13','21:14','31:3','33:5','33:13','39:4','110:6','117:7','120:3','124:6','134:4','136:4','140:7','151:4'],next_task='Review remaining unused artwork before requesting more images; match visible ingredients and cooking method, avoid duplicates. Full visual audit and device/cooking tests incomplete.')
+          Path('development/stage165-progress.json').write_text(json.dumps(progress,ensure_ascii=False,indent=2)+'\n')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html development/stage165-progress.json
+          git commit -m "Stage 165: add fourteen artwork-linked recipes and record review progress"
+          git push origin HEAD:main
