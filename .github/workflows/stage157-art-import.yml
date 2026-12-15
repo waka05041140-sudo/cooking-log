@@ -1,0 +1,64 @@
+name: Import verified stage 157 dish artwork
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - recipe-art-stage157-01.zip
+      - recipe-art-stage157-02.zip
+permissions:
+  contents: write
+concurrency:
+  group: stage157-art-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and import both archives
+        run: |
+          set -e
+          if [ ! -f recipe-art-stage157-01.zip ] || [ ! -f recipe-art-stage157-02.zip ]; then
+            echo "Both stage 157 archives are required."
+            exit 0
+          fi
+          test "$(git hash-object index.html)" = 'a5ba62d255208ba61b3e22befd869682701acc9c'
+          echo 'dc804190fa7dffd27afb860ab510c667d96051f17fed4e0d3412fb704a633034  recipe-art-stage157-01.zip' | sha256sum -c -
+          echo 'b621751a9b62c44ec974785f3b33317a2b32583884125af26f4bea81cd7c315a  recipe-art-stage157-02.zip' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile,json,hashlib
+          from collections import Counter
+          zips=[zipfile.ZipFile(f'recipe-art-stage157-{i:02d}.zip') for i in (1,2)]
+          files={}
+          for z in zips:
+              assert z.testzip() is None
+              for n in z.namelist():
+                  assert n not in files
+                  files[n]=z.read(n)
+          paths={f'recipe-art/remake/{i:03d}.webp' for i in range(233,559)}
+          assert set(files)==paths|{'index.html','stage157_manifest.json'}
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          assert sha(files['index.html'])=='c4e6e6c21c03dea288f3a571bb3158bde1f060d048cc3f56560b105bebd6ce6f'
+          rows=json.loads(files['stage157_manifest.json'])
+          assert len(rows)==326
+          assert {r['app_path'][2:] for r in rows}==paths
+          assert Counter(r['adoption_status'] for r in rows)=={'仮採用':323,'保留':3}
+          for r in rows:
+              path=r['app_path'][2:]
+              assert sha(files[path])==r['sha256']
+              assert not Path(path).exists()
+          for path in sorted(paths|{'index.html'}):
+              dest=Path(path)
+              dest.parent.mkdir(parents=True,exist_ok=True)
+              dest.write_bytes(files[path])
+          PY
+          test "$(git hash-object index.html)" = '31428f2e7ddb4a43ec58bc7b401c5c399f3132fd'
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html recipe-art/remake/
+          git rm -- recipe-art-stage157-01.zip recipe-art-stage157-02.zip
+          git commit -m "Stage 157: import 326 dish images and register reviewed artwork"
+          git push origin HEAD:main
