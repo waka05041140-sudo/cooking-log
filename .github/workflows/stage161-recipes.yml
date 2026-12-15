@@ -1,0 +1,40 @@
+name: Apply checked stage 161 artwork-linked recipes
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage161-recipes.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply locally verified recipe patch
+        run: |
+          set -e
+          echo '4e8db66d17a08a399bb33ce7b4efe086c2fff979eb646179913b2b3d7417a179  index.html' | sha256sum -c -
+          cat > /tmp/stage161.py <<'PY'
+          from pathlib import Path
+          import json,sys
+          p=Path(sys.argv[1]);s=p.read_bytes().decode('utf-8');data=json.loads(Path(sys.argv[2]).read_text());enc=lambda x:json.dumps(x,ensure_ascii=False,separators=(',',':'))
+          mark='app.catalog278SyncStage23(1052);';assert s.count(mark)==1
+          assert data[10][0]=='ほうれん草入り卵焼き';data[10][5]=['K','E']
+          add=[];equip={};pref={}
+          for n,(title,category,cuisine,time,key,tools,ings,steps) in enumerate(data,1053):
+           rid=f'catalog278_{n}';assert rid not in s;assert title not in pref
+           add.append(dict(id=rid,title=title,dishCategory=category,cuisine=cuisine,servings=2,scene='夜',season='通年',time=f'{time}分',estimatedCost='',tags={},cookCount=0,cookCountLegacy=0,ingredients=[dict(name=a[0],amount=a[1],unit=a[2],**({'group':a[3]} if len(a)>3 else {})) for a in ings],steps=[dict(text=a[0],imageId=None,**({'pointMemo':a[1]} if len(a)>1 else {})) for a in steps]));equip[rid]=tools;pref[title]=key
+          m='const remake128PreferredRaw=';i=s.index(m)+len(m);o,z=json.JSONDecoder().raw_decode(s[i:]);assert s[i:i+z]==enc(o);assert all(k not in o or o[k]==v for k,v in pref.items());o.update(pref);s=s[:i]+enc(o)+s[i+z:]
+          patch='/* Stage161: twelve new original recipes based on reviewed approved artwork. */\n(()=>{const additions='+enc(add)+';const prev=app.catalog278Entries;app.catalog278Entries=function(...args){return prev.apply(this,args).concat(JSON.parse(JSON.stringify(additions)));};const map=app.catalogEquipmentMap44;const extra='+enc(equip)+';app.catalogEquipmentMap44=function(){return {...map.call(this),...JSON.parse(JSON.stringify(extra))};};})();\napp.catalog278SyncStage23(1064);'
+          s=s.replace(mark,patch);p.write_bytes(s.encode('utf-8'))
+          PY
+          printf '%s' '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' | base64 -d | gzip -d > /tmp/stage161.json
+          python3 /tmp/stage161.py index.html /tmp/stage161.json
+          echo 'ef90877e0b79873dc73b9f4383916c0f0d91ea1e3c807e93c83adbd12c53e141  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Stage 161: add twelve recipes matching existing artwork"
+          git push origin HEAD:main
