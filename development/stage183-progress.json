@@ -1,0 +1,19 @@
+{
+  "stage": 183,
+  "base_stage": 182,
+  "recipes": 1254,
+  "linked_candidates": 855,
+  "missing": 399,
+  "images": 865,
+  "used_distinct_images": 856,
+  "unused": 9,
+  "gemini_new_requests_paused": true,
+  "gemini_requested": 32,
+  "gemini_confirmed_ids": 16,
+  "app_changed": true,
+  "index_sha256": "8f89a20285887556a841fbc4d33ddedd0939e6ca66c2caa938579ef756faebb2",
+  "browser_smoke_test_base": "Published stage182 Chrome page: catalog 1254, grouped 1251; shirasu bowl search, image, 2->4 servings (320g->640g rice, 100g->200g shirasu, 4->8 shiso, 1->2 nori, 2 tsp->4 tsp soy sauce), restored 2 servings, optional ginger note visible; all three held art recipes showed illustration unavailable; stage180 Hoba miso mushroom recipe search, image, equipment, ingredients, instructions visible. Initial catalog navigation had browser timeouts but completed.",
+  "improvement": "First 72 recipe tiles rendered initially instead of 1251 grouped tiles, auto append 72 near scroll end with explicit load-more fallback, search still covers all 1254, filters and grouped results preserved. Stale equipment count copy corrected. No recipe, image mapping, local user data or preference changes.",
+  "validation": "33 inline scripts parse; actual paintGrid function fixture: initial count, complete pagination, search last recipe, empty, filter, column, intersection observer and stale callbacks passed.",
+  "next_task": "Retest stage183 published page and initial card count, verify all remaining features on mobile; no new Gemini requests. Physical iPhone and cooking not verified."
+}
