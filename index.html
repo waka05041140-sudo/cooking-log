@@ -4400,7 +4400,18 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
       applyOfficialNutrition(code){const r=this.officialNutritionLibrary.find(x=>x[0]===code);if(!r||!document.getElementById('facts-code'))return false;if(!confirm('選択した食品の栄養値（100gあたり）で入力欄を置き換えます。食品の状態が一致していますか？\n'+r[1]))return false;const basis=document.getElementById('facts-basis');if(basis){basis.value='g';basis.dataset.prev='g';}for(const [i,k] of this.officialNutritionKeys.entries()){const el=document.getElementById('facts-'+k);if(el)el.value=this.officialNutritionNumber(r[2][i])??'';}document.getElementById('facts-code').value=code;document.getElementById('facts-source').value=this.officialNutritionSource+' 食品番号 '+code;document.getElementById('facts-state').value=r[1];document.getElementById('official-food-selected').textContent='選択済み（未保存）：'+r[1];return true;},
       normalizeProductCode(value){const code=String(value??'').normalize('NFKC').trim().replace(/[\s-]/g,'');if(!/^(?:[0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})$/.test(code))return '';const sum=[...code].reverse().reduce((n,d,i)=>n+Number(d)*(i%2?3:1),0);return sum%10===0?code.padStart(14,'0'):'';},
       productCodeInput(value){return /^[0-9\s-]+$/.test(String(value??'').normalize('NFKC').trim());},
-      productCodeFor(name){const exact=r=>this.ingredientCategoryKey(r.name)===this.ingredientCategoryKey(name);const own=(this.data.settings.foodFacts||[]).find(exact);const base=this.builtinFoodFacts.find(exact);return String(own?.productJAN??base?.productJAN??'');},
+      productCodeFor(name){
+        const ctx=this._ingredientRead187;
+        if(ctx?.ready){
+          if(!ctx.productCodes192){
+            const first=rows=>{const map=new Map();for(const r of rows){const key=this.ingredientCategoryKey(r.name);if(!map.has(key))map.set(key,r);}return map;};
+            ctx.productCodes192={own:first(this.data.settings.foodFacts||[]),base:first(this.builtinFoodFacts)};
+          }
+          const key=this.ingredientCategoryKey(name),own=ctx.productCodes192.own.get(key),base=ctx.productCodes192.base.get(key);
+          return String(own?.productJAN??base?.productJAN??'');
+        }
+        const exact=r=>this.ingredientCategoryKey(r.name)===this.ingredientCategoryKey(name);const own=(this.data.settings.foodFacts||[]).find(exact);const base=this.builtinFoodFacts.find(exact);return String(own?.productJAN??base?.productJAN??'');
+      },
       productCodeMatches(name,query){const code=this.normalizeProductCode(query);return !!code&&code===this.normalizeProductCode(this.productCodeFor(name));},
       productSearchMatches(name,query){if(this.productCodeInput(query))return this.productCodeMatches(name,query);const q=this.ingredientCategoryKey(query||'');return !q||this.uiMaterialAliases(name).some(n=>this.ingredientCategoryKey(n).includes(q));},
       productCodeMessage(query){if(!this.productCodeInput(query))return '該当する材料がありません';const raw=String(query).normalize('NFKC').replace(/[\s-]/g,'');if(![8,12,13,14].includes(raw.length))return 'バーコードの数字をすべて入力してください（8・12・13・14桁）';return this.normalizeProductCode(query)?'この商品コードは未登録です。商品名で検索するか、材料設定でコードを登録してください。':'バーコードの数字が正しいか確認してください。';},
@@ -15422,7 +15433,9 @@ Object.assign(app,{
         const custom=ctx?.ready?[...new Set([...(ctx.rawGroups.get(norm(name))||[]),...(ctx.rawGroups.get(key)||[])])].sort((a,b)=>a-b).flatMap(i=>ctx.groups[i]):(this.data.settings.ingredientAliases||[]).filter(g=>Array.isArray(g)&&g.some(n=>norm(n)===norm(name)||norm(n)===key)).flat();
         return [...new Set([name,canonical,...(Array.isArray(builtin?.[0])?builtin[0]:[]),...custom])];
       },
-      uiMaterialPicker(kind){
+      // Stage192: reuse the temporary lookup index across the entire material picker render.
+      uiMaterialPicker(kind){return this.withIngredientRead187(()=>this.uiMaterialPicker192(kind));},
+      uiMaterialPicker192(kind){
         const state=this.uiMaterialState(kind),e=v=>this.escapeHtml(String(v??'')),known=this.shopPickerRows122(kind),categories=kind==='shop'?this.shopCategoryChoices135():this.ingredientCategories122();
         const order=[...new Set([...categories,...known.map(k=>k.category)])];
         const current=kind==='invPlan'?(this._invPlanCat||''):state.cat;if(current&&!order.includes(current)){state.cat='';if(kind==='invPlan')this._invPlanCat='';}
