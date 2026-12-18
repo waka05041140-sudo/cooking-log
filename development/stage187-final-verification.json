@@ -1,0 +1,188 @@
+{
+  "stage": 187,
+  "status": "passed",
+  "done": [
+    {
+      "name": "startup",
+      "ms": 844,
+      "detail": {
+        "recipes": 24,
+        "inventory": 6,
+        "catalog": 1254
+      }
+    },
+    {
+      "name": "my_recipes_navigation",
+      "ms": 64,
+      "detail": {
+        "cards": 24,
+        "ingredientPickerDeferred": true
+      }
+    },
+    {
+      "name": "lazy_ingredient_filter",
+      "ms": 327,
+      "detail": {
+        "options": 1308,
+        "search": "レトルト麻婆豆腐の素",
+        "selectionAndDeselection": true,
+        "mountMs": 88,
+        "checkMs": 12,
+        "searchMs": 6,
+        "selectMs": 146,
+        "deselectMs": 73
+      }
+    },
+    {
+      "name": "open_catalog",
+      "ms": 15,
+      "detail": {
+        "count": "1254品",
+        "tiles": 72
+      }
+    },
+    {
+      "name": "equipment_filter",
+      "ms": 29,
+      "detail": {
+        "matched": 95
+      }
+    },
+    {
+      "name": "search_late_recipe",
+      "ms": 6,
+      "detail": {
+        "count": "1/1254品"
+      }
+    },
+    {
+      "name": "recipe_detail_and_servings",
+      "ms": 28,
+      "detail": {
+        "materials": 8,
+        "steps": 3,
+        "restoredServings": 2
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2335:2360:1218/134313.280901:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2335:2335:1218/134313.280910:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2335:2360:1218/134313.280969:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2335:2335:1218/134313.283696:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2335:2335:1218/134313.288219:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2335:2335:1218/134313.338070:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2335:2335:1218/134313.404803:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2335:2360:1218/134313.405457:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2335:2335:1218/134313.417341:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2335:2335:1218/134313.417381:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2335:2360:1218/134313.417397:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2335:2335:1218/134313.482017:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2335:2360:1218/134313.482137:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2335:2335:1218/134313.491616:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "base_stage": 186,
+  "index_sha256": "df48395b94329673b485f315fa1cc38806d5b8e6724847f66bb95e1c7c8263a2",
+  "viewport": "390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state",
+  "events": [
+    {
+      "stage": "start:startup"
+    },
+    {
+      "stage": "pass:startup",
+      "name": "startup",
+      "ms": 844,
+      "detail": {
+        "recipes": 24,
+        "inventory": 6,
+        "catalog": 1254
+      }
+    },
+    {
+      "stage": "start:my_recipes_navigation"
+    },
+    {
+      "stage": "pass:my_recipes_navigation",
+      "name": "my_recipes_navigation",
+      "ms": 64,
+      "detail": {
+        "cards": 24,
+        "ingredientPickerDeferred": true
+      }
+    },
+    {
+      "stage": "start:lazy_ingredient_filter"
+    },
+    {
+      "stage": "pass:lazy_ingredient_filter",
+      "name": "lazy_ingredient_filter",
+      "ms": 327,
+      "detail": {
+        "options": 1308,
+        "search": "レトルト麻婆豆腐の素",
+        "selectionAndDeselection": true,
+        "mountMs": 88,
+        "checkMs": 12,
+        "searchMs": 6,
+        "selectMs": 146,
+        "deselectMs": 73
+      }
+    },
+    {
+      "stage": "start:open_catalog"
+    },
+    {
+      "stage": "pass:open_catalog",
+      "name": "open_catalog",
+      "ms": 15,
+      "detail": {
+        "count": "1254品",
+        "tiles": 72
+      }
+    },
+    {
+      "stage": "start:equipment_filter"
+    },
+    {
+      "stage": "pass:equipment_filter",
+      "name": "equipment_filter",
+      "ms": 29,
+      "detail": {
+        "matched": 95
+      }
+    },
+    {
+      "stage": "start:search_late_recipe"
+    },
+    {
+      "stage": "pass:search_late_recipe",
+      "name": "search_late_recipe",
+      "ms": 6,
+      "detail": {
+        "count": "1/1254品"
+      }
+    },
+    {
+      "stage": "start:recipe_detail_and_servings"
+    },
+    {
+      "stage": "pass:recipe_detail_and_servings",
+      "name": "recipe_detail_and_servings",
+      "ms": 28,
+      "detail": {
+        "materials": 8,
+        "steps": 3,
+        "restoredServings": 2
+      }
+    }
+  ],
+  "recipes": 1254,
+  "linked_candidates": 855,
+  "missing": 399,
+  "images": 865,
+  "used_distinct_images": 856,
+  "unused": 9,
+  "gemini_new_requests_paused": true,
+  "gemini_requested": 32,
+  "gemini_confirmed_ids": 16,
+  "data_equivalence": "All inline scripts evaluated, matching recipes, food facts, official nutrition, equipment, settings and alias-test digests; embedded art unchanged. Exact grouped picker markup and known ingredients match with selection and overlapping custom aliases, category and unit edits.",
+  "improvement": "Temporary per-read indexes for ingredient alias precedence, preferred unit and category overrides, scoped memoization of normalization, builtin lookup, aliases and terms. No persistent alias cache; live changes reflected on the next read.",
+  "before_fixture": {
+    "picker_ms": 794,
+    "options": 769,
+    "sha256": "b0ded5e04680f8bdc9d6e3c337096df1dd8e1414be76cdd02245d8de3da1e0ea"
+  },
+  "after_fixture": {
+    "picker_ms": 173,
+    "options": 769,
+    "sha256": "b0ded5e04680f8bdc9d6e3c337096df1dd8e1414be76cdd02245d8de3da1e0ea"
+  },
+  "prior_chrome_filter_ms": 91070,
+  "benchmark_note": "Browser fixture includes open, check candidate count, actual search, selection and deselection; runner timing may vary. Physical iPhone untested."
+}

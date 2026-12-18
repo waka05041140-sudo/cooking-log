@@ -4300,7 +4300,12 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
         this._builtinIngredientIndex=lookup;
         return lookup;
       },
-      builtinIngredient(name) {
+      builtinIngredient(name){
+        const memo=this._ingredientRead187?.builtinRows;
+        if(memo?.has(name))return memo.get(name);
+        const result=this.builtinIngredient187(name);if(memo)memo.set(name,result);return result;
+      },
+      builtinIngredient187(name) {
         const index=this.builtinIngredientIndex();
         const raw=index.get(this.ingredientCategoryKey(name));
         const alias=index.get(this.ingredientCategoryKey(this.ingredientAliasKey(name)));
@@ -5127,15 +5132,45 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
         const raw=String(name||'').trim(),key=this.ingredientCategoryKey(raw);
         return this.builtinIngredientIndex().get(key)?.row[0][0]||key;
       },
+      // Stage187: temporary read-only index for bulk ingredient displays. No user data is cached between calls.
+      withIngredientRead187(fn){
+        if(this._ingredientRead187)return fn();
+        const groups=this.data.settings.ingredientAliases||[];
+        if(!Array.isArray(groups)||groups.some(g=>!Array.isArray(g)))return fn();
+        const ctx={norm:new Map(),byRaw:new Map(),byBase:new Map(),rawGroups:new Map(),groups,categories:new Map(),aliasKeys:new Map(),builtinRows:new Map(),preferred:null,overrides:null,ready:false};
+        this._ingredientRead187=ctx;
+        try{
+          groups.forEach((group,i)=>{
+            for(const name of group){
+              const raw=this.ingredientCategoryKey(name),base=this.ingredientBaseKey(name);
+              if(!ctx.byRaw.has(raw))ctx.byRaw.set(raw,group);
+              if(!ctx.byBase.has(base))ctx.byBase.set(base,group);
+              if(!ctx.rawGroups.has(raw))ctx.rawGroups.set(raw,new Set());
+              ctx.rawGroups.get(raw).add(i);
+            }
+          });
+          ctx.ready=true;
+          ctx.preferred=new Map();
+          for(const row of this.data.settings.ingredientPreferredUnits||[]){const key=this.ingredientAliasKey(row.name);if(!ctx.preferred.has(key))ctx.preferred.set(key,row);}
+          ctx.overrides=new Map();
+          for(const row of this.data.settings.ingredientCategoryOverrides||[]){const key=this.ingredientCategoryKey(this.ingredientAliasKey(row.name));if(!ctx.overrides.has(key))ctx.overrides.set(key,row);}
+          return fn();
+        }finally{delete this._ingredientRead187;}
+      },
       ingredientAliasGroup(name) {
         const raw=this.ingredientCategoryKey(name),base=this.ingredientBaseKey(name);
         if(!raw)return null;
+        const ctx=this._ingredientRead187;
+        if(ctx?.ready)return ctx.byRaw.get(raw)||ctx.byBase.get(base)||null;
         const groups=this.data.settings.ingredientAliases||[];
         return groups.find(g=>g.some(n=>this.ingredientCategoryKey(n)===raw))||groups.find(g=>g.some(n=>this.ingredientBaseKey(n)===base))||null;
       },
       ingredientAliasKey(name) {
-        const raw=String(name||'').trim(),group=this.ingredientAliasGroup(raw);
-        return group?group[0]:(this.builtinIngredientIndex().get(this.ingredientCategoryKey(raw))?.row[0][0]||raw);
+        const raw=String(name||'').trim(),memo=this._ingredientRead187?.aliasKeys;
+        if(memo?.has(raw))return memo.get(raw);
+        const group=this.ingredientAliasGroup(raw);
+        const key=group?group[0]:(this.builtinIngredientIndex().get(this.ingredientCategoryKey(raw))?.row[0][0]||raw);
+        if(memo)memo.set(raw,key);return key;
       },
       sameIngredient(a,b) { return this.ingredientCategoryKey(this.ingredientAliasKey(a))===this.ingredientCategoryKey(this.ingredientAliasKey(b)); },
       saveIngredientAliases() {
@@ -5149,7 +5184,11 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
       },
       removeIngredientAliases(i) {this.data.settings.ingredientAliases.splice(i,1);this.saveState(true);this.renderPreserveScroll();},
       ingredientCategoryKey(name) {
-        return String(name || '').normalize('NFKC').trim().toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0)-96));
+        const raw=String(name||''),memo=this._ingredientRead187?.norm;
+        if(memo?.has(raw))return memo.get(raw);
+        const result=raw.normalize('NFKC').trim().toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+        if(memo)memo.set(raw,result);
+        return result;
       },
       getDrumQuickNumbers() {
         const a=this.data.settings.drumQuickNumbers;
@@ -5185,10 +5224,15 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
         if(!this._ingredientCategoryIndexV39)this._ingredientCategoryIndexV39=new Map(Object.entries(map).map(([n,c])=>[this.ingredientCategoryKey(n),c]));
         return this._ingredientCategoryIndexV39.get(this.ingredientCategoryKey(this.ingredientAliasKey(name)))||this._ingredientCategoryIndexV39.get(this.ingredientCategoryKey(name))||this.commonFoodIndex168().get(this.ingredientCategoryKey(this.ingredientAliasKey(name)))?.[1]||'';
       },
-      guessShoppingCategory(name) {
+      guessShoppingCategory(name){
+        const memo=this._ingredientRead187?.categories;
+        if(memo?.has(name))return memo.get(name);
+        const result=this.guessShoppingCategory187(name);if(memo)memo.set(name,result);return result;
+      },
+      guessShoppingCategory187(name) {
         const cats=this.ingredientCategories122();
         const findCat=target=>cats.includes(target)?target:(cats.includes('その他')?'その他':cats[0]||'その他');
-        const override=(this.data.settings.ingredientCategoryOverrides||[]).find(r=>this.sameIngredient(r.name,name));
+        const index=this._ingredientRead187?.overrides;const override=index?index.get(this.ingredientCategoryKey(this.ingredientAliasKey(name))):(this.data.settings.ingredientCategoryOverrides||[]).find(r=>this.sameIngredient(r.name,name));
         if(override&&cats.includes(override.category))return override.category;
         const fixed=this.fixedIngredientCategory(name);if(fixed)return findCat(fixed);
         const n=this.ingredientCategoryKey(this.ingredientAliasKey(name));
@@ -5495,7 +5539,8 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
         settings.ingredientMaster=rows;settings.seasonings132Seeded=true;return true;
       },
       seedPickles131(settings){if(settings.pickles131Seeded===true)return false;const rows=settings.ingredientMaster||[];const keys=new Set(rows.map(x=>this.ingredientCategoryKey(x.name)));for(const name of ["たくあん", "浅漬け", "ぬか漬け", "キムチ", "しば漬け", "高菜漬け", "梅干し", "らっきょう漬け", "福神漬け", "紅しょうが", "ザーサイ", "昆布の佃煮", "のりの佃煮", "野沢菜漬け", "きゅうりの漬物", "白菜の漬物", "なすの漬物", "あさりの佃煮"] ){const k=this.ingredientCategoryKey(name);if(!keys.has(k)){rows.push({name,category:"漬物・佃煮",unit:"g",amount:"1"});keys.add(k);}}settings.ingredientMaster=rows;settings.pickles131Seeded=true;return true;},
-      getAllKnownIngredients() {
+      getAllKnownIngredients(){return this.withIngredientRead187(()=>this.getAllKnownIngredients187());},
+      getAllKnownIngredients187() {
         const map = new Map();
         const defUnit = this.data.settings.units[0] || 'g';
 
@@ -9119,13 +9164,14 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
       ingredientFilterCategory(name) {
         return this.guessShoppingCategory(name);
       },
-      renderGroupedIngredientFilter(kind,names,selected) {
+      renderGroupedIngredientFilter(kind,names,selected){return this.withIngredientRead187(()=>this.renderGroupedIngredientFilter187(kind,names,selected));},
+      renderGroupedIngredientFilter187(kind,names,selected) {
         const e=x=>this.escapeHtml(String(x??''));const state=(this._if38State ||= {})[kind] ||= {open:{},q:''};
         const all=[...new Set([...names,...this.getAllKnownIngredients().map(x=>x.name),...selected].filter(Boolean))];
         const groups=new Map();for(const n of all){const c=this.ingredientFilterCategory(n);if(!groups.has(c))groups.set(c,[]);groups.get(c).push(n);}
         const order=[...new Set([...this.ingredientCategories122(),...groups.keys()])];
         const icons={"野菜":"category_vegetables","果物":"category_fruit","魚類":"category_fish","肉類":"category_meat","加工品":"category_processed","レトルト・即席":"category_retort","卵・大豆製品":"category_egg_soy","乳製品":"category_dairy","飲料":"category_beverages","米・パン・麺類":"category_staples","粉類":"category_flour","乾物":"category_dried","調味料":"category_seasoning","製菓材料":"category_baking","冷凍・作り置き":"category_frozen","お菓子":"category_snacks","惣菜・弁当":"category_prepared","缶詰・瓶詰":"category_canned","漬物・佃煮":"category_pickles","日用雑貨":"category_household","調理器具・家電":"category_equipment","その他":"category_other"};
-        const match=n=>this.uiMaterialAliases(n).map(x=>this.ingredientCategoryKey(x)).join('|');const q=this.ingredientCategoryKey(state.q);
+        const terms=new Map(),match=n=>{if(!terms.has(n))terms.set(n,this.uiMaterialAliases(n).map(x=>this.ingredientCategoryKey(x)).join('|'));return terms.get(n);};const q=this.ingredientCategoryKey(state.q);
         const stock=new Set(this.data.inventory.filter(x=>Number(x.amount)>0).map(x=>this.ingredientAliasKey(x.name)));
         const sections=order.map(c=>{const items=(groups.get(c)||[]).sort((a,b)=>a.localeCompare(b,'ja'));if(!items.length)return '';const n=items.filter(x=>selected.includes(x)).length;const opened=!!q||state.open[c]===true||n>0;return `<details data-if38-group="${e(c)}" ${opened?'open':''} ${q&&!items.some(x=>match(x).includes(q))?'hidden':''}><summary onclick="app.rememberIngredientFilterGroup('${kind}',this.parentElement)">${icons[c]?`<span class=ui-pixel data-ui-pixel=${icons[c]} aria-hidden=true></span>`:''}${e(c==='冷凍・作り置き'?'冷凍':c)} <span class="if38-count">${items.length}品${n?'・'+n+'選択':''}</span></summary><div class="if38-chips">${items.map(x=>`<button type="button" class="if38-choice" data-if38-name="${e(x)}" data-if38-terms="${e(match(x))}" aria-pressed="${selected.includes(x)}" ${q&&!match(x).includes(q)?'hidden':''} onclick="app.${kind==='recipe'?'toggleFilterIngredient':'toggleMaterialSelect'}(this.dataset.if38Name)">${e(x)}${stock.has(this.ingredientAliasKey(x))?'<span class="if38-stock"> 在庫</span>':''}</button>`).join('')}</div></details>`;}).join('');
         return `<div class="ingredient-filter-v38" data-if38-kind="${kind}"><input type="search" placeholder="食材名・別名で検索" aria-label="食材名・別名で検索" value="${e(state.q)}" oninput="app.searchGroupedIngredientFilter('${kind}',this.value)"><div class="if38-caption">分類を開いて選択（${all.length}品）・選択中 ${selected.length}品</div>${sections}<p class="if38-caption" data-if38-empty ${!q||all.some(x=>match(x).includes(q))?'hidden':''}>該当する食材がありません</p></div>`;
@@ -15016,7 +15062,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
       filterRecipeIngredientChoices(q){document.querySelectorAll('[data-recipe-choice]').forEach(el=>el.hidden=!el.textContent.toLowerCase().includes(q.toLowerCase()));},
       addKnownRecipeIngredient(i){const k=this.getAllKnownIngredients()[i];if(!k)return;this._recipePickerOpen=true;this._draftRecipe.ingredients.push({name:k.name,amount:this.recipeVagueUnit157('',k.unit)||String(k.amount||1),unit:this.recipeVagueUnit157('',k.unit)?'':k.unit});this.renderRecipeFormModal();},
       removeMasterIngredient(i){const k=(this.data.settings.ingredientMaster||[])[i];if(!k||!confirm(k.name+' を材料候補から削除しますか？ レシピや在庫は削除しません。'))return;this.data.settings.ingredientMaster=this.data.settings.ingredientMaster.filter(x=>x.name!==k.name);this.saveState(true);this.renderPreserveScroll();},
-      masterUnit(name){const key=this.ingredientAliasKey(name);const r=(this.data.settings.ingredientPreferredUnits||[]).find(x=>this.ingredientAliasKey(x.name)===key);return r&&this.data.settings.units.includes(r.unit)?r.unit:(this.data.settings.units.includes(this.builtinIngredient(name)?.[1])?this.builtinIngredient(name)[1]:'');},
+      masterUnit(name){const key=this.ingredientAliasKey(name);const preferred=this._ingredientRead187?.preferred;const r=preferred?preferred.get(key):(this.data.settings.ingredientPreferredUnits||[]).find(x=>this.ingredientAliasKey(x.name)===key);return r&&this.data.settings.units.includes(r.unit)?r.unit:(this.data.settings.units.includes(this.builtinIngredient(name)?.[1])?this.builtinIngredient(name)[1]:'');},
       masterRows(){const m=new Map();for(const k of this.getAllKnownIngredients()){const name=this.ingredientAliasKey(k.name);if(!m.has(name))m.set(name,{...k,name,category:this.guessShoppingCategory(name),aliases:(this.data.settings.ingredientAliases||[]).find(g=>g[0]===name)||[name]});}return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name,'ja'));},
       openBuiltinConversions(){this._builtinReviewFilter='registered';this.openGenericModal(`<div class="p-4 flex justify-between border-b"><b>初期換算ルール（目安）</b><button onclick="app.closeGenericModal()">✕</button></div><div class="p-3 space-y-2"><input class="w-full border rounded-xl p-2" placeholder="材料名・別名で検索" oninput="app.drawBuiltinConversions(this.value)"><select class="w-full border rounded-xl p-2" onchange="app._builtinReviewFilter=this.value;app.drawBuiltinConversions(app._builtinQuery||'')"><option value="registered">重量換算登録済み</option><option value="pending">重量換算未登録・確認状況</option><option value="all">すべて</option></select></div><div id="builtin-conversions" class="overflow-y-auto min-h-0 flex-1 p-3"></div>`);this.drawBuiltinConversions('');},
       drawBuiltinConversions(q){
@@ -15370,7 +15416,11 @@ Object.assign(app,{
     const uiCategoryIcons = {"野菜":"category_vegetables","果物":"category_fruit","魚類":"category_fish","肉類":"category_meat","加工品":"category_processed","レトルト・即席":"category_retort","卵・大豆製品":"category_egg_soy","乳製品":"category_dairy","飲料":"category_beverages","米・パン・麺類":"category_staples","粉類":"category_flour","乾物":"category_dried","調味料":"category_seasoning","製菓材料":"category_baking","冷凍・作り置き":"category_frozen","お菓子":"category_snacks","惣菜・弁当":"category_prepared","缶詰・瓶詰":"category_canned","漬物・佃煮":"category_pickles","日用雑貨":"category_household","調理器具・家電":"category_equipment","その他":"category_other"};
     Object.assign(app, {
       uiMaterialState(kind){this._uiMaterialState ||= {};return this._uiMaterialState[kind] ||= {cat:'',q:'',catalog166:'general'};},
-      uiMaterialAliases(name){const canonical=this.ingredientAliasKey(name),norm=n=>this.ingredientCategoryKey(n),key=norm(canonical),builtin=this.builtinIngredient(name),custom=(this.data.settings.ingredientAliases||[]).filter(g=>Array.isArray(g)&&g.some(n=>norm(n)===norm(name)||norm(n)===key)).flat();return [...new Set([name,canonical,...(Array.isArray(builtin?.[0])?builtin[0]:[]),...custom])];},
+      uiMaterialAliases(name){
+        const canonical=this.ingredientAliasKey(name),norm=n=>this.ingredientCategoryKey(n),key=norm(canonical),builtin=this.builtinIngredient(name),ctx=this._ingredientRead187;
+        const custom=ctx?.ready?[...new Set([...(ctx.rawGroups.get(norm(name))||[]),...(ctx.rawGroups.get(key)||[])])].sort((a,b)=>a-b).flatMap(i=>ctx.groups[i]):(this.data.settings.ingredientAliases||[]).filter(g=>Array.isArray(g)&&g.some(n=>norm(n)===norm(name)||norm(n)===key)).flat();
+        return [...new Set([name,canonical,...(Array.isArray(builtin?.[0])?builtin[0]:[]),...custom])];
+      },
       uiMaterialPicker(kind){
         const state=this.uiMaterialState(kind),e=v=>this.escapeHtml(String(v??'')),known=this.shopPickerRows122(kind),categories=kind==='shop'?this.shopCategoryChoices135():this.ingredientCategories122();
         const order=[...new Set([...categories,...known.map(k=>k.category)])];
