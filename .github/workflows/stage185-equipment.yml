@@ -1,0 +1,126 @@
+name: Apply stage 185 equipment filter performance
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage185-equipment.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare all equipment rankings and preserve recipe data
+        run: |
+          set -e
+          cp index.html /tmp/stage184-base.html
+          cat >/tmp/stage185-patch.py <<'PYTHON'
+          from pathlib import Path
+          import hashlib,sys
+          p=Path(sys.argv[1])
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='34e151e9edebceaab64bfdbf7f908210fd7306d7da8f9367378c3ca260d29226'
+          s=p.read_text(encoding='utf-8')
+          old="      panRule69(recipe){\n        const codes=this.catalogEquipmentMap44()[recipe?.id];if(!Array.isArray(codes))return null;"
+          new="""      // Stage185: cache only immutable built-in equipment codes, never owned equipment or user settings.
+                // Refresh if a later stage replaces the map provider. Return a fresh array for every caller.
+                catalogEquipmentCodes185(id){
+                  const provider=this.catalogEquipmentMap44;
+                  if(!this._equipment185Index||this._equipment185Provider!==provider){
+                    this._equipment185Index=provider.call(this);this._equipment185Provider=provider;
+                  }
+                  const map=this._equipment185Index;
+                  return Object.prototype.hasOwnProperty.call(map,id)?map[id].slice():null;
+                },
+                panRule69(recipe){
+                  const codes=this.catalogEquipmentCodes185(recipe?.id);if(!Array.isArray(codes))return null;"""
+          assert s.count(old)==1;s=s.replace(old,new)
+          old="""        const map=this.catalogEquipmentMap44(),id=recipe?.id;
+                  if(!Object.prototype.hasOwnProperty.call(map,id))return {status:'unknown',requirements:[],missing:[]};
+                  const rules=this.catalogEquipmentRules44();
+                  const requirements=map[id].map(code=>"""
+          new="""        const codes=this.catalogEquipmentCodes185(recipe?.id);
+                  if(codes===null)return {status:'unknown',requirements:[],missing:[]};
+                  const rules=this.catalogEquipmentRules44();
+                  const requirements=codes.map(code=>"""
+          assert s.count(old)==1;s=s.replace(old,new)
+          old="if(!Object.prototype.hasOwnProperty.call(this.catalogEquipmentMap44(),rec?.id))return '';"
+          new="if(this.catalogEquipmentCodes185(rec?.id)===null)return '';"
+          assert s.count(old)==1;s=s.replace(old,new)
+          p.write_text(s,encoding='utf-8')
+          print(hashlib.sha256(p.read_bytes()).hexdigest())
+          PYTHON
+          cat >/tmp/stage185-test.cjs <<'JAVASCRIPT'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').slice(-5).join('\n'));process.exit(1)}
+          }
+
+          const result=vm.runInContext(`(()=>{
+           const rows=app.catalog278Entries(), owned=[{type:'片手鍋',quantity:1},{type:'フライパン',quantity:2},{type:'電子レンジ',quantity:1},{type:'オーブン',quantity:1}];
+           const start=performance.now();const results=rows.map(r=>app.catalogEquipmentStatus44(r,owned));return {ms:Math.round(performance.now()-start),results};
+          })()`,ctx);
+          console.log('EQUIPMENT_MS',result.ms,'HASH',crypto.createHash('sha256').update(JSON.stringify(result.results)).digest('hex'),result.results.length);
+          const equivalent=vm.runInContext(`(()=>{
+           const rows=app.catalog278Entries(), publicMap=app.catalogEquipmentMap44();
+           // Additional fixture cases use the already materialized map in the baseline to avoid rerunning 40s per case.
+           // The unmodified provider was exercised over all 1,254 recipes above.
+           const provider=app.catalogEquipmentMap44;
+           app.catalogEquipmentMap44=()=>publicMap;
+           const scenarios=[[],[{type:'フライパン',quantity:1}],[{type:'フライパン',quantity:2},{type:'深型フライパン',quantity:1},{type:'せいろ',quantity:1},{type:'片手鍋',quantity:1},{type:'電子レンジ',quantity:1}]];
+           const compare=scenarios.map(owned=>rows.map(r=>app.catalogEquipmentStatus44(r,owned)));
+           const pan=rows.map(r=>app.panRule69(r));
+           const unknown=app.catalogEquipmentStatus44({id:'my-custom-recipe'},[]),unknownPan=app.panRule69({id:'my-custom-recipe'});
+           if(unknown.status!=='unknown'||unknownPan!==null)throw Error('unknown equipment behavior');
+           // User equipment remains a live setting, not part of the static lookup cache.
+           app.data.settings.ownedEquipment43=[];
+           const target=rows.find(r=>publicMap[r.id]?.includes('P'));
+           const without=app.catalogEquipmentStatus44(target);
+           app.data.settings.ownedEquipment43=[{type:'フライパン',quantity:10},{type:'深型フライパン',quantity:10}];
+           const withPan=app.catalogEquipmentStatus44(target);
+           if(app.catalogEquipmentCodes185){
+             const sample=app.catalogEquipmentCodes185(target.id),original=JSON.stringify(sample);sample.push('FAKE');
+             if(JSON.stringify(app.catalogEquipmentCodes185(target.id))!==original)throw Error('equipment code copy independence');
+             app.catalogEquipmentMap44=()=>({...publicMap,temporary:[]});
+             if(app.catalogEquipmentStatus44({id:'temporary'},[]).status!=='match')throw Error('provider invalidation');
+           }
+           app.catalogEquipmentMap44=provider;
+           return {compare,pan,unknown,unknownPan,without,withPan,recipes:rows,publicMap};
+          })()`,ctx);
+          console.log('EQUIVALENCE_HASH',crypto.createHash('sha256').update(JSON.stringify(equivalent)).digest('hex'));
+          JAVASCRIPT
+          python3 /tmp/stage185-patch.py index.html
+          echo '3598aa26976f3ba2dd7a0ba970ff27b792813b6eb5af049128381d861fa46e68  index.html' | sha256sum -c -
+          node /tmp/stage185-test.cjs /tmp/stage184-base.html > /tmp/stage185-before.log
+          node /tmp/stage185-test.cjs index.html > /tmp/stage185-after.log
+          cat /tmp/stage185-before.log /tmp/stage185-after.log
+          diff -u <(sed -n 's/^EQUIPMENT_MS [0-9]* HASH /HASH /p; /^EQUIVALENCE_HASH /p' /tmp/stage185-before.log) <(sed -n 's/^EQUIPMENT_MS [0-9]* HASH /HASH /p; /^EQUIVALENCE_HASH /p' /tmp/stage185-after.log)
+          python3 - <<'PYTHON'
+          import re,json,hashlib
+          from pathlib import Path
+          base=Path('/tmp/stage184-base.html').read_text()
+          new=Path('index.html').read_text()
+          art=lambda s:re.findall(r'data:[^;,\s]+;base64,[A-Za-z0-9+/=]+',s)
+          assert art(base)==art(new)
+          assert len(re.findall(r'<script\b[^>]*>',new))==33
+          def results(path):
+              text=Path(path).read_text()
+              m=re.search(r'^EQUIPMENT_MS (\d+) HASH ([a-f0-9]{64}) (\d+)$',text,re.M); assert m and int(m[3])==1254
+              return dict(equipment_ms=int(m[1]),equipment_results_sha256=m[2],equivalence_sha256=re.search(r'^EQUIVALENCE_HASH ([a-f0-9]{64})$',text,re.M)[1])
+          progress=dict(stage=185,base_stage=184,recipes=1254,linked_candidates=855,missing=399,images=865,used_distinct_images=856,unused=9,gemini_new_requests_paused=True,gemini_requested=32,gemini_confirmed_ids=16,app_changed=True,index_sha256=hashlib.sha256(Path('index.html').read_bytes()).hexdigest(),browser_stage184='Confirmed live stage184 HTML contains new startup method and page ready complete; category screen rendered. First recipe-list navigation hit repeated browser protocol timeouts, including snapshot and layout. Exact browser cause unconfirmed, end-to-end smoke test not completed.',improvement='Cache the static built-in equipment requirements map by provider identity. Return independent arrays; use live owned equipment and preserve per-recipe matches and quantity allocation. Apply to pan requirements, status, and my-recipe equipment rendering.',validation='All 33 inline scripts executed in DOM fixture; compare results across 1,254 recipes using one unmodified and three additional equipment scenarios, pan rules, unknown recipe, immediate ownership changes, cache copy safety and provider replacement. Catalog content and public equipment map digests identical, embedded artwork identical.',benchmark_environment='Node VM, simulated DOM and equipment fixtures; not actual device load time.',before=results('/tmp/stage185-before.log'),after=results('/tmp/stage185-after.log'),next_task='Retest public app on a responsive browser and physical iPhone; test recipe detail, search, equipment filter and other everyday workflows. No new Gemini requests. Do not infer browser timeouts were solely caused by the equipment map.')
+          Path('development/stage185-progress.json').write_text(json.dumps(progress,ensure_ascii=False,indent=2)+'\n')
+          PYTHON
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html development/stage185-progress.json
+          git commit -m "Stage 185: cache static equipment requirements and verify all recipe matches"
+          git push origin HEAD:main
