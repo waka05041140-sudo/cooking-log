@@ -1,0 +1,239 @@
+name: Stage 188 shopping inventory and meal plan browser regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage188-shopping-integration.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test isolated mobile browser and retain app unchanged
+        run: |
+          set -e
+          cat >/tmp/stage188-browser.py <<'PYTHON'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected='df48395b94329673b485f315fa1cc38806d5b8e6724847f66bb95e1c7c8263a2'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage188-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async (stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=12000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const visible=el=>!!(el&&el.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+           const textButton=(text,root=document)=>[...root.querySelectorAll('button')].find(b=>visible(b)&&b.textContent.trim()===text);
+           const record=async (name,fn)=>{await post('start:'+name);const t=performance.now();const detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           try{
+            let recipe, today, purchasedId, firstPlan, secondPlan;
+            const action=(needle,root=document)=>{const b=[...root.querySelectorAll('button')].find(x=>visible(x)&&(x.getAttribute('onclick')||'').includes(needle));assert(b,'Visible button: '+needle);return b;};
+            const num=x=>Number(x);
+            const equal=(actual,expected,desc)=>assert(actual===expected,desc+': '+JSON.stringify({actual,expected}));
+            const get=(rows,name)=>rows.find(x=>x.name===name);
+            const stock=(name,unit)=>app.getInventoryStockForIngredient(name,unit,true).amount;
+            const draft=(name)=>get(app._addShopDraft.rows,name);
+            const suggestion=name=>num(app.shoppingDraftSuggestion(draft(name)).amount);
+            const inc=()=>{const b=[...document.querySelectorAll('button[aria-label="人数を1増やす"]')].find(visible);assert(b,'servings increment');b.click();};
+            const confirmDrum=async amount=>{
+              await wait(()=>visible(document.querySelector('#drum-direct-num')),'quantity picker');
+              await sleep(150);
+              const f=document.querySelector('#drum-direct-num');f.value=String(amount);f.dispatchEvent(new Event('input',{bubbles:true}));
+              action('app.confirmDrumPicker').click();
+              await wait(()=>!visible(document.querySelector('#drum-direct-num')),'quantity picker closed');
+            };
+            const stockSnapshot=()=>JSON.stringify(app.data.inventory);
+            const savePlan=async n=>{
+              app.openRecipeDetailModal(recipe.id,null,n);
+              action('app.openMealPlan(').click();
+              equal(num(app._calendarDraft.servings),n,'inherited serving count');
+              equal(num(get(app._calendarDraft.adjustedIngredients,'鶏もも肉').amount),100*n,'scaled plan chicken');
+            };
+            await record('startup_and_fixture',async()=>{
+              await wait(()=>typeof app!=='undefined'&&app._storageReady===true&&document.querySelector('#main-container')?.textContent.includes('レシピを追加'),'initial screen',30000);
+              equal(app.catalog278Entries().length,1254,'catalog unchanged');
+              today=app.localDay();
+              const dt=new Date(today+'T12:00:00');dt.setDate(dt.getDate()-1);const yesterday=app.localDay(dt);
+              // Use an isolated recipe and lot fixture; no user's storage is read or touched.
+              recipe={...JSON.parse(JSON.stringify(app.catalog278Entries()[0])),id:'stage188_fixture_recipe',title:'第188段階テスト料理',servings:2,dishCategory:'主菜',ingredients:[{name:'鶏もも肉',amount:'200',unit:'g'},{name:'卵',amount:'2',unit:'個'}],tags:[],mainImageId:null,personRatings:{},estimatedCost:0};
+              app.data.recipes=[recipe];app.data.shoppingList=[];app.data.settings.mealPlans=[];app.data.settings.purchaseRecords=[];
+              app.data.settings.shoppingPreferredUnits=[{name:'鶏もも肉',unit:'g'},{name:'卵',unit:'個'},{name:'玉ねぎ',unit:'個'}];
+              app.data.inventory=[
+                {id:'valid-chicken',name:'鶏もも肉',amount:100,unit:'g',purchaseDate:today},
+                {id:'expired-chicken',name:'鶏もも肉',amount:300,unit:'g',expiry:'2000-01-01'},
+                {id:'eggs',name:'卵',amount:4,unit:'個'},
+                {id:'onions',name:'玉ねぎ',amount:0,unit:'個'}
+              ];
+              equal(stock('鶏もも肉','g'),100,'exclude expired lot');
+              return {catalog:1254,fixtureRecipe:recipe.title,usableChickenGrams:100,expiredChickenGrams:300,eggCount:4};
+            });
+            await record('recipe_servings_and_shortage',async()=>{
+              app.openRecipeDetailModal(recipe.id,null,2);
+              await wait(()=>visible(document.querySelector('#detail115-servings')?.closest('.srv18-control')),'recipe detail');
+              inc();inc();equal(num(document.querySelector('#detail115-servings').value),4,'detail servings');
+              action('app.openAddRecipeToShoppingModal(').click();
+              equal(app._addShopDraft.servings,4,'shopping inherits 4 servings');
+              equal(suggestion('鶏もも肉'),300,'400g less 100g usable');
+              equal(suggestion('卵'),0,'eggs fully stocked');
+              action('app.setShoppingDraftFull107(true)').click();
+              equal(suggestion('鶏もも肉'),400,'full quantity chicken');
+              equal(suggestion('卵'),4,'full quantity egg');
+              action('app.setShoppingDraftFull107(false)').click();
+              equal(suggestion('鶏もも肉'),300,'restore shortage mode');
+              const j=app._addShopDraft.rows.indexOf(draft('鶏もも肉'));
+              action('app.editShoppingDraftQty('+j+')').click();await confirmDrum(320);
+              equal(num(draft('鶏もも肉').amount),320,'manual quantity');
+              equal(draft('鶏もも肉').manual,true,'manual flag');
+              action('app.resetShoppingDraftQty('+j+')').click();
+              equal(suggestion('鶏もも肉'),300,'automatic quantity restored');
+              equal(app.data.shoppingList.length,0,'no addition before confirmation');
+              equal(stock('鶏もも肉','g'),100,'no stock deduction from draft');
+              action('app.commitAddRecipeToShopping()').click();
+              await wait(()=>app.data.shoppingList.length===1&&!app._shoppingDraftSaving,'shopping confirmed');
+              const item=app.data.shoppingList[0];equal(item.name,'鶏もも肉','only shortage listed');equal(num(item.amount),300,'listed shortage');
+              equal(stock('鶏もも肉','g'),100,'shopping list does not change inventory');
+              return {servings:4,neededChickenGrams:400,shortageGrams:300,eggsAdded:0,manual320ThenReset300:true,confirmedShoppingRows:1};
+            });
+            await record('checkout_inventory_and_purchase_record',async()=>{
+              const old=stockSnapshot();
+              const item=app.data.shoppingList[0];purchasedId=item.id;
+              document.querySelector('button[data-tab="shopping"]').click();
+              await wait(()=>app.activeTab==='shopping','shopping tab');
+              const checkbox=await wait(()=>[...document.querySelectorAll('input[type="checkbox"]')].find(x=>visible(x)&&(x.getAttribute('onchange')||'').includes(item.id)),'shopping item checkbox');
+              checkbox.click();equal(item.checked,true,'purchase checked');
+              equal(stockSnapshot(),old,'check does not affect inventory');
+              action('app.confirmPurchasedToInventory()').click();
+              equal(app._pendingInventoryConfirmItems.length,1,'checkout confirmation item');
+              equal(num(app._pendingInventoryConfirmItems[0].amount),300,'checkout amount');
+              action('app.commitPurchasedToInventory()').click();
+              await wait(()=>app.data.shoppingList.length===0&&!app._inventoryCommitBusy,'purchase committed');
+              equal(stock('鶏もも肉','g'),400,'available stock after purchase');
+              equal(app.data.inventory.filter(x=>x.id==='inv_checkout_'+purchasedId).length,1,'one purchased lot');
+              equal(app.purchaseRecords().filter(x=>x.id==='purchase_checkout_'+purchasedId).length,1,'one purchase record');
+              await app.commitPurchasedToInventory();
+              equal(app.data.inventory.filter(x=>x.id==='inv_checkout_'+purchasedId).length,1,'repeat commit cannot duplicate lot');
+              equal(app.purchaseRecords().filter(x=>x.id==='purchase_checkout_'+purchasedId).length,1,'repeat commit cannot duplicate purchase');
+              return {checkedBeforeStockUpdate:true,stockBeforeGrams:100,stockAfterGrams:400,shoppingRows:0,purchaseRecords:1,noDuplicate:true};
+            });
+            await record('meal_plan_scaled_and_adjusted',async()=>{
+              const original=stockSnapshot();
+              await savePlan(4);
+              const j=app._calendarDraft.adjustedIngredients.indexOf(get(app._calendarDraft.adjustedIngredients,'鶏もも肉'));
+              action('app.editCalendarAdjustedIngredientQty('+j+')').click();await confirmDrum(350);
+              equal(num(get(app._calendarDraft.adjustedIngredients,'鶏もも肉').amount),350,'adjusted plan ingredient');
+              const diff=app.computeArrangementsFromRecipeDiff(recipe.id,app._calendarDraft.adjustedIngredients,4);
+              assert(diff.some(x=>x.name==='鶏もも肉'&&x.type==='decrease'&&num(x.amount)===50),'400 to 350 decreases 50g: '+JSON.stringify(diff));
+              // The isolated fixture answers the app's native confirmation explicitly.
+              const oldConfirm=window.confirm;window.confirm=()=>false;
+              try{action('app.saveCalendarRecord()').click();}finally{window.confirm=oldConfirm;}
+              await wait(()=>app.getMealPlans().length===1,'first plan saved');
+              firstPlan=app.getMealPlans()[0];equal(num(firstPlan.servings),4,'saved serving count');equal(num(get(firstPlan.adjustedIngredients,'鶏もも肉').amount),350,'saved adjusted amount');
+              equal(stockSnapshot(),original,'planning does not deduct stock');
+              equal(num(get(recipe.ingredients,'鶏もも肉').amount),200,'original recipe unchanged');
+              return {originalTwoServingsGrams:200,scaledFourServingsGrams:400,adjustedGrams:350,decreaseGrams:50,planCount:1,stockUnchanged:true};
+            });
+            await record('reserved_stock_and_shortage_picker',async()=>{
+              const original=stockSnapshot();
+              await savePlan(2);
+              const oldConfirm=window.confirm;window.confirm=()=>false;
+              try{action('app.saveCalendarRecord()').click();}finally{window.confirm=oldConfirm;}
+              await wait(()=>app.getMealPlans().length===2,'second plan saved');
+              secondPlan=app.getMealPlans()[1];
+              const coverage=app.planShoppingCoverage();
+              const row=(p,name)=>coverage.find(x=>x.planId===p.id&&x.name===name);
+              equal(row(firstPlan,'鶏もも肉').left,0,'first plan covered');
+              equal(row(secondPlan,'鶏もも肉').left,150,'remaining 50g allocated to second plan');
+              equal(row(secondPlan,'卵').left,2,'eggs cannot be double allocated');
+              equal(stockSnapshot(),original,'reservation does not consume stock');
+              document.querySelector('button[data-tab="shopping"]').click();
+              await wait(()=>app.activeTab==='shopping','shopping tab');
+              action('app.openStockShortagePicker()').click();
+              const rows=app._addShopDraft.rows;
+              equal(rows[0].name,'玉ねぎ','zero stock comes first');
+              equal(rows[0].section,'在庫切れ','first section');
+              equal(get(rows,'鶏もも肉').selected,true,'shortage chicken preselected');
+              equal(num(get(rows,'鶏もも肉').amount),150,'shortage picker chicken');
+              equal(num(get(rows,'卵').amount),2,'shortage picker eggs');
+              action('app.commitAddRecipeToShopping()').click();
+              await wait(()=>app.data.shoppingList.length===2&&!app._shoppingDraftSaving,'plan shortages added');
+              equal(num(get(app.data.shoppingList,'鶏もも肉').amount),150,'plan shopping quantity chicken');
+              equal(num(get(app.data.shoppingList,'卵').amount),2,'plan shopping quantity eggs');
+              assert(app.data.shoppingList.every(x=>x.planId===secondPlan.id),'purchases associated with second plan');
+              assert(app.planShoppingCoverage().every(x=>x.left===0),'all plan shortages covered by stock and pending shopping');
+              equal(stockSnapshot(),original,'pending shopping does not consume stock');
+              return {plans:2,zeroStockFirst:'玉ねぎ',reservedChickenGrams:350,secondPlanChickenShortage:150,secondPlanEggShortage:2,plannedShoppingRows:2,remainingShortage:0,stockUnchanged:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage188.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage188-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage188.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=188;out['base_stage']=187;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage188-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          PYTHON
+          python3 /tmp/stage188-browser.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git diff --exit-code -- index.html
+          git add development/stage188-final-verification.json
+          git commit -m "Stage 188: record shopping, stock and meal plan integration test"
+          git push origin HEAD:main
+          python3 -c 'import json,sys;r=json.load(open("development/stage188-final-verification.json"));sys.exit(0 if r["status"]=="passed" and not r["errors"] else 1)'
