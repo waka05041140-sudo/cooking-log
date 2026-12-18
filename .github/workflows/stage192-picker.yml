@@ -1,0 +1,595 @@
+name: Stage 192 material picker index and browser performance regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage192-picker.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare exact picker markup and real browser interactions
+        run: |
+          set -e
+          cp index.html /tmp/stage191-base.html
+          cat >/tmp/stage192-patch.py <<'STAGE192_EOF'
+          import hashlib,sys,re
+          from pathlib import Path
+          p=Path(sys.argv[1]);raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='910bb116b502007f8ed76c612294b20518b0f767e43fee4365100558679d909d'
+          s=raw.decode()
+          def replace(old,new):
+           global s
+           assert s.count(old)==1,(old[:100],s.count(old))
+           s=s.replace(old,new)
+          replace("""      uiMaterialPicker(kind){
+                  const state=this.uiMaterialState(kind)""","""      // Stage192: reuse the temporary lookup index across the entire material picker render.
+                uiMaterialPicker(kind){return this.withIngredientRead187(()=>this.uiMaterialPicker192(kind));},
+                uiMaterialPicker192(kind){
+                  const state=this.uiMaterialState(kind)""")
+          replace("""      productCodeFor(name){const exact=r=>this.ingredientCategoryKey(r.name)===this.ingredientCategoryKey(name);const own=(this.data.settings.foodFacts||[]).find(exact);const base=this.builtinFoodFacts.find(exact);return String(own?.productJAN??base?.productJAN??'');},""","""      productCodeFor(name){
+                  const ctx=this._ingredientRead187;
+                  if(ctx?.ready){
+                    if(!ctx.productCodes192){
+                      const first=rows=>{const map=new Map();for(const r of rows){const key=this.ingredientCategoryKey(r.name);if(!map.has(key))map.set(key,r);}return map;};
+                      ctx.productCodes192={own:first(this.data.settings.foodFacts||[]),base:first(this.builtinFoodFacts)};
+                    }
+                    const key=this.ingredientCategoryKey(name),own=ctx.productCodes192.own.get(key),base=ctx.productCodes192.base.get(key);
+                    return String(own?.productJAN??base?.productJAN??'');
+                  }
+                  const exact=r=>this.ingredientCategoryKey(r.name)===this.ingredientCategoryKey(name);const own=(this.data.settings.foodFacts||[]).find(exact);const base=this.builtinFoodFacts.find(exact);return String(own?.productJAN??base?.productJAN??'');
+                },""")
+          art=lambda t:re.findall(r'data:[^;,\s]+;base64,[A-Za-z0-9+/=]+',t)
+          assert art(raw.decode())==art(s)
+          p.write_bytes(s.encode());print(hashlib.sha256(p.read_bytes()).hexdigest())
+          STAGE192_EOF
+          cat >/tmp/stage192-before-browser.py <<'STAGE192_EOF'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected='910bb116b502007f8ed76c612294b20518b0f767e43fee4365100558679d909d'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage192-before-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async (stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=12000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const visible=el=>!!(el&&el.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+           const textButton=(text,root=document)=>[...root.querySelectorAll('button')].find(b=>visible(b)&&b.textContent.trim()===text);
+           const record=async (name,fn)=>{await post('start:'+name);const t=performance.now();const detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           try{
+            let recipe, today, plan, logId, directId;
+            const action=(needle,root=document)=>{const b=[...root.querySelectorAll('button')].find(x=>visible(x)&&(x.getAttribute('onclick')||'').includes(needle));assert(b,'Visible button: '+needle);return b;};
+            const num=x=>Number(x);
+            const equal=(actual,expected,desc)=>assert(actual===expected,desc+': '+JSON.stringify({actual,expected}));
+            const get=(rows,name)=>rows.find(x=>x.name===name);
+            const lot=id=>app.data.inventory.find(x=>x.id===id);
+            const amount=id=>num(lot(id)?.amount);
+            const checkLots=(early,late,egg)=>{equal(amount('early'),early,'early lot');equal(amount('late'),late,'late lot');equal(amount('eggs'),egg,'egg lot');equal(amount('expired'),200,'expired lot unchanged');};
+            const snapshot=()=>JSON.stringify(app.data.inventory);
+            const dialog=()=>document.querySelector('[data-meal-stock-dialog]');
+            const dlg=async()=>await wait(dialog,'stock confirmation dialog');
+            const press=async(name)=>{const d=await dlg();const b=d.querySelector('[data-action="'+name+'"]');assert(b,'stock action '+name);b.click();return b;};
+            const log=id=>app.data.calendarLogs.find(x=>x.id===id);
+            const ledger=(id,lotId)=>num(log(id).stockLedger.find(x=>x.id===lotId)?.amount||0);
+            const stored=()=>JSON.parse(app.readWorkspace85());
+            const verifySaved=()=>{const s=stored();equal(JSON.stringify(s.inventory),JSON.stringify(app.data.inventory),'persisted inventory');equal(JSON.stringify(s.calendarLogs),JSON.stringify(app.data.calendarLogs),'persisted calendar');equal(JSON.stringify(s.settings.mealPlans),JSON.stringify(app.getMealPlans()),'persisted plans');};
+            const confirmDrum=async amount=>{
+              await wait(()=>visible(document.querySelector('#drum-direct-num')),'quantity picker');
+              await sleep(150);
+              const f=document.querySelector('#drum-direct-num');f.value=String(amount);f.dispatchEvent(new Event('input',{bubbles:true}));
+              action('app.confirmDrumPicker').click();
+              await wait(()=>!visible(document.querySelector('#drum-direct-num')),'quantity picker closed');
+            };
+            const editAmount=async(name,n)=>{
+              const index=app._calendarDraft.adjustedIngredients.findIndex(x=>x.name===name);
+              assert(index>=0,'ingredient exists '+name);
+              action('app.editCalendarAdjustedIngredientQty('+index+')').click();await confirmDrum(n);
+              equal(num(app._calendarDraft.adjustedIngredients[index].amount),n,'edited '+name);
+            };
+            const calendar=()=>{document.querySelector('button[data-tab="calendar"]').click();app.selectedDate=today;app.renderPreserveScroll();};
+            const edit=id=>{calendar();action("app.openEditCalendarLogModal('"+id+"')").click();};
+            const save=()=>action('app.saveCalendarRecord()').click();
+            const dismissLeftover=()=>action('app.finishLeftoverAfterCook()').click();
+            const askDelete=async id=>{calendar();action("app.deleteCalendarLog('"+id+"')").click();const b=document.querySelector('#confirm-ok-btn');assert(visible(b),'delete confirmation');b.click();await dlg();};
+            await record('startup_and_plan_fixture',async()=>{
+              await wait(()=>typeof app!=='undefined'&&app._storageReady===true&&document.querySelector('#main-container')?.textContent.includes('レシピを追加'),'initial screen',30000);
+              equal(app.catalog278Entries().length,1254,'catalog unchanged');
+              today=app.localDay();const later=new Date(today+'T12:00:00');later.setDate(later.getDate()+5);
+              recipe={...JSON.parse(JSON.stringify(app.catalog278Entries()[0])),id:'stage192-before_fixture_recipe',title:'第189段階テスト料理',servings:2,dishCategory:'主菜',ingredients:[{name:'鶏もも肉',amount:'200',unit:'g'},{name:'卵',amount:'2',unit:'個'}],tags:[],mainImageId:null,personRatings:{},estimatedCost:0};
+              app.data.recipes=[recipe];app.data.shoppingList=[];app.data.calendarLogs=[];app.data.settings.mealPlans=[];app.data.settings.leftovers=[];app.data.settings.purchaseRecords=[];app.data.settings.planConfig={...app.planConfig(),mode:'manual'};
+              app.data.inventory=[
+                {id:'early',name:'鶏もも肉',amount:150,unit:'g',purchaseDate:today,expiry:today},
+                {id:'late',name:'鶏もも肉',amount:350,unit:'g',purchaseDate:today,expiry:app.localDay(later)},
+                {id:'expired',name:'鶏もも肉',amount:200,unit:'g',expiry:'2000-01-01'},
+                {id:'eggs',name:'卵',amount:3,unit:'個'}
+              ];
+              app.openRecipeDetailModal(recipe.id,null,2);action('app.openMealPlan(').click();
+              const oldConfirm=window.confirm;window.confirm=()=>false;try{save();}finally{window.confirm=oldConfirm;}
+              await wait(()=>app.getMealPlans().length===1,'plan saved');plan=app.getMealPlans()[0];
+              await app.mergeIntoShoppingList('卵',app.guessShoppingCategory('卵'),'1','個',today,plan.id);
+              app.saveState(true);calendar();verifySaved();checkLots(150,350,3);
+              return {recipeCount:1254,plannedServings:2,earlyGrams:150,laterGrams:350,expiredGrams:200,eggs:3};
+            });
+            await record('cancel_and_reject_overdraw',async()=>{
+              const original=snapshot();
+              action("app.completeMealPlan('"+plan.id+"')").click();save();
+              const d=await dlg();
+              assert(d.textContent.includes('期限経過で候補から外した在庫'),'expired lot warning');
+              equal(d.querySelectorAll('[data-amount]').length,3,'only usable lots offered');
+              equal(num(d.querySelector('[data-amount="0"]').value),150,'earliest lot allocated first');
+              equal(num(d.querySelector('[data-amount="1"]').value),50,'remaining chicken allocation');
+              equal(num(d.querySelector('[data-amount="2"]').value),2,'egg allocation');
+              await press('cancel');equal(snapshot(),original,'cancel did not consume stock');equal(app.data.calendarLogs.length,0,'cancel did not create record');equal(app.getMealPlans().length,1,'cancel preserved plan');
+              save();const d2=await dlg();d2.querySelector('[data-qty="0"]').click();await confirmDrum(151);
+              await press('apply');assert(dialog(),'overdraw rejected, confirmation stays open');
+              equal(snapshot(),original,'overdraw did not consume stock');equal(app.data.calendarLogs.length,0,'overdraw did not create record');
+              d2.querySelector('[data-qty="0"]').click();await confirmDrum(150);
+              return {cancelKeptInventory:true,expiredExcluded:true,overdraw151Rejected:true,planStillExists:true,firstAllocation:150,secondAllocation:50};
+            });
+            await record('complete_plan_and_persist',async()=>{
+              const apply=await press('apply');
+              await wait(()=>app.data.calendarLogs.length===1&&!app._mealStockCommit118,'cooking record saved');
+              logId=app.data.calendarLogs[0].id;checkLots(0,300,1);
+              equal(ledger(logId,'early'),150,'ledger earliest');equal(ledger(logId,'late'),50,'ledger latest');equal(ledger(logId,'eggs'),2,'ledger eggs');
+              equal(app.getMealPlans().length,0,'completed plan removed');equal(app.data.shoppingList.length,1,'unbought list preserved');equal(app.data.shoppingList[0].planId,null,'completed plan link removed');
+              apply.click();equal(app.data.calendarLogs.length,1,'repeated confirmation cannot duplicate');checkLots(0,300,1);
+              dismissLeftover();verifySaved();
+              return {remainingChickenGrams:300,remainingEggs:1,ledgerChickenGrams:200,ledgerEggs:2,planRemoved:true,unboughtRowPreserved:true,duplicatePrevented:true,persisted:true};
+            });
+            await record('edit_without_quantity_change',async()=>{
+              const prior=snapshot();edit(logId);
+              const memo=[...document.querySelectorAll('#calendar-record-scroll textarea')].find(visible);assert(memo,'memo input');
+              memo.value='テストメモ';memo.dispatchEvent(new Event('input',{bubbles:true}));save();
+              const d=await dlg();equal(d.querySelectorAll('[data-amount]').length,0,'unchanged recipe does not deduct twice');
+              await press('apply');await wait(()=>!app._mealStockCommit118&&!dialog(),'memo edit saved');
+              equal(snapshot(),prior,'inventory unchanged by memo edit');equal(log(logId).memo,'テストメモ','memo persisted');equal(app.data.calendarLogs.length,1,'same record');verifySaved();
+              return {stockUnchanged:true,recordCount:1,memoPersisted:true};
+            });
+            await record('edit_increase_and_short_stock',async()=>{
+              edit(logId);await editAmount('鶏もも肉',300);await editAmount('卵',4);save();
+              const d=await dlg();const vals=[...d.querySelectorAll('[data-amount]')].map(x=>num(x.value));
+              assert(vals.includes(100)&&vals.includes(1),'only increase using available lots: '+JSON.stringify(vals));
+              await press('apply');checkLots(0,200,0);
+              equal(ledger(logId,'early'),150,'retains early ledger');equal(ledger(logId,'late'),150,'adds only 100g');equal(ledger(logId,'eggs'),3,'cannot consume four from three');
+              equal(num(get(log(logId).adjustedIngredients,'卵').amount),4,'record actual four eggs separately from stock deduction');verifySaved();
+              return {additionalChickenGrams:100,additionalEggs:1,recordedEggs:4,actualDeductedEggs:3,remainingEggs:0,noNegativeStock:true};
+            });
+            await record('edit_decrease_and_restore_difference',async()=>{
+              edit(logId);await editAmount('鶏もも肉',100);await editAmount('卵',1);save();
+              const d=await dlg();const vals=[...d.querySelectorAll('[data-amount]')].map(x=>num(x.value));
+              assert(vals.includes(50)&&vals.includes(150)&&vals.includes(2),'returns only ledger difference '+JSON.stringify(vals));
+              await press('apply');checkLots(50,350,2);
+              equal(ledger(logId,'early'),100,'100g still used');equal(ledger(logId,'late'),0,'late ledger restored');equal(ledger(logId,'eggs'),1,'one egg still used');verifySaved();
+              return {returnedChickenGrams:200,returnedEggs:2,remainingChickenGrams:400,remainingEggs:2,ledgerChickenGrams:100,ledgerEggs:1};
+            });
+            await record('delete_and_restore_actual_ledger',async()=>{
+              await askDelete(logId);await press('cancel');assert(log(logId),'cancel delete retains record');checkLots(50,350,2);
+              await askDelete(logId);const btn=await press('apply');await wait(()=>app.data.calendarLogs.length===0,'record deleted');
+              checkLots(150,350,3);btn.click();checkLots(150,350,3);
+              verifySaved();
+              return {deleted:true,restoredChickenGrams:100,restoredEggs:1,originalUsableStockRestored:true,expiredUnchanged:true,repeatedRestorePrevented:true};
+            });
+            await record('direct_recipe_skip_and_edit_delta',async()=>{
+              const before=snapshot();app.openRecipeDetailModal(recipe.id,null,2);action('app.openCookedModal(').click();action('app.commitCookedRecord()').click();
+              await press('skip');await wait(()=>app.data.calendarLogs.length===1,'direct cooking saved');directId=app.data.calendarLogs[0].id;
+              equal(snapshot(),before,'skip does not consume stock');equal(log(directId).stockLedger.length,0,'no invented ledger');dismissLeftover();
+              edit(directId);await editAmount('鶏もも肉',300);save();const d=await dlg();const sum=[...d.querySelectorAll('[data-amount]')].reduce((a,b)=>a+num(b.value),0);equal(sum,100,'only increased amount, not previously skipped 200g');
+              await press('apply');checkLots(50,350,3);equal(ledger(directId,'early'),100,'only new deduction recorded');
+              await askDelete(directId);await press('skip');await wait(()=>app.data.calendarLogs.length===0,'deleted without restoring');
+              checkLots(50,350,3);verifySaved();
+              return {skippedOriginalDeduction:true,editOnlyAdditionalGrams:100,deleteWithoutRestore:true,stockPreservedByChoice:true,persisted:true};
+            });
+            await record('material_picker_search_and_live_code',async()=>{
+              const codeOf=body=>{const v=String(body);let sum=0;for(let i=v.length-1,j=0;i>=0;i--,j++)sum+=Number(v[i])*(j%2===0?3:1);return v+String((10-sum%10)%10);};
+              const code1=codeOf('490123456789'),code2=codeOf('490123456788');
+              const facts=app.data.settings.foodFacts||=[];facts.unshift({name:'鶏もも肉',productJAN:code1});
+              app.openRecipeDetailModal(recipe.id,null,2);const start=performance.now();action('app.openCookedModal(').click();const openMs=Math.round(performance.now()-start);
+              const root=()=>document.querySelector('#ui-picker-cooked');
+              const opts=()=>[...root().querySelectorAll('[data-ui-terms]')];
+              assert(root(),'material picker exists');const count=opts().length;equal(count,app.getAllKnownIngredients().length,'all known materials rendered');
+              const details=root().closest('details');if(!details.open)details.querySelector('summary').click();
+              const search=q=>{const input=root().querySelector('input');input.value=q;input.dispatchEvent(new Event('input',{bubbles:true}));};
+              const visibleOptions=()=>opts().filter(visible);
+              search(code1);await wait(()=>visibleOptions().some(b=>b.dataset.uiProductCode===code1),'barcode matches fixture');
+              const found=visibleOptions().find(b=>b.dataset.uiProductCode===code1);assert(found.textContent.includes('鶏もも肉'),'barcode finds correct ingredient');
+              facts[0].productJAN=code2;const rebuildStart=performance.now();app.renderCookedModal();const rebuildMs=Math.round(performance.now()-rebuildStart);
+              search(code1);equal(visibleOptions().length,0,'old code no longer matches after edit');
+              search(code2);await wait(()=>visibleOptions().some(b=>b.dataset.uiProductCode===code2),'new code visible immediately');
+              search('豆腐');const tofu=await wait(()=>visibleOptions().find(b=>b.textContent.includes('豆腐')),'ingredient name matches');
+              const name=tofu.textContent.trim();const oldCount=app._cookedIngredients.length;tofu.click();await confirmDrum(1);
+              equal(app._cookedIngredients.length,oldCount+1,'picker selects new ingredient');
+              assert(app._cookedIngredients.at(-1).name.includes('豆腐'),'selected same ingredient');
+              assert(!app._ingredientRead187,'temporary lookup not retained');
+              action('app.closeCookedModal()').click();app.closeGenericModal();
+              return {options:count,openMs,rebuildMs,barcodeOldRemoved:true,barcodeNewFound:true,searchSelected:name,addedIngredient:true,temporaryLookupReleased:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage192-before.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage192-before-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage192-before.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=192;out['base_stage']=191;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage192-before-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          STAGE192_EOF
+          cat >/tmp/stage192-browser.py <<'STAGE192_EOF'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected='cdff91df0ede324170c7e5a5018fce2b48268d391671cfa85b0beea132f33964'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage192-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async (stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=12000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const visible=el=>!!(el&&el.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+           const textButton=(text,root=document)=>[...root.querySelectorAll('button')].find(b=>visible(b)&&b.textContent.trim()===text);
+           const record=async (name,fn)=>{await post('start:'+name);const t=performance.now();const detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           try{
+            let recipe, today, plan, logId, directId;
+            const action=(needle,root=document)=>{const b=[...root.querySelectorAll('button')].find(x=>visible(x)&&(x.getAttribute('onclick')||'').includes(needle));assert(b,'Visible button: '+needle);return b;};
+            const num=x=>Number(x);
+            const equal=(actual,expected,desc)=>assert(actual===expected,desc+': '+JSON.stringify({actual,expected}));
+            const get=(rows,name)=>rows.find(x=>x.name===name);
+            const lot=id=>app.data.inventory.find(x=>x.id===id);
+            const amount=id=>num(lot(id)?.amount);
+            const checkLots=(early,late,egg)=>{equal(amount('early'),early,'early lot');equal(amount('late'),late,'late lot');equal(amount('eggs'),egg,'egg lot');equal(amount('expired'),200,'expired lot unchanged');};
+            const snapshot=()=>JSON.stringify(app.data.inventory);
+            const dialog=()=>document.querySelector('[data-meal-stock-dialog]');
+            const dlg=async()=>await wait(dialog,'stock confirmation dialog');
+            const press=async(name)=>{const d=await dlg();const b=d.querySelector('[data-action="'+name+'"]');assert(b,'stock action '+name);b.click();return b;};
+            const log=id=>app.data.calendarLogs.find(x=>x.id===id);
+            const ledger=(id,lotId)=>num(log(id).stockLedger.find(x=>x.id===lotId)?.amount||0);
+            const stored=()=>JSON.parse(app.readWorkspace85());
+            const verifySaved=()=>{const s=stored();equal(JSON.stringify(s.inventory),JSON.stringify(app.data.inventory),'persisted inventory');equal(JSON.stringify(s.calendarLogs),JSON.stringify(app.data.calendarLogs),'persisted calendar');equal(JSON.stringify(s.settings.mealPlans),JSON.stringify(app.getMealPlans()),'persisted plans');};
+            const confirmDrum=async amount=>{
+              await wait(()=>visible(document.querySelector('#drum-direct-num')),'quantity picker');
+              await sleep(150);
+              const f=document.querySelector('#drum-direct-num');f.value=String(amount);f.dispatchEvent(new Event('input',{bubbles:true}));
+              action('app.confirmDrumPicker').click();
+              await wait(()=>!visible(document.querySelector('#drum-direct-num')),'quantity picker closed');
+            };
+            const editAmount=async(name,n)=>{
+              const index=app._calendarDraft.adjustedIngredients.findIndex(x=>x.name===name);
+              assert(index>=0,'ingredient exists '+name);
+              action('app.editCalendarAdjustedIngredientQty('+index+')').click();await confirmDrum(n);
+              equal(num(app._calendarDraft.adjustedIngredients[index].amount),n,'edited '+name);
+            };
+            const calendar=()=>{document.querySelector('button[data-tab="calendar"]').click();app.selectedDate=today;app.renderPreserveScroll();};
+            const edit=id=>{calendar();action("app.openEditCalendarLogModal('"+id+"')").click();};
+            const save=()=>action('app.saveCalendarRecord()').click();
+            const dismissLeftover=()=>action('app.finishLeftoverAfterCook()').click();
+            const askDelete=async id=>{calendar();action("app.deleteCalendarLog('"+id+"')").click();const b=document.querySelector('#confirm-ok-btn');assert(visible(b),'delete confirmation');b.click();await dlg();};
+            await record('startup_and_plan_fixture',async()=>{
+              await wait(()=>typeof app!=='undefined'&&app._storageReady===true&&document.querySelector('#main-container')?.textContent.includes('レシピを追加'),'initial screen',30000);
+              equal(app.catalog278Entries().length,1254,'catalog unchanged');
+              today=app.localDay();const later=new Date(today+'T12:00:00');later.setDate(later.getDate()+5);
+              recipe={...JSON.parse(JSON.stringify(app.catalog278Entries()[0])),id:'stage192_fixture_recipe',title:'第189段階テスト料理',servings:2,dishCategory:'主菜',ingredients:[{name:'鶏もも肉',amount:'200',unit:'g'},{name:'卵',amount:'2',unit:'個'}],tags:[],mainImageId:null,personRatings:{},estimatedCost:0};
+              app.data.recipes=[recipe];app.data.shoppingList=[];app.data.calendarLogs=[];app.data.settings.mealPlans=[];app.data.settings.leftovers=[];app.data.settings.purchaseRecords=[];app.data.settings.planConfig={...app.planConfig(),mode:'manual'};
+              app.data.inventory=[
+                {id:'early',name:'鶏もも肉',amount:150,unit:'g',purchaseDate:today,expiry:today},
+                {id:'late',name:'鶏もも肉',amount:350,unit:'g',purchaseDate:today,expiry:app.localDay(later)},
+                {id:'expired',name:'鶏もも肉',amount:200,unit:'g',expiry:'2000-01-01'},
+                {id:'eggs',name:'卵',amount:3,unit:'個'}
+              ];
+              app.openRecipeDetailModal(recipe.id,null,2);action('app.openMealPlan(').click();
+              const oldConfirm=window.confirm;window.confirm=()=>false;try{save();}finally{window.confirm=oldConfirm;}
+              await wait(()=>app.getMealPlans().length===1,'plan saved');plan=app.getMealPlans()[0];
+              await app.mergeIntoShoppingList('卵',app.guessShoppingCategory('卵'),'1','個',today,plan.id);
+              app.saveState(true);calendar();verifySaved();checkLots(150,350,3);
+              return {recipeCount:1254,plannedServings:2,earlyGrams:150,laterGrams:350,expiredGrams:200,eggs:3};
+            });
+            await record('cancel_and_reject_overdraw',async()=>{
+              const original=snapshot();
+              action("app.completeMealPlan('"+plan.id+"')").click();save();
+              const d=await dlg();
+              assert(d.textContent.includes('期限経過で候補から外した在庫'),'expired lot warning');
+              equal(d.querySelectorAll('[data-amount]').length,3,'only usable lots offered');
+              equal(num(d.querySelector('[data-amount="0"]').value),150,'earliest lot allocated first');
+              equal(num(d.querySelector('[data-amount="1"]').value),50,'remaining chicken allocation');
+              equal(num(d.querySelector('[data-amount="2"]').value),2,'egg allocation');
+              await press('cancel');equal(snapshot(),original,'cancel did not consume stock');equal(app.data.calendarLogs.length,0,'cancel did not create record');equal(app.getMealPlans().length,1,'cancel preserved plan');
+              save();const d2=await dlg();d2.querySelector('[data-qty="0"]').click();await confirmDrum(151);
+              await press('apply');assert(dialog(),'overdraw rejected, confirmation stays open');
+              equal(snapshot(),original,'overdraw did not consume stock');equal(app.data.calendarLogs.length,0,'overdraw did not create record');
+              d2.querySelector('[data-qty="0"]').click();await confirmDrum(150);
+              return {cancelKeptInventory:true,expiredExcluded:true,overdraw151Rejected:true,planStillExists:true,firstAllocation:150,secondAllocation:50};
+            });
+            await record('complete_plan_and_persist',async()=>{
+              const apply=await press('apply');
+              await wait(()=>app.data.calendarLogs.length===1&&!app._mealStockCommit118,'cooking record saved');
+              logId=app.data.calendarLogs[0].id;checkLots(0,300,1);
+              equal(ledger(logId,'early'),150,'ledger earliest');equal(ledger(logId,'late'),50,'ledger latest');equal(ledger(logId,'eggs'),2,'ledger eggs');
+              equal(app.getMealPlans().length,0,'completed plan removed');equal(app.data.shoppingList.length,1,'unbought list preserved');equal(app.data.shoppingList[0].planId,null,'completed plan link removed');
+              apply.click();equal(app.data.calendarLogs.length,1,'repeated confirmation cannot duplicate');checkLots(0,300,1);
+              dismissLeftover();verifySaved();
+              return {remainingChickenGrams:300,remainingEggs:1,ledgerChickenGrams:200,ledgerEggs:2,planRemoved:true,unboughtRowPreserved:true,duplicatePrevented:true,persisted:true};
+            });
+            await record('edit_without_quantity_change',async()=>{
+              const prior=snapshot();edit(logId);
+              const memo=[...document.querySelectorAll('#calendar-record-scroll textarea')].find(visible);assert(memo,'memo input');
+              memo.value='テストメモ';memo.dispatchEvent(new Event('input',{bubbles:true}));save();
+              const d=await dlg();equal(d.querySelectorAll('[data-amount]').length,0,'unchanged recipe does not deduct twice');
+              await press('apply');await wait(()=>!app._mealStockCommit118&&!dialog(),'memo edit saved');
+              equal(snapshot(),prior,'inventory unchanged by memo edit');equal(log(logId).memo,'テストメモ','memo persisted');equal(app.data.calendarLogs.length,1,'same record');verifySaved();
+              return {stockUnchanged:true,recordCount:1,memoPersisted:true};
+            });
+            await record('edit_increase_and_short_stock',async()=>{
+              edit(logId);await editAmount('鶏もも肉',300);await editAmount('卵',4);save();
+              const d=await dlg();const vals=[...d.querySelectorAll('[data-amount]')].map(x=>num(x.value));
+              assert(vals.includes(100)&&vals.includes(1),'only increase using available lots: '+JSON.stringify(vals));
+              await press('apply');checkLots(0,200,0);
+              equal(ledger(logId,'early'),150,'retains early ledger');equal(ledger(logId,'late'),150,'adds only 100g');equal(ledger(logId,'eggs'),3,'cannot consume four from three');
+              equal(num(get(log(logId).adjustedIngredients,'卵').amount),4,'record actual four eggs separately from stock deduction');verifySaved();
+              return {additionalChickenGrams:100,additionalEggs:1,recordedEggs:4,actualDeductedEggs:3,remainingEggs:0,noNegativeStock:true};
+            });
+            await record('edit_decrease_and_restore_difference',async()=>{
+              edit(logId);await editAmount('鶏もも肉',100);await editAmount('卵',1);save();
+              const d=await dlg();const vals=[...d.querySelectorAll('[data-amount]')].map(x=>num(x.value));
+              assert(vals.includes(50)&&vals.includes(150)&&vals.includes(2),'returns only ledger difference '+JSON.stringify(vals));
+              await press('apply');checkLots(50,350,2);
+              equal(ledger(logId,'early'),100,'100g still used');equal(ledger(logId,'late'),0,'late ledger restored');equal(ledger(logId,'eggs'),1,'one egg still used');verifySaved();
+              return {returnedChickenGrams:200,returnedEggs:2,remainingChickenGrams:400,remainingEggs:2,ledgerChickenGrams:100,ledgerEggs:1};
+            });
+            await record('delete_and_restore_actual_ledger',async()=>{
+              await askDelete(logId);await press('cancel');assert(log(logId),'cancel delete retains record');checkLots(50,350,2);
+              await askDelete(logId);const btn=await press('apply');await wait(()=>app.data.calendarLogs.length===0,'record deleted');
+              checkLots(150,350,3);btn.click();checkLots(150,350,3);
+              verifySaved();
+              return {deleted:true,restoredChickenGrams:100,restoredEggs:1,originalUsableStockRestored:true,expiredUnchanged:true,repeatedRestorePrevented:true};
+            });
+            await record('direct_recipe_skip_and_edit_delta',async()=>{
+              const before=snapshot();app.openRecipeDetailModal(recipe.id,null,2);action('app.openCookedModal(').click();action('app.commitCookedRecord()').click();
+              await press('skip');await wait(()=>app.data.calendarLogs.length===1,'direct cooking saved');directId=app.data.calendarLogs[0].id;
+              equal(snapshot(),before,'skip does not consume stock');equal(log(directId).stockLedger.length,0,'no invented ledger');dismissLeftover();
+              edit(directId);await editAmount('鶏もも肉',300);save();const d=await dlg();const sum=[...d.querySelectorAll('[data-amount]')].reduce((a,b)=>a+num(b.value),0);equal(sum,100,'only increased amount, not previously skipped 200g');
+              await press('apply');checkLots(50,350,3);equal(ledger(directId,'early'),100,'only new deduction recorded');
+              await askDelete(directId);await press('skip');await wait(()=>app.data.calendarLogs.length===0,'deleted without restoring');
+              checkLots(50,350,3);verifySaved();
+              return {skippedOriginalDeduction:true,editOnlyAdditionalGrams:100,deleteWithoutRestore:true,stockPreservedByChoice:true,persisted:true};
+            });
+            await record('material_picker_search_and_live_code',async()=>{
+              const codeOf=body=>{const v=String(body);let sum=0;for(let i=v.length-1,j=0;i>=0;i--,j++)sum+=Number(v[i])*(j%2===0?3:1);return v+String((10-sum%10)%10);};
+              const code1=codeOf('490123456789'),code2=codeOf('490123456788');
+              const facts=app.data.settings.foodFacts||=[];facts.unshift({name:'鶏もも肉',productJAN:code1});
+              app.openRecipeDetailModal(recipe.id,null,2);const start=performance.now();action('app.openCookedModal(').click();const openMs=Math.round(performance.now()-start);
+              const root=()=>document.querySelector('#ui-picker-cooked');
+              const opts=()=>[...root().querySelectorAll('[data-ui-terms]')];
+              assert(root(),'material picker exists');const count=opts().length;equal(count,app.getAllKnownIngredients().length,'all known materials rendered');
+              const details=root().closest('details');if(!details.open)details.querySelector('summary').click();
+              const search=q=>{const input=root().querySelector('input');input.value=q;input.dispatchEvent(new Event('input',{bubbles:true}));};
+              const visibleOptions=()=>opts().filter(visible);
+              search(code1);await wait(()=>visibleOptions().some(b=>b.dataset.uiProductCode===code1),'barcode matches fixture');
+              const found=visibleOptions().find(b=>b.dataset.uiProductCode===code1);assert(found.textContent.includes('鶏もも肉'),'barcode finds correct ingredient');
+              facts[0].productJAN=code2;const rebuildStart=performance.now();app.renderCookedModal();const rebuildMs=Math.round(performance.now()-rebuildStart);
+              search(code1);equal(visibleOptions().length,0,'old code no longer matches after edit');
+              search(code2);await wait(()=>visibleOptions().some(b=>b.dataset.uiProductCode===code2),'new code visible immediately');
+              search('豆腐');const tofu=await wait(()=>visibleOptions().find(b=>b.textContent.includes('豆腐')),'ingredient name matches');
+              const name=tofu.textContent.trim();const oldCount=app._cookedIngredients.length;tofu.click();await confirmDrum(1);
+              equal(app._cookedIngredients.length,oldCount+1,'picker selects new ingredient');
+              assert(app._cookedIngredients.at(-1).name.includes('豆腐'),'selected same ingredient');
+              assert(!app._ingredientRead187,'temporary lookup not retained');
+              action('app.closeCookedModal()').click();app.closeGenericModal();
+              return {options:count,openMs,rebuildMs,barcodeOldRemoved:true,barcodeNewFound:true,searchSelected:name,addedIngredient:true,temporaryLookupReleased:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage192.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage192-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage192.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=192;out['base_stage']=191;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage192-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          STAGE192_EOF
+          cat >/tmp/stage192-picker.cjs <<'STAGE192_EOF'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').slice(-5).join('\n'));process.exit(1)}
+          }
+          
+          
+          const x=vm.runInContext(`(()=>{
+           app.seedSampleData();app.seedPantryRecipes(app.data);app.seedIngredientMaster(app.data.settings); const out={};
+           for(const kind of ['cooked','calendar','shop','inventory','recipe','draftShop','purchase','invPlan']){
+            const t=performance.now();const html=app.uiMaterialPicker(kind);out[kind]={ms:Math.round(performance.now()-t),html};
+           }
+           const rows=(app.data.settings.foodFacts||=[]);
+           rows.unshift({name:'テスト商品',productJAN:'4901234567894'},{name:'テスト商品',productJAN:'4900000000000'});
+           app.builtinFoodFacts.unshift({name:'テスト商品',productJAN:'4901234567887'});
+           const get=()=>app.withIngredientRead187(()=>app.productCodeFor('テスト商品'));
+           const codes=[get()];rows[0].productJAN='';codes.push(get());delete rows[0].productJAN;codes.push(get());
+           rows[0].productJAN='4901234567894';(app.data.settings.ingredientAliases||=[]).push(['テスト商品','テスト別名']);app.uiMaterialState('cooked').q='テスト別名';out.edited={ms:0,html:app.uiMaterialPicker('cooked')};codes.push(get());out.codes={ms:0,html:JSON.stringify(codes)};
+           if(app._ingredientRead187)throw Error('temporary index leaked');
+           return out;
+          })()`,ctx);
+          for(const [kind,r] of Object.entries(x)){console.log('PICKER',kind,r.ms);console.log('HASH',kind,crypto.createHash('sha256').update(r.html).digest('hex'),r.html.length);}
+          STAGE192_EOF
+          cat >/tmp/stage192-data.cjs <<'STAGE192_EOF'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').slice(-5).join('\n'));process.exit(1)}
+          }
+          const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const result=vm.runInContext(`(()=>{
+          const rows=app.catalog278Entries();
+          const before=JSON.stringify(rows);
+          if(rows.length!==1254||new Set(rows.map(r=>r.id)).size!==1254)throw Error('catalog count');
+          rows[0].title='test';if(rows[0].ingredients?.[0])rows[0].ingredients[0].name='test';
+          if(JSON.stringify(app.catalog278Entries())!==before)throw Error('catalog copy independence');
+          return {recipes:app.catalog278Entries(),foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44(),settings:app.data.settings};
+          })()`,ctx);
+          for(const [key,value] of Object.entries(result))console.log('HASH',key,hash(value),Array.isArray(value)?value.length:'');
+          const aliasTest=vm.runInContext(`(()=>{
+          const saved=app.data.settings;
+          app.data.settings={...saved,ingredientAliases:[['特別な食材','別名食材']],foodFacts:[{name:'特別な食材',marker:'manual'}]};
+          const rows=[{name:'別名食材',marker:'skip'},{name:'試験用材料',marker:'first'},{name:'試験用材料',marker:'duplicate'},{name:'豆腐',marker:'existing'}],added=[];
+          if(app.stage184AddFoodFacts)app.stage184AddFoodFacts(rows,added);
+          else for(const f of rows){if(!app.foodFacts(f.name).name){app.builtinFoodFacts.push(f);added.push(f.name);}}
+          if(app.foodFacts('別名食材').marker!=='manual'||app.foodFacts('試験用材料').marker!=='first'||added.length!==1||added[0]!=='試験用材料')throw Error('food lookup precedence');
+          return {added,alias:app.foodFacts('別名食材'),newFact:app.foodFacts('試験用材料'),existing:app.foodFacts('豆腐')};
+          })()`,ctx);
+          console.log('HASH aliasTest',hash(aliasTest));
+          STAGE192_EOF
+          node /tmp/stage192-picker.cjs /tmp/stage191-base.html >/tmp/stage192-before.log
+          python3 /tmp/stage192-before-browser.py
+          python3 /tmp/stage192-patch.py index.html
+          echo 'cdff91df0ede324170c7e5a5018fce2b48268d391671cfa85b0beea132f33964  index.html' | sha256sum -c -
+          node /tmp/stage192-picker.cjs index.html >/tmp/stage192-after.log
+          diff -u <(grep '^HASH ' /tmp/stage192-before.log) <(grep '^HASH ' /tmp/stage192-after.log)
+          node /tmp/stage192-data.cjs /tmp/stage191-base.html >/tmp/stage192-data-before.log
+          node /tmp/stage192-data.cjs index.html >/tmp/stage192-data-after.log
+          diff -u <(grep '^HASH ' /tmp/stage192-data-before.log) <(grep '^HASH ' /tmp/stage192-data-after.log)
+          python3 /tmp/stage192-browser.py
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import json,re
+          p=Path('development/stage192-final-verification.json')
+          r=json.loads(p.read_text());b=json.loads(Path('development/stage192-before-final-verification.json').read_text())
+          def timing(path):
+              return {m[1]:int(m[2]) for m in re.finditer(r'^PICKER (\S+) (\d+)$',Path(path).read_text(),re.M)}
+          r.update(baseline_status=b['status'],baseline_errors=b.get('errors'),baseline_browser=b['done'],vm_picker_ms_before=timing('/tmp/stage192-before.log'),vm_picker_ms_after=timing('/tmp/stage192-after.log'),data_equivalence='Exact all 8 picker HTML digests, custom edited alias and duplicate product code precedence, recipes, nutrition, settings, equipment, embedded art unchanged. Product code index only lives within an existing temporary ingredient-read context.')
+          p.write_text(json.dumps(r,ensure_ascii=False,indent=2)+'\n')
+          PYTHON
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if python3 -c 'import json,sys;r=json.load(open("development/stage192-final-verification.json"));sys.exit(0 if r["status"]=="passed" and not r["errors"] and r["baseline_status"]=="passed" and not r["baseline_errors"] else 1)'; then
+            git add index.html development/stage192-final-verification.json development/stage192-before-final-verification.json
+            git commit -m "Stage 192: reuse temporary ingredient and product code indexes across material picker rendering"
+            git push origin HEAD:main
+          else
+            git restore index.html
+            git add development/stage192-final-verification.json development/stage192-before-final-verification.json
+            git commit -m "Stage 192: record failed material picker regression; retain previous app"
+            git push origin HEAD:main
+            exit 1
+          fi
