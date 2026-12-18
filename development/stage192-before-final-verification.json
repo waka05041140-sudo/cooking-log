@@ -1,0 +1,238 @@
+{
+  "stage": 192,
+  "status": "failed",
+  "done": [
+    {
+      "name": "startup_and_plan_fixture",
+      "ms": 1478,
+      "detail": {
+        "recipeCount": 1254,
+        "plannedServings": 2,
+        "earlyGrams": 150,
+        "laterGrams": 350,
+        "expiredGrams": 200,
+        "eggs": 3
+      }
+    },
+    {
+      "name": "cancel_and_reject_overdraw",
+      "ms": 602,
+      "detail": {
+        "cancelKeptInventory": true,
+        "expiredExcluded": true,
+        "overdraw151Rejected": true,
+        "planStillExists": true,
+        "firstAllocation": 150,
+        "secondAllocation": 50
+      }
+    },
+    {
+      "name": "complete_plan_and_persist",
+      "ms": 340,
+      "detail": {
+        "remainingChickenGrams": 300,
+        "remainingEggs": 1,
+        "ledgerChickenGrams": 200,
+        "ledgerEggs": 2,
+        "planRemoved": true,
+        "unboughtRowPreserved": true,
+        "duplicatePrevented": true,
+        "persisted": true
+      }
+    },
+    {
+      "name": "edit_without_quantity_change",
+      "ms": 309,
+      "detail": {
+        "stockUnchanged": true,
+        "recordCount": 1,
+        "memoPersisted": true
+      }
+    },
+    {
+      "name": "edit_increase_and_short_stock",
+      "ms": 849,
+      "detail": {
+        "additionalChickenGrams": 100,
+        "additionalEggs": 1,
+        "recordedEggs": 4,
+        "actualDeductedEggs": 3,
+        "remainingEggs": 0,
+        "noNegativeStock": true
+      }
+    },
+    {
+      "name": "edit_decrease_and_restore_difference",
+      "ms": 827,
+      "detail": {
+        "returnedChickenGrams": 200,
+        "returnedEggs": 2,
+        "remainingChickenGrams": 400,
+        "remainingEggs": 2,
+        "ledgerChickenGrams": 100,
+        "ledgerEggs": 1
+      }
+    },
+    {
+      "name": "delete_and_restore_actual_ledger",
+      "ms": 292,
+      "detail": {
+        "deleted": true,
+        "restoredChickenGrams": 100,
+        "restoredEggs": 1,
+        "originalUsableStockRestored": true,
+        "expiredUnchanged": true,
+        "repeatedRestorePrevented": true
+      }
+    },
+    {
+      "name": "direct_recipe_skip_and_edit_delta",
+      "ms": 8090,
+      "detail": {
+        "skippedOriginalDeduction": true,
+        "editOnlyAdditionalGrams": 100,
+        "deleteWithoutRestore": true,
+        "stockPreservedByChoice": true,
+        "persisted": true
+      }
+    }
+  ],
+  "errors": [],
+  "error": "Error: Timed out: barcode matches fixture",
+  "stack": "Error: Timed out: barcode matches fixture\n    at wait (http://127.0.0.1:43519/__stage192-before.html:21686:163)\n    at async http://127.0.0.1:43519/__stage192-before.html:21825:19\n    at async record (http://127.0.0.1:43519/__stage192-before.html:21690:98)\n    at async http://127.0.0.1:43519/__stage192-before.html:21814:3",
+  "chrome_log_tail": "top.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2137:2162:1218/162216.146526:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2137:2137:1218/162216.146552:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2137:2162:1218/162216.146580:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2137:2137:1218/162216.148056:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2137:2137:1218/162216.192464:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2137:2137:1218/162216.302581:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2137:2137:1218/162216.403348:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2137:2162:1218/162216.403415:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2137:2137:1218/162216.584176:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2137:2137:1218/162216.584226:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2137:2162:1218/162216.584248:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2137:2137:1218/162216.676594:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2137:2162:1218/162216.676649:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2137:2137:1218/162216.752465:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \nCreated TensorFlow Lite XNNPACK delegate for CPU.\n",
+  "base_stage": 191,
+  "index_sha256": "910bb116b502007f8ed76c612294b20518b0f767e43fee4365100558679d909d",
+  "viewport": "390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state",
+  "events": [
+    {
+      "stage": "start:startup_and_plan_fixture"
+    },
+    {
+      "stage": "pass:startup_and_plan_fixture",
+      "name": "startup_and_plan_fixture",
+      "ms": 1478,
+      "detail": {
+        "recipeCount": 1254,
+        "plannedServings": 2,
+        "earlyGrams": 150,
+        "laterGrams": 350,
+        "expiredGrams": 200,
+        "eggs": 3
+      }
+    },
+    {
+      "stage": "start:cancel_and_reject_overdraw"
+    },
+    {
+      "stage": "pass:cancel_and_reject_overdraw",
+      "name": "cancel_and_reject_overdraw",
+      "ms": 602,
+      "detail": {
+        "cancelKeptInventory": true,
+        "expiredExcluded": true,
+        "overdraw151Rejected": true,
+        "planStillExists": true,
+        "firstAllocation": 150,
+        "secondAllocation": 50
+      }
+    },
+    {
+      "stage": "start:complete_plan_and_persist"
+    },
+    {
+      "stage": "pass:complete_plan_and_persist",
+      "name": "complete_plan_and_persist",
+      "ms": 340,
+      "detail": {
+        "remainingChickenGrams": 300,
+        "remainingEggs": 1,
+        "ledgerChickenGrams": 200,
+        "ledgerEggs": 2,
+        "planRemoved": true,
+        "unboughtRowPreserved": true,
+        "duplicatePrevented": true,
+        "persisted": true
+      }
+    },
+    {
+      "stage": "start:edit_without_quantity_change"
+    },
+    {
+      "stage": "pass:edit_without_quantity_change",
+      "name": "edit_without_quantity_change",
+      "ms": 309,
+      "detail": {
+        "stockUnchanged": true,
+        "recordCount": 1,
+        "memoPersisted": true
+      }
+    },
+    {
+      "stage": "start:edit_increase_and_short_stock"
+    },
+    {
+      "stage": "pass:edit_increase_and_short_stock",
+      "name": "edit_increase_and_short_stock",
+      "ms": 849,
+      "detail": {
+        "additionalChickenGrams": 100,
+        "additionalEggs": 1,
+        "recordedEggs": 4,
+        "actualDeductedEggs": 3,
+        "remainingEggs": 0,
+        "noNegativeStock": true
+      }
+    },
+    {
+      "stage": "start:edit_decrease_and_restore_difference"
+    },
+    {
+      "stage": "pass:edit_decrease_and_restore_difference",
+      "name": "edit_decrease_and_restore_difference",
+      "ms": 827,
+      "detail": {
+        "returnedChickenGrams": 200,
+        "returnedEggs": 2,
+        "remainingChickenGrams": 400,
+        "remainingEggs": 2,
+        "ledgerChickenGrams": 100,
+        "ledgerEggs": 1
+      }
+    },
+    {
+      "stage": "start:delete_and_restore_actual_ledger"
+    },
+    {
+      "stage": "pass:delete_and_restore_actual_ledger",
+      "name": "delete_and_restore_actual_ledger",
+      "ms": 292,
+      "detail": {
+        "deleted": true,
+        "restoredChickenGrams": 100,
+        "restoredEggs": 1,
+        "originalUsableStockRestored": true,
+        "expiredUnchanged": true,
+        "repeatedRestorePrevented": true
+      }
+    },
+    {
+      "stage": "start:direct_recipe_skip_and_edit_delta"
+    },
+    {
+      "stage": "pass:direct_recipe_skip_and_edit_delta",
+      "name": "direct_recipe_skip_and_edit_delta",
+      "ms": 8090,
+      "detail": {
+        "skippedOriginalDeduction": true,
+        "editOnlyAdditionalGrams": 100,
+        "deleteWithoutRestore": true,
+        "stockPreservedByChoice": true,
+        "persisted": true
+      }
+    },
+    {
+      "stage": "start:material_picker_search_and_live_code"
+    }
+  ]
+}
