@@ -1,0 +1,188 @@
+name: Stage 193 cooking mode timers and session regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage193-cooking-timers.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cooking mode timers and session restoration in isolated browser
+        run: |
+          set -e
+          cat >/tmp/stage193-browser.py <<'PYTHON'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected='cdff91df0ede324170c7e5a5018fce2b48268d391671cfa85b0beea132f33964'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage193-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async (stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=12000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const visible=el=>!!(el&&el.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+           const textButton=(text,root=document)=>[...root.querySelectorAll('button')].find(b=>visible(b)&&b.textContent.trim()===text);
+           const record=async (name,fn)=>{await post('start:'+name);const t=performance.now();const detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           try{
+            let first,second,timer1,timer2,original;
+            const equal=(a,b,desc)=>assert(a===b,desc+': '+JSON.stringify({a,b}));
+            const action=(needle,root=document)=>{const b=[...root.querySelectorAll('button')].find(x=>visible(x)&&(x.getAttribute('onclick')||'').includes(needle));assert(b,'Visible button: '+needle);return b;};
+            const press=(needle)=>action(needle).click();
+            const timers=()=>app._cookTimers||[];
+            const t=id=>timers().find(x=>x.id===id);
+            const state=()=>app._cookingState;
+            const session=()=>app._cookSession;
+            const snapshot=()=>JSON.stringify({inventory:app.data.inventory,shopping:app.data.shoppingList,logs:app.data.calendarLogs,recipes:app.data.recipes,plans:app.getMealPlans()});
+            const saved=()=>JSON.parse(localStorage.getItem(app.cookingStorageKey()));
+            const confirmValue=(fn,value)=>{const old=window.confirm;window.confirm=()=>value;try{fn();}finally{window.confirm=old;}};
+            const stepStart=async(i,n)=>{
+              press('app.cook6StartOpen('+i+')');
+              await wait(()=>visible(document.getElementById('cook14-sec')),'timer duration wheels');
+              await sleep(120);app.cook6SetFields(n);
+              equal(app.cook6ReadFields(),n,'duration selected in wheel');
+              press('app.cook6StartCommit('+i+')');
+              await wait(()=>timers().some(x=>x.recipeId===state().recipeId&&x.step===i),'timer started');
+              return timers().find(x=>x.recipeId===state().recipeId&&x.step===i).id;
+            };
+            const openTimer=id=>press('app.cook4TimerOpen('+id+')');
+            await record('start_recipe_and_step_checks',async()=>{
+              await wait(()=>typeof app!=='undefined'&&app._storageReady===true&&document.querySelector('#main-container')?.textContent.includes('レシピを追加'),'initial screen',30000);
+              equal(app.catalog278Entries().length,1254,'catalog unchanged');
+              const base=JSON.parse(JSON.stringify(app.catalog278Entries()[0]));
+              first={...base,id:'stage193-a',title:'第193段階メイン料理',servings:2,dishCategory:'主菜',ingredients:[{name:'鶏もも肉',amount:'200',unit:'g'}],steps:[{text:'5〜8分加熱する。',timerStart:'5',timerEnd:'8'},{text:'盛り付ける。'}],tags:[],mainImageId:null,personRatings:{},estimatedCost:400};
+              second={...base,id:'stage193-b',title:'第193段階副菜',servings:2,dishCategory:'副菜',ingredients:[{name:'豆腐',amount:'150',unit:'g'}],steps:[{text:'2秒のテスト。',timerStart:'0:02'}],tags:[],mainImageId:null,personRatings:{},estimatedCost:50};
+              app.data.recipes=[first,second];app.data.inventory=[];app.data.shoppingList=[];app.data.calendarLogs=[];app.data.settings.mealPlans=[];app.saveState(true);original=snapshot();
+              app.openRecipeDetailModal(first.id,null,4);press('app.openCookingMode(');equal(Number(document.querySelector('#cooking-start-servings').value),4,'4 servings inherited');press("app.cook24Start('start')");
+              await wait(()=>visible(document.getElementById('cooking-mode-modal'))&&state()?.recipeId===first.id,'cooking mode');
+              equal(state().servings,4,'cook mode count');const ing=document.querySelector('[data-cook-ing="0"]');assert(ing.textContent.includes('400'),'ingredient scaled to 400g');ing.click();document.querySelector('[data-cook-step="0"]').click();
+              assert(state().checkedIngs.includes(0)&&state().checkedSteps[0],'checked ingredient and step');
+              equal(JSON.stringify(app.cookingCandidates(first.steps[0])),JSON.stringify([300,480]),'5-8 minute preset');
+              return {servings:4,scaledGrams:400,ingredientChecked:true,stepChecked:true,presetSeconds:[300,480]};
+            });
+            await record('pause_adjust_resume_timer',async()=>{
+              timer1=await stepStart(0,480);equal(t(timer1).status,'running','timer running');
+              openTimer(timer1);press("app.cook4Action("+timer1+",'pause')");equal(t(timer1).status,'paused','pause');
+              const left=t(timer1).remain;await sleep(250);equal(t(timer1).remain,left,'pause freezes remaining time');
+              const plus=[...document.querySelectorAll('#cook4-timer-actions button')].find(b=>visible(b)&&(b.getAttribute('onclick')||'').includes("'extend'"));assert(plus,'visible extension');const amt=Number((plus.getAttribute('onclick').match(/,(\d+)\)$/)||[])[1]);assert(amt>0,'extension amount');plus.click();
+              equal(t(timer1).status,'paused','adding time preserves pause');assert(Math.abs(t(timer1).remain-left-amt)<1e-6,'time increases correctly');
+              const minus=[...document.querySelectorAll('#cook4-timer-actions button')].find(b=>visible(b)&&(b.getAttribute('onclick')||'').includes("'reduce'"));assert(minus,'visible reduction');const sub=Number((minus.getAttribute('onclick').match(/,(\d+)\)$/)||[])[1]);minus.click();assert(Math.abs(t(timer1).remain-left-amt+sub)<1e-6,'time decreases correctly');
+              press('app.cook6EditOpen('+timer1+')');await sleep(100);app.cook6SetFields(360);equal(app.cook6ReadFields(),360,'manual remaining selected');press('app.cook6EditCommit('+timer1+')');equal(t(timer1).remain,360,'manual remaining saved');equal(t(timer1).status,'paused','manual edit preserves pause');
+              press("app.cook4Action("+timer1+",'resume')");equal(t(timer1).status,'running','resume');assert(t(timer1).end-Date.now()>358000,'resumed with six minutes');
+              press("app.cook4Action("+timer1+",'pause')");press('app.cook4Close()');
+              equal(timers().length,1,'one timer per step');app.startCookingTimer(0,60);equal(timers().length,1,'duplicate prevented');
+              return {presetSeconds:480,pauseFreezes:true,addedSeconds:amt,reducedSeconds:sub,manualSeconds:360,resumeWorks:true,duplicatePrevented:true};
+            });
+            await record('parallel_recipe_and_lock',async()=>{
+              press('app.cook4Picker()');const input=document.querySelector('#cook4-query');input.value='第193段階副菜';input.dispatchEvent(new Event('input',{bubbles:true}));
+              const cb=await wait(()=>[...document.querySelectorAll('#cook4-list label')].find(x=>x.textContent.includes(second.title))?.querySelector('input'),'second recipe search');cb.click();press('app.cook4Commit()');
+              equal(session().states.length,2,'second recipe added');press('app.cookingSwitch(1)');equal(state().recipeId,second.id,'switched to second');equal(state().checkedIngs.length,0,'checks independent');
+              document.querySelector('[data-cook-ing="0"]').click();press('app.cookingSwitch(0)');assert(state().checkedSteps[0]&&state().checkedIngs.includes(0),'first progress retained');equal(t(timer1).status,'paused','first timer retained');
+              document.getElementById('cooking-touch-lock').click();equal(state().locked,true,'touch lock');const before=JSON.stringify(state().checkedIngs);document.querySelector('[data-cook-ing="0"]').click();equal(JSON.stringify(state().checkedIngs),before,'locked ingredient cannot change');press('app.cookingSwitch(1)');equal(state().recipeId,first.id,'locked recipe cannot switch');assert(document.getElementById('cooking-end').disabled,'locked close disabled');
+              document.getElementById('cooking-touch-lock').click();equal(state().locked,false,'unlocked');press('app.cookingSwitch(1)');assert(state().checkedIngs.includes(0),'second progress retained');
+              return {parallelRecipes:2,checksIndependent:true,pausedTimerRetained:true,lockPreventsAccidentalActions:true};
+            });
+            await record('timer_completion_and_selected_extension',async()=>{
+              timer2=await stepStart(0,2);equal(timers().length,2,'two simultaneous timers');
+              await wait(()=>t(timer2).status==='done'&&document.querySelector('#cook14-alarm')?.open,'foreground completion dialog',10000);
+              equal(t(timer1).status,'paused','first timer unaffected');
+              const extension=[...document.querySelectorAll('#cook14-alarm button')].find(b=>(b.getAttribute('onclick')||'').includes('app.cook15Extend('+timer2+','));assert(extension,'ended timer extension button');extension.click();await wait(()=>t(timer2).status==='running'&&!document.querySelector('#cook14-alarm')?.open,'only second timer restarted');equal(t(timer1).status,'paused','other timer remains paused');
+              openTimer(timer2);press('app.cook6EditOpen('+timer2+')');await sleep(100);app.cook6SetFields(1);press('app.cook6EditCommit('+timer2+')');
+              await wait(()=>t(timer2).status==='done'&&document.querySelector('#cook14-alarm')?.open,'manual one-second completion',10000);
+              press('app.cook11Acknowledge()');await wait(()=>!document.getElementById('cook14-alarm'),'alarm acknowledged');
+              equal(t(timer2).soundPending,false,'pending alarm stopped');equal(t(timer1).status,'paused','other timer retained');
+              return {twoTimers:true,foregroundEndDialog:true,selectedExtension:true,manualOneSecond:true,alarmAcknowledged:true,otherTimerUnaffected:true,audibleDeviceAlarmNotVerified:true};
+            });
+            await record('suspend_and_restore_session_from_storage',async()=>{
+              app.cook4Close();press('app.cook21Close()');press('app.cook24Suspend()');
+              await wait(()=>!state()&&visible(document.getElementById('cook-resume-badge')),'resume badge');
+              const persisted=saved();equal(persisted.states.length,2,'both recipes stored');equal(persisted.timers.length,2,'both timers stored');equal(persisted.active,1,'last selected recipe stored');assert(persisted.states[0].checkedSteps[0]&&persisted.states[1].checkedIngs.includes(0),'checks persisted');
+              // Reset only in-memory cooking state in the disposable profile, then invoke its startup restoration reader.
+              app._cookSession=null;app._cookTimers=[];app._cookTimerSeq=0;app.restoreCooking();
+              equal(session().states.length,2,'two recipes restored from storage');equal(t(timer1).status,'paused','paused restored');equal(t(timer2).status,'done','completed restored');
+              document.getElementById('cook-resume-badge').click();await wait(()=>state()?.recipeId===second.id,'resume restores active recipe');assert(state().checkedIngs.includes(0),'second checked ingredient restored');
+              press('app.cookingSwitch(0)');assert(state().checkedSteps[0],'first checked step restored');
+              return {storedRecipes:2,storedTimers:2,activeRecipeRestored:true,checkStateRestored:true,pausedTimerRestored:true,completedTimerRestored:true};
+            });
+            await record('remove_one_recipe_then_end_session',async()=>{
+              press('app.cook24Manage()');confirmValue(()=>press('app.cook24Remove(1)'),false);equal(session().states.length,2,'decline removal');
+              confirmValue(()=>press('app.cook24Remove(1)'),true);equal(session().states.length,1,'only second recipe removed');assert(!t(timer2),'removed recipe timer gone');assert(t(timer1)&&t(timer1).status==='paused','first timer preserved');
+              press('app.cook21Close()');press('app.cook24EndAsk()');press('app.cook24End()');await wait(()=>!session()&&!state(),'session ended');equal(timers().length,0,'all timers cleared');equal(localStorage.getItem(app.cookingStorageKey()),null,'session storage cleared');
+              equal(snapshot(),original,'cooking mode does not change recipe, shopping, inventory, calendar or plans');
+              return {declineRemovalSafe:true,onlySelectedRecipeRemoved:true,otherTimerPreserved:true,endClearsSession:true,coreRecordsUnchanged:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage193.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage193-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage193.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=193;out['base_stage']=192;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage193-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          PYTHON
+          python3 /tmp/stage193-browser.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git diff --exit-code -- index.html
+          git add development/stage193-final-verification.json
+          git commit -m "Stage 193: verify cooking mode timers and session restoration"
+          git push origin HEAD:main
+          python3 -c 'import json,sys;r=json.load(open("development/stage193-final-verification.json"));sys.exit(0 if r["status"]=="passed" and not r["errors"] else 1)'
