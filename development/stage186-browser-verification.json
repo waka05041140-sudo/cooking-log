@@ -1,0 +1,114 @@
+{
+  "stage": 186,
+  "status": "failed",
+  "done": [
+    {
+      "name": "startup",
+      "ms": 11190,
+      "detail": {
+        "recipes": 24,
+        "inventory": 6,
+        "catalog": 1254
+      }
+    },
+    {
+      "name": "my_recipes_navigation",
+      "ms": 9274,
+      "detail": {
+        "cards": 24
+      }
+    },
+    {
+      "name": "open_catalog",
+      "ms": 17,
+      "detail": {
+        "count": "1254品",
+        "tiles": 72
+      }
+    },
+    {
+      "name": "equipment_filter",
+      "ms": 27,
+      "detail": {
+        "matched": 95
+      }
+    },
+    {
+      "name": "search_late_recipe",
+      "ms": 6,
+      "detail": {
+        "count": "1/1254品"
+      }
+    }
+  ],
+  "errors": [],
+  "error": "Error: scaled quantities match 4 servings",
+  "stack": "Error: scaled quantities match 4 servings\n    at assert (http://127.0.0.1:35449/__stage186.html:21626:46)\n    at http://127.0.0.1:35449/__stage186.html:21674:4\n    at async record (http://127.0.0.1:35449/__stage186.html:21629:98)\n    at async http://127.0.0.1:35449/__stage186.html:21666:3",
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2285:2285:1218/125357.816193:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2285:2310:1218/125357.816196:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2285:2310:1218/125357.816253:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2285:2285:1218/125357.819540:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2285:2285:1218/125357.825456:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2285:2285:1218/125357.905776:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2285:2285:1218/125357.993137:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2285:2310:1218/125357.993468:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2285:2285:1218/125358.047497:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2285:2285:1218/125358.047544:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2285:2310:1218/125358.047558:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2285:2285:1218/125358.104306:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2285:2310:1218/125358.104407:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2285:2285:1218/125358.108777:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "base_stage": 185,
+  "index_sha256": "3598aa26976f3ba2dd7a0ba970ff27b792813b6eb5af049128381d861fa46e68",
+  "viewport": "390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state",
+  "events": [
+    {
+      "stage": "start:startup"
+    },
+    {
+      "stage": "pass:startup",
+      "name": "startup",
+      "ms": 11190,
+      "detail": {
+        "recipes": 24,
+        "inventory": 6,
+        "catalog": 1254
+      }
+    },
+    {
+      "stage": "start:my_recipes_navigation"
+    },
+    {
+      "stage": "pass:my_recipes_navigation",
+      "name": "my_recipes_navigation",
+      "ms": 9274,
+      "detail": {
+        "cards": 24
+      }
+    },
+    {
+      "stage": "start:open_catalog"
+    },
+    {
+      "stage": "pass:open_catalog",
+      "name": "open_catalog",
+      "ms": 17,
+      "detail": {
+        "count": "1254品",
+        "tiles": 72
+      }
+    },
+    {
+      "stage": "start:equipment_filter"
+    },
+    {
+      "stage": "pass:equipment_filter",
+      "name": "equipment_filter",
+      "ms": 27,
+      "detail": {
+        "matched": 95
+      }
+    },
+    {
+      "stage": "start:search_late_recipe"
+    },
+    {
+      "stage": "pass:search_late_recipe",
+      "name": "search_late_recipe",
+      "ms": 6,
+      "detail": {
+        "count": "1/1254品"
+      }
+    },
+    {
+      "stage": "start:recipe_detail_and_servings"
+    }
+  ]
+}
