@@ -1,0 +1,199 @@
+{
+  "stage": 190,
+  "status": "passed",
+  "done": [
+    {
+      "name": "startup_and_cooked_batch",
+      "ms": 1757,
+      "detail": {
+        "catalog": 1254,
+        "cookedServings": 4,
+        "sourceCost": 800,
+        "rawStockGrams": 200
+      }
+    },
+    {
+      "name": "register_leftover_and_capacity",
+      "ms": 565,
+      "detail": {
+        "storedPortions": 3,
+        "originalMealPortions": 1,
+        "overCapacityRejected": true,
+        "stockAndCostUnchanged": true
+      }
+    },
+    {
+      "name": "reservation_dates_and_fractional_default",
+      "ms": 1078,
+      "detail": {
+        "reservedPortions": 2.5,
+        "oldDefaultWouldBe": 1,
+        "newDefault": 0.5,
+        "consumedPortions": 0.5,
+        "overReservationRejected": true,
+        "expiryPlanRejected": true
+      }
+    },
+    {
+      "name": "reservation_completion_no_rebilling",
+      "ms": 555,
+      "detail": {
+        "consumptionLogs": 2,
+        "secondPortions": 2.5,
+        "remaining": 0,
+        "duplicatePrevented": true,
+        "rawCostNotRecounted": true,
+        "nutritionScaled": true
+      }
+    },
+    {
+      "name": "edit_consumption_and_discard",
+      "ms": 1101,
+      "detail": {
+        "editedPortions": 1.5,
+        "returnedPortions": 1,
+        "discarded": 0.5,
+        "remaining": 0.5,
+        "disposalCostEstimate": 100,
+        "overdisposalRejected": true
+      }
+    },
+    {
+      "name": "source_and_batch_delete_protected",
+      "ms": 561,
+      "detail": {
+        "batchReductionRejected": true,
+        "batchDeletionProtected": true,
+        "sourceDeletionProtected": true,
+        "consumedLogDeleted": true,
+        "restoredPortions": 0.5,
+        "remaining": 1,
+        "rawInventoryUnchanged": true
+      }
+    },
+    {
+      "name": "reserve_and_cancel_remaining",
+      "ms": 1019,
+      "detail": {
+        "reserved": 1,
+        "released": 1,
+        "remaining": 1,
+        "allPersisted": true
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2365:2365:1218/161643.840538:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2365:2389:1218/161643.840574:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2365:2389:1218/161643.840625:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2365:2365:1218/161643.842906:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2365:2365:1218/161643.846520:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2365:2365:1218/161643.876833:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2365:2365:1218/161643.879051:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2365:2389:1218/161643.879748:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2365:2365:1218/161643.893631:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2365:2365:1218/161643.893684:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2365:2389:1218/161643.893975:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2365:2365:1218/161643.913827:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2365:2389:1218/161643.913896:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2365:2365:1218/161643.926823:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "base_stage": 189,
+  "index_sha256": "910bb116b502007f8ed76c612294b20518b0f767e43fee4365100558679d909d",
+  "viewport": "390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state",
+  "events": [
+    {
+      "stage": "start:startup_and_cooked_batch"
+    },
+    {
+      "stage": "pass:startup_and_cooked_batch",
+      "name": "startup_and_cooked_batch",
+      "ms": 1757,
+      "detail": {
+        "catalog": 1254,
+        "cookedServings": 4,
+        "sourceCost": 800,
+        "rawStockGrams": 200
+      }
+    },
+    {
+      "stage": "start:register_leftover_and_capacity"
+    },
+    {
+      "stage": "pass:register_leftover_and_capacity",
+      "name": "register_leftover_and_capacity",
+      "ms": 565,
+      "detail": {
+        "storedPortions": 3,
+        "originalMealPortions": 1,
+        "overCapacityRejected": true,
+        "stockAndCostUnchanged": true
+      }
+    },
+    {
+      "stage": "start:reservation_dates_and_fractional_default"
+    },
+    {
+      "stage": "pass:reservation_dates_and_fractional_default",
+      "name": "reservation_dates_and_fractional_default",
+      "ms": 1078,
+      "detail": {
+        "reservedPortions": 2.5,
+        "oldDefaultWouldBe": 1,
+        "newDefault": 0.5,
+        "consumedPortions": 0.5,
+        "overReservationRejected": true,
+        "expiryPlanRejected": true
+      }
+    },
+    {
+      "stage": "start:reservation_completion_no_rebilling"
+    },
+    {
+      "stage": "pass:reservation_completion_no_rebilling",
+      "name": "reservation_completion_no_rebilling",
+      "ms": 555,
+      "detail": {
+        "consumptionLogs": 2,
+        "secondPortions": 2.5,
+        "remaining": 0,
+        "duplicatePrevented": true,
+        "rawCostNotRecounted": true,
+        "nutritionScaled": true
+      }
+    },
+    {
+      "stage": "start:edit_consumption_and_discard"
+    },
+    {
+      "stage": "pass:edit_consumption_and_discard",
+      "name": "edit_consumption_and_discard",
+      "ms": 1101,
+      "detail": {
+        "editedPortions": 1.5,
+        "returnedPortions": 1,
+        "discarded": 0.5,
+        "remaining": 0.5,
+        "disposalCostEstimate": 100,
+        "overdisposalRejected": true
+      }
+    },
+    {
+      "stage": "start:source_and_batch_delete_protected"
+    },
+    {
+      "stage": "pass:source_and_batch_delete_protected",
+      "name": "source_and_batch_delete_protected",
+      "ms": 561,
+      "detail": {
+        "batchReductionRejected": true,
+        "batchDeletionProtected": true,
+        "sourceDeletionProtected": true,
+        "consumedLogDeleted": true,
+        "restoredPortions": 0.5,
+        "remaining": 1,
+        "rawInventoryUnchanged": true
+      }
+    },
+    {
+      "stage": "start:reserve_and_cancel_remaining"
+    },
+    {
+      "stage": "pass:reserve_and_cancel_remaining",
+      "name": "reserve_and_cancel_remaining",
+      "ms": 1019,
+      "detail": {
+        "reserved": 1,
+        "released": 1,
+        "remaining": 1,
+        "allPersisted": true
+      }
+    }
+  ]
+}
