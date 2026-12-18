@@ -1,0 +1,266 @@
+name: Stage 190 leftover portion guard and browser regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage190-leftover.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate portion initializer and isolated mobile browser
+        run: |
+          set -e
+          cp index.html /tmp/stage189-base.html
+          cat >/tmp/stage190-patch.py <<'STAGE190_EOF'
+          from pathlib import Path
+          import hashlib,sys,re
+          p=Path(sys.argv[1]); raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='df48395b94329673b485f315fa1cc38806d5b8e6724847f66bb95e1c7c8263a2'
+          s=raw.decode()
+          old="""      openLeftoverUse(i){const b=this.getLeftovers()[i];if(!b)return;this.openGenericModal("""
+          new="""      // Stage190: keep the initial consumed portion within unreserved leftovers.
+                openLeftoverUse(i){const b=this.getLeftovers()[i];if(!b)return;const available=Math.max(0,Number((this.leftoverRemaining(b)-this.leftoverReserved(b.id)).toPrecision(15)));if(!(available>0))return this.showToast('予約分を除く残量がありません');this.openGenericModal("""
+          assert s.count(old)==1
+          s=s.replace(old,new)
+          old='<p>残り ${this.leftoverRemaining(b)} 人分</p><label>日付<input id="lu-date"'
+          new='<p>予約分を除く残量 ${available} 人分</p><label>日付<input id="lu-date"'
+          assert s.count(old)==1;s=s.replace(old,new)
+          old="app.servingsControl(Math.min(1,this.leftoverRemaining(b)), 'lu-qty', '', 0.1, Math.max(0,this.leftoverRemaining(b)-this.leftoverReserved(b.id)), true)"
+          new="app.servingsControl(Math.min(1,available), 'lu-qty', '', 0.1, available, true)"
+          assert s.count(old)==1;s=s.replace(old,new)
+          art=lambda t:re.findall(r'data:[^;,\s]+;base64,[A-Za-z0-9+/=]+',t)
+          assert art(raw.decode())==art(s)
+          p.write_bytes(s.encode())
+          print(hashlib.sha256(p.read_bytes()).hexdigest())
+          STAGE190_EOF
+          cat >/tmp/stage190-browser.py <<'STAGE190_EOF'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected='910bb116b502007f8ed76c612294b20518b0f767e43fee4365100558679d909d'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage190-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async (stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=12000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const visible=el=>!!(el&&el.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+           const textButton=(text,root=document)=>[...root.querySelectorAll('button')].find(b=>visible(b)&&b.textContent.trim()===text);
+           const record=async (name,fn)=>{await post('start:'+name);const t=performance.now();const detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           try{
+            let recipe, today, expiry, source, batchId, planId, useId, planUseId, originalStock, originalShopping, originalPurchases, originalSource;
+            const action=(needle,root=document)=>{const b=[...root.querySelectorAll('button')].find(x=>visible(x)&&(x.getAttribute('onclick')||'').includes(needle));assert(b,'Visible button: '+needle);return b;};
+            const equal=(actual,expected,desc)=>assert(actual===expected,desc+': '+JSON.stringify({actual,expected}));
+            const num=x=>Number(x);
+            const batch=()=>app.getLeftovers().find(x=>x.id===batchId);
+            const remaining=()=>app.leftoverRemaining(batch());
+            const reserved=()=>app.leftoverReserved(batchId);
+            const log=id=>app.data.calendarLogs.find(x=>x.id===id);
+            const field=(id,value)=>{const el=document.getElementById(id);assert(el,'input '+id);el.value=String(value);el.dispatchEvent(new Event('change',{bubbles:true}));};
+            const portion=(id,value)=>{const el=document.getElementById(id);assert(el,'portion '+id);app.servingsApply(el.closest('.srv18-control'),value);equal(num(el.value),value,'set servings');};
+            const verifyUnchanged=()=>{equal(JSON.stringify(app.data.inventory),originalStock,'raw stock unchanged');equal(JSON.stringify(app.data.shoppingList),originalShopping,'shopping unchanged');equal(JSON.stringify(app.purchaseRecords()),originalPurchases,'purchases unchanged');equal(JSON.stringify(log(source.id)),originalSource,'source cooking record unchanged');};
+            const verifySaved=()=>{const s=JSON.parse(app.readWorkspace85());equal(JSON.stringify(s.inventory),JSON.stringify(app.data.inventory),'persisted inventory');equal(JSON.stringify(s.calendarLogs),JSON.stringify(app.data.calendarLogs),'persisted logs');equal(JSON.stringify(s.settings.leftovers),JSON.stringify(app.getLeftovers()),'persisted batch');equal(JSON.stringify(s.settings.mealPlans),JSON.stringify(app.getMealPlans()),'persisted reservations');};
+            const cal=()=>{app.closeGenericModal();document.querySelector('button[data-tab="calendar"]').click();app.selectedDate=today;app.renderPreserveScroll();};
+            const leftovers=()=>{cal();action('app.openLeftovers()').click();};
+            const setConfirmation=(fn,value=true)=>{const old=window.confirm;window.confirm=()=>value;try{fn()}finally{window.confirm=old;}};
+            await record('startup_and_cooked_batch',async()=>{
+              await wait(()=>typeof app!=='undefined'&&app._storageReady===true&&document.querySelector('#main-container')?.textContent.includes('レシピを追加'),'initial screen',30000);
+              equal(app.catalog278Entries().length,1254,'catalog unchanged');
+              today=app.localDay();const dt=new Date(today+'T12:00:00');dt.setDate(dt.getDate()+2);expiry=app.localDay(dt);
+              recipe={...JSON.parse(JSON.stringify(app.catalog278Entries()[0])),id:'stage190_fixture_recipe',title:'第190段階テスト料理',servings:4,dishCategory:'主菜',ingredients:[{name:'鶏もも肉',amount:'400',unit:'g'}],tags:[],mainImageId:null,personRatings:{},estimatedCost:800};
+              app.data.recipes=[recipe];app.data.settings.mealPlans=[];app.data.settings.leftovers=[];app.data.settings.purchaseRecords=[];app.data.settings.planConfig={...app.planConfig(),mode:'manual'};app.data.shoppingList=[];
+              app.data.inventory=[{id:'stage190-lot',name:'鶏もも肉',amount:200,unit:'g',purchaseDate:today}];
+              const adjustedIngredients=app.scaledRecipeIngredients(recipe,4);
+              source={id:'stage190-source',date:today,mealTime:'夜',recipeId:recipe.id,dishTitle:recipe.title,servings:4,actualCost:800,actualCostKind:'manual',adjustedIngredients,memo:'',personRatings:{},arrangements:[],photoIds:[],stockLedger:[{id:'stage190-lot',name:'鶏もも肉',amount:400,unit:'g',purchaseDate:today}],nutritionSnapshot:app.nutritionForIngredients(adjustedIngredients)};
+              app.data.calendarLogs=[source];app.saveState(true);source=app.data.calendarLogs[0];originalStock=JSON.stringify(app.data.inventory);originalShopping=JSON.stringify(app.data.shoppingList);originalPurchases=JSON.stringify(app.purchaseRecords());originalSource=JSON.stringify(source);
+              return {catalog:1254,cookedServings:4,sourceCost:800,rawStockGrams:200};
+            });
+            await record('register_leftover_and_capacity',async()=>{
+              leftovers();action('app.pickLeftoverSource()').click();action('app.openLeftoverForm(0)').click();
+              field('lo-qty',4.5);action('app.saveLeftover(0,false)').click();equal(app.getLeftovers().length,0,'cannot reserve more than cooked volume');
+              portion('lo-qty',3);field('lo-storage','冷蔵');field('lo-expiry',expiry);action('app.saveLeftover(0,false)').click();
+              equal(app.getLeftovers().length,1,'one batch saved');batchId=app.getLeftovers()[0].id;
+              equal(batch().portions,3,'three portions kept');equal(remaining(),3,'remaining three');equal(reserved(),0,'no reservation yet');equal(app.nutritionPortionLimit(log(source.id)),1,'original meal has one portion excluding batch');
+              verifyUnchanged();verifySaved();return {storedPortions:3,originalMealPortions:1,overCapacityRejected:true,stockAndCostUnchanged:true};
+            });
+            await record('reservation_dates_and_fractional_default',async()=>{
+              action('app.openLeftoverPlan(0)').click();
+              portion('lp-qty',2.5);
+              const dt=new Date(expiry+'T12:00:00');dt.setDate(dt.getDate()+1);field('lp-date',app.localDay(dt));action('app.saveLeftoverPlan(').click();
+              equal(app.getMealPlans().length,0,'cannot reserve beyond configured expiry');
+              field('lp-date',today);action('app.saveLeftoverPlan(').click();
+              equal(app.getMealPlans().length,1,'plan saved');planId=app.getMealPlans()[0].id;
+              equal(remaining(),3,'reservation does not mark eaten');equal(reserved(),2.5,'2.5 reserved');
+              leftovers();action('app.openLeftoverUse(0)').click();
+              equal(num(document.querySelector('#lu-qty').value),0.5,'default clamps to unreserved 0.5 portion');
+              assert(document.querySelector('#generic-modal-body').textContent.includes('予約分を除く残量 0.5 人分'),'unreserved quantity explained');
+              field('lu-qty',1);action('app.saveLeftoverUse(0)').click();
+              equal(app.leftoverUses(batchId).length,0,'cannot consume reserved amount');equal(remaining(),3,'no depletion on rejection');
+              portion('lu-qty',0.5);action('app.saveLeftoverUse(0)').click();
+              equal(app.leftoverUses(batchId).length,1,'fractional consumption saved');useId=app.leftoverUses(batchId)[0].id;
+              equal(remaining(),2.5,'remaining after half portion consumed');equal(reserved(),2.5,'reserved remains');
+              leftovers();equal(action('app.openLeftoverUse(0)').disabled,true,'direct eating disabled when all remaining reserved');
+              verifyUnchanged();verifySaved();return {reservedPortions:2.5,oldDefaultWouldBe:1,newDefault:0.5,consumedPortions:0.5,overReservationRejected:true,expiryPlanRejected:true};
+            });
+            await record('reservation_completion_no_rebilling',async()=>{
+              cal();const p=app.getMealPlans().find(x=>x.id===planId);
+              setConfirmation(()=>action("app.completeMealPlan('"+planId+"')").click(),false);
+              equal(app.getMealPlans().length,1,'declined confirmation preserves plan');
+              setConfirmation(()=>action("app.completeMealPlan('"+planId+"')").click());
+              equal(app.getMealPlans().length,0,'completed reservation removed');equal(remaining(),0,'all consumed');equal(reserved(),0,'no reservation');
+              const uses=app.leftoverUses(batchId);equal(uses.length,2,'two consumption logs');planUseId=uses.find(x=>x.id!==useId).id;
+              equal(num(log(planUseId).servings),2.5,'completed amount');assert(uses.every(x=>x.actualCost===0&&x.adjustedIngredients.length===0&&x.stockLedger.length===0),'no raw ingredient, cost or inventory replay');
+              app.finishLeftoverPlan(p);equal(app.leftoverUses(batchId).length,2,'duplicate completion prevented');
+              const n=app.logNutrition(log(source.id)),u=app.logNutrition(log(planUseId));assert(Number.isFinite(n.kcal)&&n.kcal>0,'source nutrition is known');assert(Math.abs(u.kcal-n.kcal*2.5/4)<1e-8,'consumption receives proportional source nutrition');
+              assert(!app.reportCookingCost(log(planUseId)).complete,'leftover is not a new cooked cost');
+              verifyUnchanged();verifySaved();return {consumptionLogs:2,secondPortions:2.5,remaining:0,duplicatePrevented:true,rawCostNotRecounted:true,nutritionScaled:true};
+            });
+            await record('edit_consumption_and_discard',async()=>{
+              cal();action("app.openEditCalendarLogModal('"+planUseId+"')").click();
+              field('le-qty',3);action('app.saveLeftoverUseEdit(').click();equal(num(log(planUseId).servings),2.5,'cannot edit to more than available');
+              portion('le-qty',1.5);action('app.saveLeftoverUseEdit(').click();
+              equal(num(log(planUseId).servings),1.5,'edited consumption');equal(remaining(),1,'one portion returned');
+              leftovers();action('app.discardLeftover(0)').click();field('ld-qty',1.5);action('app.saveLeftoverDisposal()').click();
+              equal(num(batch().discarded||0),0,'overdisposal rejected');
+              portion('ld-qty',0.5);field('ld-reason','その他');action('app.saveLeftoverDisposal()').click();
+              equal(remaining(),0.5,'half portion remaining');equal(batch().discarded,0.5,'half portion discarded');equal(batch().disposalHistory.length,1,'one disposal history entry');
+              const summary=app.leftoverDisposalSummary(today.slice(0,7));equal(summary.portions,0.5,'monthly disposal portion');equal(summary.count,1,'monthly disposal count');equal(summary.known,100,'estimated disposed source cost proportional');
+              verifyUnchanged();verifySaved();return {editedPortions:1.5,returnedPortions:1,discarded:0.5,remaining:0.5,disposalCostEstimate:100,overdisposalRejected:true};
+            });
+            await record('source_and_batch_delete_protected',async()=>{
+              action('app.openLeftoverForm(0,true)').click();
+              field('lo-qty',2);action('app.saveLeftover(0,true)').click();equal(batch().portions,3,'cannot reduce below used + discarded');
+              leftovers();setConfirmation(()=>action('app.removeLeftover(0)').click());equal(app.getLeftovers().length,1,'cannot delete batch with usage/disposal');
+              cal();action("app.deleteCalendarLog('"+source.id+"')").click();assert(log(source.id),'source record retained');assert(!visible(document.querySelector('#confirm-ok-btn')),'source deletion blocked before confirmation');
+              cal();action("app.deleteCalendarLog('"+useId+"')").click();let b=document.getElementById('confirm-ok-btn');assert(visible(b),'delete consumption confirmation');b.click();
+              assert(!log(useId),'consumption record deleted');equal(remaining(),1,'deleted consumption returns half portion');verifyUnchanged();verifySaved();
+              return {batchReductionRejected:true,batchDeletionProtected:true,sourceDeletionProtected:true,consumedLogDeleted:true,restoredPortions:0.5,remaining:1,rawInventoryUnchanged:true};
+            });
+            await record('reserve_and_cancel_remaining',async()=>{
+              leftovers();action('app.openLeftoverPlan(0)').click();portion('lp-qty',1);field('lp-date',today);action('app.saveLeftoverPlan(').click();
+              equal(reserved(),1,'remaining reserved');const p=app.getMealPlans()[0];cal();action("app.removeMealPlan('"+p.id+"')").click();action('app.commitPlanCancellation()').click();
+              equal(reserved(),0,'cancellation releases reservation');equal(remaining(),1,'cancellation does not consume');
+              leftovers();action('app.openLeftoverUse(0)').click();equal(num(document.getElementById('lu-qty').value),1,'released amount available again');app.closeGenericModal();verifyUnchanged();verifySaved();
+              return {reserved:1,released:1,remaining:1,allPersisted:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage190.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage190-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage190.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=190;out['base_stage']=189;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage190-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          STAGE190_EOF
+          cat >/tmp/stage190-data.cjs <<'STAGE190_EOF'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').slice(-5).join('\n'));process.exit(1)}
+          }
+          const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const result=vm.runInContext(`(()=>{
+          const rows=app.catalog278Entries();
+          const before=JSON.stringify(rows);
+          if(rows.length!==1254||new Set(rows.map(r=>r.id)).size!==1254)throw Error('catalog count');
+          rows[0].title='test';if(rows[0].ingredients?.[0])rows[0].ingredients[0].name='test';
+          if(JSON.stringify(app.catalog278Entries())!==before)throw Error('catalog copy independence');
+          return {recipes:app.catalog278Entries(),foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44(),settings:app.data.settings};
+          })()`,ctx);
+          for(const [key,value] of Object.entries(result))console.log('HASH',key,hash(value),Array.isArray(value)?value.length:'');
+          const aliasTest=vm.runInContext(`(()=>{
+          const saved=app.data.settings;
+          app.data.settings={...saved,ingredientAliases:[['特別な食材','別名食材']],foodFacts:[{name:'特別な食材',marker:'manual'}]};
+          const rows=[{name:'別名食材',marker:'skip'},{name:'試験用材料',marker:'first'},{name:'試験用材料',marker:'duplicate'},{name:'豆腐',marker:'existing'}],added=[];
+          if(app.stage184AddFoodFacts)app.stage184AddFoodFacts(rows,added);
+          else for(const f of rows){if(!app.foodFacts(f.name).name){app.builtinFoodFacts.push(f);added.push(f.name);}}
+          if(app.foodFacts('別名食材').marker!=='manual'||app.foodFacts('試験用材料').marker!=='first'||added.length!==1||added[0]!=='試験用材料')throw Error('food lookup precedence');
+          return {added,alias:app.foodFacts('別名食材'),newFact:app.foodFacts('試験用材料'),existing:app.foodFacts('豆腐')};
+          })()`,ctx);
+          console.log('HASH aliasTest',hash(aliasTest));
+          STAGE190_EOF
+          python3 /tmp/stage190-patch.py index.html
+          echo '910bb116b502007f8ed76c612294b20518b0f767e43fee4365100558679d909d  index.html' | sha256sum -c -
+          node /tmp/stage190-data.cjs /tmp/stage189-base.html >/tmp/stage190-before.log
+          node /tmp/stage190-data.cjs index.html >/tmp/stage190-after.log
+          diff -u <(grep '^HASH ' /tmp/stage190-before.log) <(grep '^HASH ' /tmp/stage190-after.log)
+          python3 /tmp/stage190-browser.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if python3 -c 'import json,sys;r=json.load(open("development/stage190-final-verification.json"));sys.exit(0 if r["status"]=="passed" and not r["errors"] else 1)'; then
+            git add index.html development/stage190-final-verification.json
+            git commit -m "Stage 190: clamp leftover portion to unreserved amount and verify related workflows"
+            git push origin HEAD:main
+          else
+            git restore index.html
+            git add development/stage190-final-verification.json
+            git commit -m "Stage 190: record failed leftover regression; retain prior app"
+            git push origin HEAD:main
+            exit 1
+          fi
