@@ -1,0 +1,206 @@
+name: Stage 191 backup restore and storage browser regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage191-backup.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Backup restore with disposable browser photos and records
+        run: |
+          set -e
+          cat >/tmp/stage191-browser.py <<'PYTHON'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected='910bb116b502007f8ed76c612294b20518b0f767e43fee4365100558679d909d'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage191-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async (stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=12000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const visible=el=>!!(el&&el.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+           const textButton=(text,root=document)=>[...root.querySelectorAll('button')].find(b=>visible(b)&&b.textContent.trim()===text);
+           const record=async (name,fn)=>{await post('start:'+name);const t=performance.now();const detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           try{
+            let recipeId='stage191-recipe',photoId='stage191-photo',extraId='stage191-extra',tmpId='stage191-tmp',today,originalImage,newImage,extraImage,full,dataOnly,originalInventory,originalShopping,originalLog,originalCredential,originalFinance,alerts=[];
+            const equal=(actual,expected,desc)=>assert(actual===expected,desc); // never print credential values
+            const clone=x=>JSON.parse(JSON.stringify(x));
+            const file=x=>new File([JSON.stringify(x)],'fixture.json',{type:'application/json'});
+            const fakeEvent=x=>({target:{files:[file(x)],value:'fixture'}});
+            const raw=()=>app.readWorkspace85();
+            const png=color=>{const c=document.createElement('canvas');c.width=2;c.height=2;const p=c.getContext('2d');p.fillStyle=color;p.fillRect(0,0,2,2);return c.toDataURL('image/png');};
+            const inventory=()=>JSON.stringify(app.data.inventory);
+            const shopping=()=>JSON.stringify(app.data.shoppingList);
+            const meal=()=>JSON.stringify(app.data.calendarLogs.find(x=>x.id==='stage191-log'));
+            const verifyCredentials=()=>{equal(app.data.settings.masterPasscode,originalCredential,'local credential preserved');equal(app.data.settings.financePrivacy.pin,originalFinance,'local finance credential preserved');};
+            const verifyPersisted=()=>{const p=JSON.parse(raw());equal(JSON.stringify(p.inventory),inventory(),'inventory persisted');equal(JSON.stringify(p.shoppingList),shopping(),'shopping persisted');equal(JSON.stringify(p.calendarLogs),JSON.stringify(app.data.calendarLogs),'calendar persisted');equal(p._photoRestorePending,undefined,'no unfinished photo marker');};
+            const importFile=async(payload,answer)=>{
+              const c=window.confirm;window.confirm=()=>answer;try{app.importBackupFile(fakeEvent(payload));await wait(()=>!app._backupRestoring,'file import finished',30000);}finally{window.confirm=c;}
+            };
+            const reject=async(payload,desc)=>{let e=null;try{await app.restoreBackupPayload(payload);}catch(err){e=err;}assert(e,desc+' should reject');return String(e.message);};
+            await record('startup_and_isolated_photo_fixture',async()=>{
+              await wait(()=>typeof app!=='undefined'&&app._storageReady===true&&document.querySelector('#main-container')?.textContent.includes('レシピを追加'),'initial screen',30000);
+              equal(app.catalog278Entries().length,1254,'catalog unchanged');
+              today=app.localDay();originalImage=png('#aa4400');newImage=png('#0044aa');extraImage=png('#008844');
+              await ImageDB.saveImage(photoId,originalImage);equal(await ImageDB.getImage(photoId),originalImage,'photo stored in IndexedDB');
+              const r={...clone(app.catalog278Entries()[0]),id:recipeId,title:'第191段階テスト料理',servings:2,dishCategory:'主菜',ingredients:[{name:'鶏もも肉',amount:'200',unit:'g'}],tags:[],mainImageId:photoId,personRatings:{},estimatedCost:300};
+              app.data.recipes=[r];app.data.inventory=[{id:'stage191-inv',name:'鶏もも肉',amount:350,unit:'g',purchaseDate:today}];
+              app.data.shoppingList=[{id:'stage191-shop',name:'卵',amount:'2',unit:'個',category:'卵・大豆製品',expenseClass:'food',checked:false}];
+              app.data.calendarLogs=[{id:'stage191-log',date:today,mealTime:'夜',dishTitle:r.title,recipeId:r.id,servings:2,actualCost:300,actualCostKind:'manual',adjustedIngredients:r.ingredients,stockLedger:[],memo:'テストのみ',personRatings:{},arrangements:[],photoIds:[photoId]}];
+              app.data.settings.mealPlans=[];app.data.settings.leftovers=[];app.data.settings.purchaseRecords=[];
+              // Fake secrets in this disposable browser only. Never include values in report or messages.
+              originalCredential='fixture-local-master';originalFinance='fixture-local-finance';
+              Object.assign(app.data.settings,{securitySetupVersion:3,securitySetupDone:true,masterPasscode:originalCredential,personPasscode:'fixture-local-person',annivSecretWord:'fixture-local-anniv',recoverySecretWord:'fixture-local-recovery',settingsUseLock:false,personUseLock:false,annivUseLock:false,financePrivacy:{...app.data.settings.financePrivacy,pin:originalFinance,lock:false,requirePin:false}});
+              app.securityUnlocked=true;app.saveState(true);
+              originalInventory=inventory();originalShopping=shopping();originalLog=meal();verifyPersisted();
+              return {catalog:1254,personalRecipes:1,inventoryRows:1,shoppingRows:1,calendarRows:1,indexedDbPhoto:true,fixtureOnly:true};
+            });
+            await record('export_full_and_data_only_no_credentials',async()=>{
+              const before=raw(),old=app.downloadJson,captures=[];app.downloadJson=(obj,name)=>captures.push({payload:clone(obj),name});
+              try{await app.exportBackupFile(true);await app.exportBackupFile(false);}finally{app.downloadJson=old;}
+              equal(captures.length,2,'both exports prepared');full=captures[0].payload;dataOnly=captures[1].payload;
+              equal(captures[0].name,'ouchi-recipe-backup-full-with-photos.json','full filename');equal(captures[1].name,'ouchi-recipe-backup-data-only.json','data-only filename');
+              equal(full.version,14,'format version');equal(full.images[photoId],originalImage,'full includes actual photo');equal(dataOnly.images,null,'data-only excludes photo bytes');
+              for(const p of [full,dataOnly]){
+                equal(p.data.recipes[0].mainImageId,photoId,'reference retained');
+                for(const k of ['masterPasscode','personPasscode','annivSecretWord','recoverySecretWord'])assert(!Object.hasOwn(p.data.settings,k),'export must omit '+k);
+                assert(!Object.hasOwn(p.data.settings.financePrivacy,'pin'),'export must omit finance pin');
+                assert(!JSON.stringify(p).includes(originalCredential)&&!JSON.stringify(p).includes(originalFinance),'fixture secrets must not appear in export');
+              }
+              equal(raw(),before,'export leaves state untouched');verifyCredentials();
+              return {fullPhotoCount:Object.keys(full.images).length,fullFilename:captures[0].name,dataOnlyFilename:captures[1].name,version:14,credentialsExcluded:true,storedDataUnchanged:true};
+            });
+            await record('preview_and_cancel_import',async()=>{
+              const before=raw(),oldAlert=window.alert;window.alert=m=>alerts.push(String(m));
+              try{await app.previewBackup87(fakeEvent(full));}finally{window.alert=oldAlert;}
+              assert(alerts.some(x=>x.includes('事前確認')&&x.includes('写真：1枚')),'preview shows actual photo count');
+              equal(raw(),before,'preview does not persist');equal(await ImageDB.getImage(photoId),originalImage,'preview does not change photo');
+              const replacement=clone(full);replacement.data.inventory[0].amount=123;
+              await importFile(replacement,false);
+              equal(raw(),before,'canceled import does not persist');equal(inventory(),originalInventory,'canceled import leaves inventory');equal(await ImageDB.getImage(photoId),originalImage,'canceled import leaves image');
+              return {previewValidated:true,previewNoChanges:true,declinedRestoreNoChanges:true};
+            });
+            await record('restore_full_from_file_and_keep_existing_photos',async()=>{
+              app.data.inventory[0].amount=987;app.data.shoppingList[0].amount='9';app.data.calendarLogs[0].memo='changed';app.data.recipes[0].title='changed';app.saveState(true);
+              await ImageDB.saveImage(photoId,newImage);await ImageDB.saveImage(extraId,extraImage);
+              assert(await ImageDB.getImage(photoId)===newImage,'photo fixture changed before restore');
+              const foreign=clone(full);
+              foreign.data.settings.masterPasscode='foreign-fixture-master';foreign.data.settings.financePrivacy.pin='foreign-fixture-finance';
+              await importFile(foreign,true);
+              equal(inventory(),originalInventory,'inventory restored');equal(shopping(),originalShopping,'shopping restored');equal(meal(),originalLog,'calendar restored');equal(app.data.recipes.find(x=>x.id===recipeId).title,'第191段階テスト料理','recipe restored');
+              equal(await ImageDB.getImage(photoId),originalImage,'matching photo restored');equal(await ImageDB.getImage(extraId),extraImage,'unrelated existing photo retained');
+              verifyCredentials();verifyPersisted();equal(app.historyStack.length,0,'old undo history cleared');equal(app.redoStack.length,0,'old redo history cleared');
+              return {recipeRestored:true,inventoryRestored:true,calendarRestored:true,shoppingRestored:true,photoRestored:true,extraPhotoPreserved:true,localCredentialsPreserved:true,pendingMarkerCleared:true};
+            });
+            await record('data_only_restore_and_photo_only_restore',async()=>{
+              await ImageDB.saveImage(photoId,newImage);app.data.inventory[0].amount=55;app.saveState(true);
+              await importFile(dataOnly,true);equal(inventory(),originalInventory,'data-only restores record');equal(await ImageDB.getImage(photoId),newImage,'data-only leaves existing photo');equal(await ImageDB.getImage(extraId),extraImage,'data-only leaves unrelated photo');
+              const before=raw();await app.restoreBackupPayload({version:14,type:'photos_batch',images:{[tmpId]:originalImage}});
+              equal(raw(),before,'photo-only does not replace text');equal(await ImageDB.getImage(tmpId),originalImage,'photo-only restores photo');equal(await ImageDB.getImage(photoId),newImage,'photo-only leaves other photos');verifyCredentials();verifyPersisted();
+              return {dataOnlyRestoresText:true,dataOnlyPreservesPhotos:true,photoOnlyAddsImage:true,photoOnlyPreservesText:true};
+            });
+            await record('reject_invalid_files_and_missing_photo_cancel',async()=>{
+              const before=raw(),savedImage=await ImageDB.getImage(photoId);
+              const future=clone(full);future.version=99;
+              assert((await reject(future,'future format')).includes('新しい形式'),'new version rejection');
+              const malformed=clone(full);malformed.data.inventory='invalid';
+              await reject(malformed,'malformed inventory');
+              const broken=clone(full);broken.images[photoId]='data:image/png;base64,AAAA';
+              assert((await reject(broken,'corrupt image')).includes('写真データを開けません'),'corrupt photo rejected');
+              const missing=clone(dataOnly);missing.data.recipes[0].mainImageId='stage191-nonexistent-photo';
+              const prevConfirm=window.confirm;window.confirm=()=>false;try{assert((await reject(missing,'missing photo cancellation')).includes('写真不足'),'missing photo cancel');}finally{window.confirm=prevConfirm;}
+              equal(raw(),before,'invalid restore leaves committed text');equal(await ImageDB.getImage(photoId),savedImage,'invalid restore leaves existing photo');equal(await ImageDB.getImage(extraId),extraImage,'invalid restore leaves unrelated image');assert(!app._restoreWriting,'restore flag released');
+              verifyCredentials();verifyPersisted();return {futureVersionRejected:true,invalidRecordRejected:true,corruptPhotoRejected:true,missingPhotoCancellationSafe:true,priorRecordsPreserved:true,priorPhotosPreserved:true};
+            });
+            await record('undo_redo_and_concurrent_save_guard',async()=>{
+              const before=raw();app.data.inventory[0].amount=777;app.saveState(true);equal(app.data.inventory[0].amount,777,'fixture mutation saved');
+              app.undo();equal(app.data.inventory[0].amount,350,'undo restores prior amount');verifyCredentials();verifyPersisted();
+              app.redo();equal(app.data.inventory[0].amount,777,'redo restores edited amount');verifyCredentials();verifyPersisted();
+              const own=raw(),foreign=JSON.parse(own);foreign.inventory[0].amount=222;
+              const external=JSON.stringify(foreign);
+              // Simulated another-tab write in this empty test profile only.
+              app.writeWorkspace85(external);
+              const oldAlert=window.alert;window.alert=()=>{};let refused=false;try{app.data.inventory[0].amount=333;app.saveState(true);}catch(e){refused=!!e.workspaceConflict;}finally{window.alert=oldAlert;}
+              equal(refused,true,'stale save rejected');equal(raw(),external,'other-tab data not overwritten');
+              // Return the test storage to its prior state, avoiding a stale fixture after test.
+              app.writeWorkspace85(own);equal(raw(),own,'isolated fixture restored');equal(await ImageDB.getImage(photoId),newImage,'history does not delete photo');
+              return {undoRestored:true,redoRestored:true,credentialsPreserved:true,otherTabWriteProtected:true,photoPreserved:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage191.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage191-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage191.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=191;out['base_stage']=190;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage191-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          PYTHON
+          python3 /tmp/stage191-browser.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git diff --exit-code -- index.html
+          git add development/stage191-final-verification.json
+          git commit -m "Stage 191: verify backup, photos, restore, history and concurrent storage"
+          git push origin HEAD:main
+          python3 -c 'import json,sys;r=json.load(open("development/stage191-final-verification.json"));sys.exit(0 if r["status"]=="passed" and not r["errors"] else 1)'
