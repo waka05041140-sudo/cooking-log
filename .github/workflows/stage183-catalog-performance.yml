@@ -1,0 +1,110 @@
+name: Apply stage 183 progressive recipe catalog
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage183-catalog-performance.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and optimize catalog rendering
+        run: |
+          set -e
+          echo '6d3fa0de92914500e5ecb394815eb55bbff035c2590f28c8278888f821dc24f7  index.html' | sha256sum -c -
+          python3 - <<'PYTHON'
+          import json,re,hashlib,subprocess,tempfile
+          from pathlib import Path
+          p=Path('index.html');s=p.read_text(encoding='utf-8')
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='6d3fa0de92914500e5ecb394815eb55bbff035c2590f28c8278888f821dc24f7'
+          old="const list=node('div',null,'z287-list'),grid=node('div',null,'z287-grid');list.append(grid);main.append(list);\n let observer=null;const cache=new Map();"
+          new="""const list=node('div',null,'z287-list'),grid=node('div',null,'z287-grid'),more=button('さらに表示',()=>{},'z287-btn z287-more');more.style.cssText='display:none;width:100%;margin:12px 0 4px;min-height:40px';list.append(grid,more);main.append(list);
+           // Stage183: progressively render the full filtered result, without limiting search.
+           let observer=null,moreObserver=null,gridEpoch=0;const cache=new Map(),catalogById=new Map(catalog278.map(r=>[r.id,r]));"""
+          assert s.count(old)==1;s=s.replace(old,new)
+          old="const r=catalog278.find(x=>x.id===frame.dataset.recipeId);if(!r)return;"
+          new="const r=catalogById.get(frame.dataset.recipeId);if(!r)return;"
+          assert s.count(old)==1;s=s.replace(old,new)
+          old="全1000品に器具条件を設定。器具の種類のみ照合。容量・付属品は別途確認。"
+          new="器具条件を設定した料理を対象に絞り込みます。器具の種類のみ照合。容量・付属品は別途確認。"
+          assert s.count(old)==1;s=s.replace(old,new)
+          start=s.index(' function paintGrid(reset=true){')
+          end=s.index('\n search.oninput=',start)
+          oldfun=s[start:end]
+          assert 'rows=o.catalogVariantRows101' in oldfun and 'grid.querySelectorAll' in oldfun
+          newfun=""" function paintGrid(reset=true){
+             const epoch=++gridEpoch;if(observer)observer.disconnect();if(moreObserver)moreObserver.disconnect();observer=moreObserver=null;
+             const query=norm(st.q);
+             let rows=catalog278.filter(r=>(st.category==='すべて'||r.dishCategory===st.category)&&(st.cuisine==='すべて'||r.cuisine===st.cuisine)&&o.recipeTimeMatches9(r.time,st.time)&&(!st.equipment44||o.catalogEquipmentStatus44(r).status==='match')&&(!query||[r.title,...r.ingredients.map(i=>i.name)].some(t=>norm(t).includes(query))));
+             if(st.sort==='time')rows=[...rows].sort((a,b)=>(o.recipeTimeMinutes9(a.time)??Infinity)-(o.recipeTimeMinutes9(b.time)??Infinity));
+             if(st.sort==='name')rows=[...rows].sort((a,b)=>a.title.localeCompare(b.title,'ja'));
+             const matched=rows.length;rows=o.catalogVariantRows101(rows,st.variants101);
+             count.textContent=matched===catalog278.length?catalog278.length+'品':matched+'/'+catalog278.length+'品';
+             const grouped=matched!==rows.length?'（類似'+(matched-rows.length)+'件をまとめる）':'';
+             grid.style.setProperty('--cols',st.cols);grid.dataset.cols=String(st.cols);grid.replaceChildren();
+             if(reset)list.scrollTop=0;
+             let rendered=0;const batchSize=72;
+             const imageObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{if(epoch!==gridEpoch)return;for(const ent of entries)if(ent.isIntersecting){imageObserver.unobserve(ent.target);loadArt(ent.target);}},{root:list,rootMargin:'180px'}):null;
+             observer=imageObserver;
+             const updateMore=()=>{const remaining=rows.length-rendered;variantsHint.textContent=rows.length+'件'+(remaining?'（'+rendered+'件表示中）':'表示')+grouped;more.textContent='さらに表示（残り'+remaining+'件）';more.hidden=remaining===0;more.style.display=remaining?'block':'none';more.disabled=remaining===0;};
+             function appendBatch(){
+               if(epoch!==gridEpoch||rendered>=rows.length)return;
+               const end=Math.min(rendered+batchSize,rows.length),frag=document.createDocumentFragment(),frames=[];
+               for(;rendered<end;rendered++){const r=rows[rendered],b=button(null,()=>showDetail(r),'z287-tile'),frame=art(r);b.setAttribute('aria-label',r.title);b.append(frame,node('span',r.title,'z287-name'));const variant=o.catalogVariantGroup101(r.id);if(variant){const num=variant.ids.filter(id=>catalogById.has(id)).length;if(num>1)b.append(node('span',num+'種の作り方','z287-help'));}frag.append(b);frames.push(frame);}
+               grid.append(frag);frames.forEach(frame=>imageObserver?imageObserver.observe(frame):loadArt(frame));updateMore();
+               if(rendered===rows.length&&moreObserver)moreObserver.disconnect();
+             }
+             more.onclick=appendBatch;
+             if(!rows.length){const empty=node('p',st.equipment44?'登録器具に合う設定済み料理がありません。器具の登録や絞り込み条件を確認してください。未設定の料理は対象外です。':'条件に合う料理がありません。検索条件を変えてみてね。','z287-empty');empty.style.gridColumn='1/-1';grid.append(empty);updateMore();return;}
+             appendBatch();
+             if(rendered<rows.length&&typeof IntersectionObserver==='function'){
+               const advance=new IntersectionObserver(entries=>{if(epoch!==gridEpoch||main.hidden)return;if(entries.some(e=>e.isIntersecting)){advance.unobserve(more);appendBatch();if(rendered<rows.length)advance.observe(more);}},{root:list,rootMargin:'300px'});
+               moreObserver=advance;advance.observe(more);
+             }
+           }"""
+          s=s[:start]+newfun+s[end:]
+          scripts=re.findall(r'<script\b[^>]*>(.*?)</script\s*>',s,re.S|re.I)
+          assert len(scripts)==33
+          with tempfile.TemporaryDirectory() as tmp:
+           for i,script in enumerate(scripts):
+            if not script.strip():continue
+            if script.lstrip().startswith(('{','[')):
+             try:json.loads(script);continue
+             except ValueError: pass
+            f=Path(tmp)/('script'+str(i)+'.js');f.write_text(script,encoding='utf-8');subprocess.run(['node','--check',str(f)],check=True,capture_output=True)
+           # Execute the actual paintGrid function with minimal DOM fixtures.
+           head="""const assert=require('node:assert/strict');
+           class E{constructor(){this.children=[];this.dataset={};this.style={setProperty(){}};this.attrs={};}append(...nodes){for(const n of nodes){if(n.frag)this.children.push(...n.children);else this.children.push(n);}}replaceChildren(){this.children=[];}setAttribute(k,v){this.attrs[k]=v;}}
+           const document={createDocumentFragment(){const e=new E();e.frag=true;return e;}};
+           const node=(tag,text)=>Object.assign(new E(),{textContent:text});const button=(t,f)=>Object.assign(new E(),{onclick:f});const art=r=>Object.assign(new E(),{id:r.id});const loadArt=()=>{};const showDetail=()=>{};
+           const catalog278=Array.from({length:1254},(_,i)=>({id:'id'+i,title:i===1253?'最後のレシピ':'料理'+i,dishCategory:i%2?'主菜':'副菜',cuisine:'和食',time:10,ingredients:[{name:i===1253?'特別材料':'一般材料'}]}));
+           const catalogById=new Map(catalog278.map(r=>[r.id,r]));
+           const o={recipeTimeMatches9:()=>true,catalogEquipmentStatus44:()=>({status:'match'}),recipeTimeMinutes9:r=>r,catalogVariantRows101:(rows,expanded)=>expanded?rows:rows.filter(r=>!['id1','id3','id5'].includes(r.id)),catalogVariantGroup101:()=>null};
+           const norm=x=>String(x).normalize('NFKC');const st={category:'すべて',cuisine:'すべて',time:'すべて',equipment44:false,q:'',sort:'default',variants101:false,cols:3};const grid=new E(),more=new E(),list=new E(),main=new E(),count=new E(),variantsHint=new E();let observer=null,moreObserver=null,gridEpoch=0;
+           """
+           tail="""
+           paintGrid();assert.equal(grid.children.length,72);assert.equal(count.textContent,'1254品');assert.equal(variantsHint.textContent,'1251件（72件表示中）（類似3件をまとめる）');
+           let n=0;while(!more.hidden&&n++<30)more.onclick();assert.equal(grid.children.length,1251);assert.equal(more.hidden,true);assert.equal(grid.children.at(-1).attrs['aria-label'],'最後のレシピ');
+           st.q='特別材料';paintGrid();assert.equal(grid.children.length,1);assert.equal(grid.children[0].attrs['aria-label'],'最後のレシピ');assert.equal(count.textContent,'1/1254品');
+           st.q='見つからない';paintGrid();assert.equal(more.hidden,true);assert.match(grid.children[0].textContent,/条件に合う料理がありません/);
+           st.q='';st.category='主菜';paintGrid();assert.equal(grid.children.length,72);assert.equal(count.textContent,'627/1254品');
+           st.category='すべて';st.variants101=true;st.cols=4;paintGrid();assert.equal(grid.dataset.cols,'4');assert.equal(grid.children.length,72);while(!more.hidden)more.onclick();assert.equal(grid.children.length,1254);
+           // Verify observer-based loading and stale callbacks after a new search.
+           const observed=[];global.IntersectionObserver=class{constructor(cb,opt){this.cb=cb;this.opt=opt;observed.push(this);}observe(){}unobserve(){}disconnect(){}};st.variants101=false;paintGrid();assert.equal(grid.children.length,72);const old=moreObserver;old.cb([{isIntersecting:true}]);assert.equal(grid.children.length,144);st.q='最後のレシピ';paintGrid();old.cb([{isIntersecting:true}]);assert.equal(grid.children.length,1);assert.equal(more.hidden,true);
+           console.log('First batch, all pages, search beyond initial batch, no-results, categories, 4-column mode, observer progression, stale callback test: passed');
+           """
+           f=Path(tmp)/'progressive-test.js';f.write_text(head+newfun+tail,encoding='utf-8');subprocess.run(['node',str(f)],check=True)
+          p.write_text(s,encoding='utf-8')
+          progress=dict(stage=183,base_stage=182,recipes=1254,linked_candidates=855,missing=399,images=865,used_distinct_images=856,unused=9,gemini_new_requests_paused=True,gemini_requested=32,gemini_confirmed_ids=16,app_changed=True,index_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),browser_smoke_test_base='Published stage182 Chrome page: catalog 1254, grouped 1251; shirasu bowl search, image, 2->4 servings (320g->640g rice, 100g->200g shirasu, 4->8 shiso, 1->2 nori, 2 tsp->4 tsp soy sauce), restored 2 servings, optional ginger note visible; all three held art recipes showed illustration unavailable; stage180 Hoba miso mushroom recipe search, image, equipment, ingredients, instructions visible. Initial catalog navigation had browser timeouts but completed.',improvement='First 72 recipe tiles rendered initially instead of 1251 grouped tiles, auto append 72 near scroll end with explicit load-more fallback, search still covers all 1254, filters and grouped results preserved. Stale equipment count copy corrected. No recipe, image mapping, local user data or preference changes.',validation='33 inline scripts parse; actual paintGrid function fixture: initial count, complete pagination, search last recipe, empty, filter, column, intersection observer and stale callbacks passed.',next_task='Retest stage183 published page and initial card count, verify all remaining features on mobile; no new Gemini requests. Physical iPhone and cooking not verified.')
+          Path('development/stage183-progress.json').write_text(json.dumps(progress,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print(progress['index_sha256'])
+          PYTHON
+          echo '8f89a20285887556a841fbc4d33ddedd0939e6ca66c2caa938579ef756faebb2  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html development/stage183-progress.json
+          git commit -m "Stage 183: progressively render recipe catalog and verify published stage 182"
+          git push origin HEAD:main
