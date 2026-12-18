@@ -1,0 +1,67 @@
+name: Apply stage 177 reviewed recipes
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage177-recipes.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate assets and apply reviewed recipes
+        run: |
+          set -e
+          echo '4e5178c1ca8c1fc811cd4fdf6ef1c32c74b8ec7946e25cb1fdf7f69db0ff6720  index.html' | sha256sum -c -
+          for n in 245 249 256 264 270 280 365 369 373 374 377 387 388 393 408 465 492 520 529 495; do test -s "recipe-art/remake/$n.webp"; done
+          python3 - <<'PY'
+          import csv, json, re, hashlib, subprocess, tempfile
+          from pathlib import Path
+          rows=json.loads(r'''[["136:4","ひき肉と大根のカレー煮","主菜","和食",25,"P","大根|300|g;豚ひき肉|150|g;玉ねぎ|80|g;サラダ油|2|小さじ;水|250|ml;カレー粉|2|小さじ;醤油|1|大さじ;みりん|1|大さじ;片栗粉|1|小さじ;水|2|小さじ;小ねぎ|5|g","大根は皮をむいて2cm角に切り、玉ねぎはみじん切りにする。|フライパンに油を中火で熱し、ひき肉と玉ねぎを3〜4分炒める。大根とカレー粉を加えて1分炒める。|水250ml、醤油、みりんを加え、ふたをして弱めの中火で12〜15分煮る。大根に竹串が通ったら片栗粉を水2小さじで溶いて回し入れ、混ぜながら1分ほど煮て小ねぎを散らす。"],["137:0","鶏肉のカチャトーラ","主菜","洋食",30,"P","鶏もも肉|300|g;玉ねぎ|100|g;赤パプリカ|80|g;しめじ|80|g;カットトマト缶|200|g;にんにく|5|g;オリーブオイル|1|大さじ;白ワイン|2|大さじ;塩|3|g;こしょう|少々|適量;パセリ|少々|適量","鶏肉は一口大に切り、塩の半量とこしょうを振る。玉ねぎは薄切り、パプリカは2cm角、しめじはほぐし、にんにくはみじん切りにする。|フライパンに油とにんにくを入れて弱火で香りを出し、鶏肉を中火で皮目から3分、返して2分焼く。野菜としめじを加え3分炒める。|白ワイン、トマト缶、残りの塩を加えてふたをし、弱めの中火で12〜15分煮る。鶏肉に火が通ったらふたを外し、2分ほど煮詰めてパセリを散らす。"],["137:7","鶏もも肉とさといもののり塩焼き","主菜","和食",25,"KP","鶏もも肉|250|g;里芋|200|g;塩|2|g;青のり|1|小さじ;片栗粉|1|大さじ;サラダ油|1|大さじ","里芋は皮をむき、2〜3cm角に切って沸騰した湯で8〜10分ゆで、竹串が通ったら湯を切る。鶏肉は一口大に切り、塩の半量を振って片栗粉をまぶす。|フライパンに油を中火で熱し、鶏肉を皮目から4分、返して3分ほど焼く。里芋を加え、転がしながら3〜4分焼く。|鶏肉に火が通ったら残りの塩と青のりを加え、全体にからめる。"],["138:7","鶏むね肉のコーンフレーク焼き","主菜","洋食",30,"O","鶏むね肉|300|g;コーンフレーク（無糖）|60|g;薄力粉|2|大さじ;卵|1|個;塩|2|g;こしょう|少々|適量;サラダ油|1|大さじ;レモン|0.25|個","オーブンを200℃に予熱する。鶏肉は厚さ1.5cm程度のそぎ切りにして塩、こしょうを振る。コーンフレークは粗く砕く。|鶏肉に薄力粉、溶き卵、コーンフレークの順につける。天板に並べ、表面に油を薄くかける。|200℃のオーブンで18〜22分焼き、途中で一度返す。中心まで火が通り衣が香ばしくなったらレモンをくし形に切って添える。"],["139:5","えびとキャベツの梅炒め","主菜","和食",15,"P","むきえび|200|g;キャベツ|200|g;梅干し|2|個;酒|1|大さじ;みりん|1|小さじ;醤油|1|小さじ;サラダ油|2|小さじ","えびは背わたを取り水気を拭く。キャベツはざく切りにし、梅干しは種を除いてたたき、酒、みりん、醤油と混ぜる。|フライパンに油を中火で熱し、えびを1〜2分炒める。表面が色づいたらキャベツを加え、2〜3分炒める。|梅だれを加えて手早くからめ、えびの中心まで火が通ったら盛る。"],["140:7","ほたてと長芋の塩炒め","主菜","和食",15,"P","ほたて貝柱（加熱用）|160|g;長芋|180|g;スナップえんどう|60|g;サラダ油|2|小さじ;酒|1|大さじ;塩|2|g;こしょう|少々|適量","ほたての水気を拭く。長芋は皮をむいて1cm厚さの半月切りにし、スナップえんどうは筋を取る。|フライパンに油を中火で熱し、長芋を両面2分ずつ焼く。ほたてとスナップえんどうを入れて2分炒める。|酒を加えてふたをし2〜3分蒸し焼きにする。ほたてに火が通ったら塩、こしょうで味を調える。"],["151:4","カリフラワーの甘酢漬け","副菜","和食",45,"K","カリフラワー|250|g;酢|3|大さじ;砂糖|1.5|大さじ;塩|2|g;水|2|大さじ","カリフラワーを小房に分け、沸騰した湯で2〜3分ゆでて水気を切る。|酢、砂糖、塩、水を混ぜ、砂糖を溶かす。|温かいうちにカリフラワーと甘酢を合わせ、粗熱を取って冷蔵庫で30分以上なじませる。"],["152:0","ゴーヤの梅おかか和え","副菜","和食",15,"K","ゴーヤ|150|g;塩|2|g;梅干し|1|個;かつお節|3|g;醤油|1|小さじ;砂糖|1|小さじ","ゴーヤは縦半分に切って種とわたを取り、3mm厚さに切る。塩をもみ込んで5分置く。|沸騰した湯で1分半〜2分ゆで、冷水に取って水気をよく絞る。|梅干しの種を除いてたたき、ゴーヤ、かつお節、醤油、砂糖を和える。"],["152:4","ニース風サラダ","副菜","洋食",20,"K","じゃがいも|150|g;卵|2|個;ツナ缶|70|g;ミニトマト|100|g;サニーレタス|60|g;いんげん|60|g;ブラックオリーブ|20|g;オリーブオイル|2|大さじ;酢|1|大さじ;粒マスタード|1|小さじ;塩|1|g;こしょう|少々|適量","じゃがいもは皮をむいて一口大に切り、水から10〜12分ゆでる。いんげんは筋を取り、別の湯で2〜3分ゆでる。卵は沸騰した湯で10分ゆで、冷やして殻をむく。|レタスをちぎり、トマトと卵を半分に切る。ツナの汁気を切り、オリーブを用意する。|油、酢、粒マスタード、塩、こしょうを混ぜる。具材を皿に盛り、ドレッシングをかける。"],["152:5","ブロッコリーとじゃがいものアンチョビ炒め","副菜","洋食",20,"KP","ブロッコリー|150|g;じゃがいも|200|g;アンチョビ|10|g;にんにく|5|g;オリーブオイル|1|大さじ;こしょう|少々|適量","じゃがいもは皮をむいて2cm角に切り、水から8〜10分ゆでる。ブロッコリーを小房に分け、同じ鍋に加えて2分ゆで、湯を切る。|フライパンに油、みじん切りのにんにく、刻んだアンチョビを入れて弱火で炒める。|じゃがいもとブロッコリーを加え、中火で2〜3分炒めて香ばしく焼き、こしょうを振る。"],["153:0","切り干し大根とツナのごまマヨ和え","副菜","和食",15,"K","切り干し大根（乾燥）|30|g;ツナ缶|70|g;マヨネーズ|2|大さじ;すりごま|1|大さじ;醤油|1|小さじ","切り干し大根を洗い、水に10〜15分浸して戻す。水気を絞って食べやすい長さに切る。|沸騰した湯で2分ゆでてざるに上げ、冷まして水気をよく絞る。ツナの汁気を切る。|切り干し大根、ツナ、マヨネーズ、すりごま、醤油を和える。"],["154:2","かぶの葉とちりめんじゃこのふりかけ","副菜","和食",10,"P","かぶの葉|100|g;ちりめんじゃこ|20|g;ごま油|2|小さじ;醤油|1|小さじ;みりん|1|小さじ;白いりごま|1|小さじ","かぶの葉を洗って水気を拭き、5mm幅に細かく刻む。|フライパンにごま油を中火で熱し、かぶの葉を2〜3分炒める。ちりめんじゃこを加え1分炒める。|醤油、みりんを加えて水分が少なくなるまで1〜2分炒め、白ごまを混ぜる。"],["154:3","大根と柿のなます","副菜","和食",25,"","大根|200|g;柿|100|g;塩|2|g;酢|2|大さじ;砂糖|2|小さじ","大根は皮をむいて細切りにし、塩をもみ込んで5〜7分置く。柿は皮をむいて種を除き、細切りにする。|大根の水気を絞り、酢と砂糖を混ぜて甘酢を作る。|大根と柿を甘酢で和え、冷蔵庫で10分ほどなじませる。"],["155:0","れんこんとひじきのごまマヨ和え","副菜","和食",20,"K","れんこん|150|g;乾燥ひじき|5|g;マヨネーズ|2|大さじ;すりごま|1|大さじ;醤油|1|小さじ;酢|1|小さじ","ひじきは袋の表示に従って水で戻す。れんこんは皮をむき2〜3mm厚さの半月切りまたはいちょう切りにする。|沸騰した湯でれんこんを3分、ひじきを別に3〜5分ゆでる。ざるに上げて冷まし、水気を切る。|マヨネーズ、すりごま、醤油、酢を混ぜ、れんこんとひじきを和える。"],["156:7","スナップえんどうのアンチョビ炒め","副菜","洋食",10,"P","スナップえんどう|150|g;アンチョビ|10|g;にんにく|5|g;オリーブオイル|2|小さじ;水|2|大さじ;こしょう|少々|適量","スナップえんどうは両側の筋を取り、にんにくとアンチョビは細かく刻む。|フライパンに油、にんにく、アンチョビを入れ弱火で香りを出す。スナップえんどうと水を加え、ふたをして中火で2〜3分蒸し焼きにする。|ふたを外して水分を飛ばし、こしょうを振る。"],["164:0","グラタントースト","主食","洋食",20,"PO","食パン（6枚切り）|2|枚;玉ねぎ|60|g;ベーコン|40|g;無塩バター|10|g;薄力粉|1|大さじ;牛乳|150|ml;ピザ用チーズ|40|g;塩|1|g;こしょう|少々|適量;パセリ|少々|適量","玉ねぎは薄切り、ベーコンは1cm幅に切る。フライパンにバターを溶かし、中火で玉ねぎとベーコンを3分炒める。|弱火にして薄力粉を加え1分炒め、牛乳を少しずつ加えて混ぜる。中火で3〜5分とろみが付くまで加熱し、塩、こしょうで調える。|食パンにソースをのせてチーズを散らし、トースターで5〜7分、チーズに焼き色が付くまで焼き、パセリを散らす。"],["167:3","抹茶ティラミス","デザート","洋食",140,"","マスカルポーネ|100|g;生クリーム|100|ml;砂糖|25|g;ビスケット|50|g;抹茶|5|g;湯|60|ml","抹茶3gを湯で溶かし、冷ます。マスカルポーネをなめらかに混ぜる。|生クリームと砂糖をボウルに入れ、柔らかい角が立つまで泡立ててマスカルポーネと混ぜる。|器にビスケットを敷き、抹茶液を含ませてクリームを重ねる。冷蔵庫で2時間以上冷やし、残りの抹茶を茶こしで振る。"],["170:7","たい焼き","デザート","和食",25,"P","薄力粉|100|g;ベーキングパウダー|4|g;砂糖|20|g;卵|1|個;牛乳|100|ml;つぶあん|120|g;サラダ油|2|小さじ","薄力粉とベーキングパウダーを混ぜる。別のボウルで卵、砂糖、牛乳を混ぜ、粉を加えて粉気がなくなるまで混ぜる。|たい焼き型の両面に油を薄く塗って弱めの中火で温め、生地を型の半分ほど流し、あんを中央に置いて生地を少量かぶせる。|型を閉じ、片面2〜3分ずつ焼く。焼き色が付き、生地の中心まで火が通ったら取り出す。残りも同様に焼く。"],["172:0","レモンパウンドケーキ","デザート","洋食",50,"O","無塩バター|60|g;砂糖|55|g;卵|1|個;薄力粉|65|g;ベーキングパウダー|2|g;レモン汁|1|大さじ;レモンの皮|少々|適量","オーブンを170℃に予熱し、小さめのパウンド型に敷き紙を入れる。室温に戻したバターと砂糖を白っぽくなるまで混ぜる。|溶き卵を3回に分けて加え、その都度よく混ぜる。レモン汁とすりおろした皮を加え、ふるった薄力粉とベーキングパウダーを混ぜる。|型に流し、170℃で30〜35分焼く。竹串を刺して生地が付かなくなったら型から出して冷ます。"],["167:6","りんごのカスタードグラタン","デザート","洋食",30,"KO","りんご|200|g;卵黄|1|個;砂糖|20|g;薄力粉|10|g;牛乳|150|ml;無塩バター|5|g","りんごは皮と芯を除き、5mm厚さの薄切りにする。耐熱皿にバターを薄く塗る。|小鍋で卵黄、砂糖、薄力粉を混ぜ、牛乳を少量ずつ加える。弱めの中火で絶えず混ぜ、3〜5分加熱してとろみを付ける。|耐熱皿にカスタードを広げてりんごを並べ、200℃に予熱したオーブンで15〜18分焼く。りんごが柔らかくなり表面に焼き色が付いたら取り出す。"]]''')
+          p=Path('index.html')
+          s=p.read_text(encoding='utf-8')
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='4e5178c1ca8c1fc811cd4fdf6ef1c32c74b8ec7946e25cb1fdf7f69db0ff6720'
+          match=re.search(r'const remake128PreferredRaw=(\{[^\n]+?\});',s)
+          mapping=json.loads(match[1])
+          assert len(rows)==20 and len(set(r[0] for r in rows))==20 and len(set(r[1] for r in rows))==20
+          additions=[]; equip={}; decisions=[]
+          for i,(key,title,cat,cuisine,minutes,eq,ingredients,steps) in enumerate(rows,1157):
+              assert title not in mapping, title
+              assert '"title":'+json.dumps(title,ensure_ascii=False) not in s, title
+              assert 'catalog278_'+str(i) not in s
+              rid='catalog278_'+str(i)
+              rec=dict(id=rid,title=title,dishCategory=cat,cuisine=cuisine,servings=2,scene='夜',season='通年',time=str(minutes)+'分',estimatedCost='',tags={},cookCount=0,cookCountLegacy=0,ingredients=[dict(zip(('name','amount','unit'),item.split('|'))) for item in ingredients.split(';')],steps=[dict(text=t,imageId=None) for t in steps.split('|')])
+              assert len(rec['steps'])==3 and len(rec['ingredients'])>=4
+              additions.append(rec);equip[rid]=list(eq);mapping[title]=key
+              decisions.append(dict(id=rid,title=title,key=key,decision='add',reason='元画像の料理名と、実物の主な具材・仕上がりが整合。家庭用レシピを新規追加。'))
+          dump=lambda x:json.dumps(x,ensure_ascii=False,separators=(',',':'))
+          s=s[:match.start(1)]+dump(mapping)+s[match.end(1):]
+          marker='app.catalog278SyncStage23(1156);'
+          assert s.count(marker)==1
+          patch='/* Stage177: 20 visually reviewed original home recipes. */\n(()=>{const additions='+dump(additions)+';const prev=app.catalog278Entries;app.catalog278Entries=function(...args){return prev.apply(this,args).concat(JSON.parse(JSON.stringify(additions)));};const map=app.catalogEquipmentMap44;const extra='+dump(equip)+';app.catalogEquipmentMap44=function(){return {...map.call(this),...JSON.parse(JSON.stringify(extra))};};})();\napp.catalog278SyncStage23(1176);'
+          s=s.replace(marker,patch)
+          scripts=re.findall(r'<script\b[^>]*>(.*?)</script\s*>',s,re.S|re.I)
+          assert len(scripts)>20
+          with tempfile.TemporaryDirectory() as tmp:
+              for i,script in enumerate(scripts):
+                  if not script.strip(): continue
+                  # Exclude embedded non-executable JSON data scripts.
+                  if script.lstrip().startswith(('{','[')):
+                      try: json.loads(script); continue
+                      except ValueError: pass
+                  f=Path(tmp)/('script'+str(i)+'.js');f.write_text(script,encoding='utf-8')
+                  subprocess.run(['node','--check',str(f)],check=True,capture_output=True)
+          p.write_text(s,encoding='utf-8')
+          progress=dict(stage=177,recipes=1176,images=865,linked_candidates=769,missing=407,unused=95,gemini_requested=32,gemini_new_requests_paused=True,base_index_sha='9a95442fe1cb6c22284ac3d7816b56206bb95d9b',review_source='stage177_review.jpg actual 51 image thumbnails; stage169 recipe and image ledgers; 20 clear matches selected',linked=decisions,changes='20 new recipes and reviewed existing artwork; no existing recipes modified',next_task='Review the remaining 95 unused images; then audit linked candidates. Prioritize existing recipes before additions. No new Gemini requests yet. Cooking and device tests incomplete.')
+          Path('development').mkdir(exist_ok=True)
+          Path('development/stage177-progress.json').write_text(json.dumps(progress,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('Stage177 SHA256',hashlib.sha256(p.read_bytes()).hexdigest(),'scripts:',len(scripts))
+          PY
+          echo 'faecae7f314f8822982fc51f2509008a673cf17a8a26cbca7e178f39ed48973f  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html development/stage177-progress.json
+          git commit -m "Stage 177: add 20 original visually matched recipes"
+          git push origin HEAD:main
