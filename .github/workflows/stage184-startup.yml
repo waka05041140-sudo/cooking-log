@@ -1,0 +1,117 @@
+name: Apply stage 184 startup performance
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage184-startup.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare startup data before and after optimization
+        run: |
+          set -e
+          cp index.html /tmp/stage183-base.html
+          cat >/tmp/stage184-patch.py <<'PYTHON'
+          from pathlib import Path
+          import hashlib,sys
+          p=Path(sys.argv[1])
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='8f89a20285887556a841fbc4d33ddedd0939e6ca66c2caa938579ef756faebb2'
+          s=p.read_text(encoding='utf-8')
+          old="      foodFacts(name) {return (this.data.settings.foodFacts||[]).find(r=>this.sameIngredient(r.name,name))||this.builtinFoodFacts.find(r=>this.sameIngredient(r.name,name))||this.nutritionFacts169().find(r=>this.sameIngredient(r.name,name))||{};},"
+          new=old+"""
+                // Stage184: batch startup additions; retain the exact same ingredient equivalence and first-match precedence.
+                // This index is local to a synchronous batch; user aliases and food facts are never persistently cached.
+                stage184AddFoodFacts(rows,added) {
+                  const key=name=>this.ingredientCategoryKey(this.ingredientAliasKey(name));
+                  const first=new Map();
+                  for(const list of [this.data.settings.foodFacts||[],this.builtinFoodFacts,this.nutritionFacts169()]){
+                    for(const r of list){const k=key(r.name);if(!first.has(k))first.set(k,r);}
+                  }
+                  // A new built-in row outranks a nutrition fallback only when no matching named fact exists.
+                  for(const f of rows){
+                    const k=key(f.name),existing=first.get(k);
+                    if(!existing?.name){
+                      this.builtinFoodFacts.push(f);added.push(f.name);
+                      // In normal startup all facts have names. Preserve legacy precedence for unusual blank entries.
+                      if(!first.has(k))first.set(k,f);
+                      else first.set(k,this.foodFacts(f.name));
+                    }
+                  }
+                },"""
+          assert s.count(old)==1
+          s=s.replace(old,new)
+          old="for(const f of rows){if(!app.foodFacts(f.name).name){app.builtinFoodFacts.push(f);added.push(f.name);}}"
+          assert s.count(old)==8
+          s=s.replace(old,"app.stage184AddFoodFacts(rows,added);")
+          old="catalog278.splice(0,catalog278.length,...JSON.parse(JSON.stringify(final)));this.catalog278Entries=()=>JSON.parse(JSON.stringify(catalog278));"
+          new="catalog278.splice(0,catalog278.length,...final);this.catalog278Entries=()=>JSON.parse(JSON.stringify(catalog278));"
+          assert s.count(old)==1
+          s=s.replace(old,new)
+          p.write_text(s,encoding='utf-8')
+          print(hashlib.sha256(p.read_bytes()).hexdigest())
+          PYTHON
+          cat >/tmp/stage184-test.cjs <<'JAVASCRIPT'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').slice(-5).join('\n'));process.exit(1)}
+          }
+          const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const result=vm.runInContext(`(()=>{
+          const rows=app.catalog278Entries();
+          const before=JSON.stringify(rows);
+          if(rows.length!==1254||new Set(rows.map(r=>r.id)).size!==1254)throw Error('catalog count');
+          rows[0].title='test';if(rows[0].ingredients?.[0])rows[0].ingredients[0].name='test';
+          if(JSON.stringify(app.catalog278Entries())!==before)throw Error('catalog copy independence');
+          return {recipes:app.catalog278Entries(),foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44(),settings:app.data.settings};
+          })()`,ctx);
+          for(const [key,value] of Object.entries(result))console.log('HASH',key,hash(value),Array.isArray(value)?value.length:'');
+          const aliasTest=vm.runInContext(`(()=>{
+          const saved=app.data.settings;
+          app.data.settings={...saved,ingredientAliases:[['特別な食材','別名食材']],foodFacts:[{name:'特別な食材',marker:'manual'}]};
+          const rows=[{name:'別名食材',marker:'skip'},{name:'試験用材料',marker:'first'},{name:'試験用材料',marker:'duplicate'},{name:'豆腐',marker:'existing'}],added=[];
+          if(app.stage184AddFoodFacts)app.stage184AddFoodFacts(rows,added);
+          else for(const f of rows){if(!app.foodFacts(f.name).name){app.builtinFoodFacts.push(f);added.push(f.name);}}
+          if(app.foodFacts('別名食材').marker!=='manual'||app.foodFacts('試験用材料').marker!=='first'||added.length!==1||added[0]!=='試験用材料')throw Error('food lookup precedence');
+          return {added,alias:app.foodFacts('別名食材'),newFact:app.foodFacts('試験用材料'),existing:app.foodFacts('豆腐')};
+          })()`,ctx);
+          console.log('HASH aliasTest',hash(aliasTest));
+          JAVASCRIPT
+          python3 /tmp/stage184-patch.py index.html
+          echo '34e151e9edebceaab64bfdbf7f908210fd7306d7da8f9367378c3ca260d29226  index.html' | sha256sum -c -
+          node /tmp/stage184-test.cjs /tmp/stage183-base.html > /tmp/stage184-before.log
+          node /tmp/stage184-test.cjs index.html > /tmp/stage184-after.log
+          cat /tmp/stage184-before.log /tmp/stage184-after.log
+          diff -u <(grep '^HASH ' /tmp/stage184-before.log) <(grep '^HASH ' /tmp/stage184-after.log)
+          python3 - <<'PYTHON'
+          import re,json,hashlib
+          from pathlib import Path
+          base=Path('/tmp/stage183-base.html').read_text()
+          new=Path('index.html').read_text()
+          art=lambda s:re.findall(r'data:[^;,\s]+;base64,[A-Za-z0-9+/=]+',s)
+          assert art(base)==art(new)
+          assert len(re.findall(r'<script\b[^>]*>',new))==33
+          def timing(path):
+              rows={int(k):int(v) for k,v in re.findall(r'^(\d+) (\d+)$',Path(path).read_text(),re.M)}
+              assert len(rows)==33
+              return dict(all_inline_ms=sum(rows.values()),food_facts_and_recipe_stage_ms=sum(rows[i] for i in (30,31,32)),per_script_ms=rows)
+          progress=dict(stage=184,base_stage=183,recipes=1254,linked_candidates=855,missing=399,images=865,used_distinct_images=856,unused=9,gemini_new_requests_paused=True,gemini_requested=32,gemini_confirmed_ids=16,app_changed=True,index_sha256=hashlib.sha256(Path('index.html').read_bytes()).hexdigest(),improvement='Eight startup food-fact loops use a temporary canonical-key lookup; same user/alias/builtin/official precedence retained. Remove redundant second recipe deep-copy in validated catalog sync while preserving independent copies on API reads. Artwork and user storage code unchanged.',validation='All 33 inline scripts evaluated in a minimal DOM fixture, exact digests match for full recipes, built-in food facts, official nutrition facts, equipment, settings and alias precedence test. All embedded base64 images unchanged. Catalog returns independent copies.',benchmark_environment='Node VM with simulated DOM, no DOMContentLoaded, no image decoding, no network, not device startup or browser rendering time.',before=timing('/tmp/stage184-before.log'),after=timing('/tmp/stage184-after.log'),hashes=Path('/tmp/stage184-after.log').read_text().split('HASH ',1)[1].splitlines(),next_task='Verify public page again, including catalog search and details, then continue regression checks. No new Gemini requests. Physical iPhone not verified.')
+          Path('development/stage184-progress.json').write_text(json.dumps(progress,ensure_ascii=False,indent=2)+'\n')
+          PYTHON
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html development/stage184-progress.json
+          git commit -m "Stage 184: reduce startup data processing without changing catalog contents"
+          git push origin HEAD:main
