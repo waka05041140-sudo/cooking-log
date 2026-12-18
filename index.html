@@ -8936,10 +8936,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
         const stockCard=r=>{const x=info.get(r.id);return this.renderRecipeCard(r)+(x?`<div class="px-2 pb-1 text-[11px] text-slate-600 flex flex-wrap gap-2"><span class="${x.missing?'text-rose-600':'text-emerald-700'}">${!x.rows.length?'材料未登録':x.missing?'不足・不明 '+x.missing+'品':'在庫で足りる見込み'}</span><span>期限間近 ${x.urgent}品</span><span>材料費 ${x.cost.complete?this.mealCostLabel(x.cost)+x.cost.total+'円':'未確定'}</span></div>${this.renderOneMissing(x)}${this.renderSuggestionSales(x,d.date)}`:"");};
         const f = this.filters;
         const dishCats = this.getDishCategories();
-        const allIngredientNames = Array.from(new Set([
-          ...this.data.recipes.flatMap(r => (r.ingredients || []).map(i => i.name)),
-          ...this.data.inventory.map(i => i.name)
-        ]));
+        const allIngredientNames = this.recipeFilterNames186();
 
         const searchOpenAttr = (this._if38State?.recipe?.outerOpen ?? (!collapseSearchInitially||f.selectedIngredients.length>0)) ? 'open' : '';
         const ingFilterOpenAttr = (this._if38State?.recipe?.innerOpen ?? (f.selectedIngredients.length>0)) ? 'open' : '';
@@ -8986,7 +8983,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
             ${invBarHtml}
             ${invSearch?`<details class="bg-emerald-50 border border-emerald-200 rounded-2xl p-2 text-xs" ${d.more?'open':''} ontoggle="app._suggestionOptions.more=this.open"><summary class="font-bold text-emerald-800">在庫・期限・材料費の詳細条件</summary><div class="grid grid-cols-2 gap-2 mt-2"><label class="min-w-0">作る日<input type="date" class="block w-full min-w-0 max-w-full rounded-lg border p-1" value="${this.escapeHtml(d.date)}" onchange="if(this.value){app._suggestionOptions.date=this.value;app.renderPreserveScroll()}"></label><label>人数${app.servingsControl(d.servings, '', 'onchange="app._suggestionOptions.servings=Number(this.value);app.renderPreserveScroll()"', 0.1, MAX_SERVINGS, false)} </label></div><div class="flex flex-wrap gap-1 mt-2">${[['only','在庫だけ'],['oneMissing','あと1品'],['urgent','期限間近'],['sale','特売候補']].map(([k,t])=>`<button class="rounded-lg border px-2 py-1 ${d[k]?'bg-emerald-600 text-white':'bg-white text-emerald-800'}" onclick="app._suggestionOptions.${k}=!app._suggestionOptions.${k};app.renderPreserveScroll()">${t}</button>`).join('')}</div><div class="flex flex-wrap gap-1 mt-2">${[['stock','不足が少ない'],['expiry','期限間近順'],['cost','材料費順'],['sale','特売候補順']].map(([k,t])=>`<button class="rounded-lg border px-2 py-1 ${d.sort===k?'bg-emerald-600 text-white':'bg-white'}" onclick="app._suggestionOptions.sort='${k}';app.renderPreserveScroll()">${t}</button>`).join('')}</div><label class="block mt-2">期限間近の日数 <input type="number" min="0" class="w-16 border rounded p-1" value="${d.days}" onchange="if(Number.isInteger(Number(this.value))&&Number(this.value)>=0){app._suggestionOptions.days=Number(this.value);app.renderPreserveScroll()}"></label>${this.renderSuggestionLeftovers(d)}</details>`:''}
 
-            <details ${searchOpenAttr} data-if38-panel="outerOpen" class="bg-white rounded-2xl border border-slate-200 p-2.5 shadow-2xs min-w-0 max-w-full overflow-hidden">
+            <details ${searchOpenAttr} data-if38-panel="outerOpen" ontoggle="app.mountRecipeFilter186(this)" class="bg-white rounded-2xl border border-slate-200 p-2.5 shadow-2xs min-w-0 max-w-full overflow-hidden">
               <summary onclick="app.rememberIngredientFilterPanel(this.parentElement)" class="font-bold text-xs text-slate-700 cursor-pointer flex items-center justify-between gap-2 min-w-0">
                 <span class="truncate"><span class=ui-pixel data-ui-pixel=search aria-hidden=true></span> 検索・絞り込み・並び替え</span>
                 <span class="text-amber-600 font-bold shrink-0">${exactList.length}件</span>
@@ -9033,12 +9030,12 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
                   </div>
                 </div>
 
-                <details ${ingFilterOpenAttr} data-if38-panel="innerOpen" class="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-2 min-w-0 max-w-full overflow-hidden">
+                <details ${ingFilterOpenAttr} data-if38-panel="innerOpen" ontoggle="app.mountRecipeFilter186(this)" class="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-2 min-w-0 max-w-full overflow-hidden">
                   <summary onclick="if(!event.target.closest('button'))app.rememberIngredientFilterPanel(this.parentElement)" class="font-bold text-[11px] text-emerald-800 cursor-pointer flex items-center justify-between gap-2 min-w-0">
                     <span style="min-width:0;white-space:normal;overflow-wrap:anywhere"><span class=ui-pixel data-ui-pixel=ingredient_picker aria-hidden=true></span> 材料から絞り込む（複数選択・AND） ${f.selectedIngredients.length > 0 ? `(${f.selectedIngredients.length}個選択中)` : ''}</span>
                     ${f.selectedIngredients.length > 0 ? `<button type="button" onclick="event.stopPropagation(); app.filters.selectedIngredients=[]; app.renderPreserveScroll();" class="text-[10px] text-slate-600 underline shrink-0">解除</button>` : ''}
                   </summary>
-                  ${this.renderGroupedIngredientFilter('recipe',allIngredientNames,f.selectedIngredients)}
+                  ${searchOpenAttr&&ingFilterOpenAttr?this.renderGroupedIngredientFilter('recipe',allIngredientNames,f.selectedIngredients):'<div data-if38-lazy></div>'}
                 </details>
 
                 <details ${methodFilterOpenAttr} class="rounded-xl border border-purple-200/80 bg-purple-50/40 p-2 min-w-0 max-w-full overflow-hidden">
@@ -9106,6 +9103,19 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
         `;
       },
 
+      // Stage186: build the expensive ingredient picker only when both disclosure panels are open.
+      // Use current data and filter settings at mount time; retain grouped search, aliases and selection.
+      recipeFilterNames186(){
+        return Array.from(new Set([...this.data.recipes.flatMap(r=>(r.ingredients||[]).map(i=>i.name)),...this.data.inventory.map(i=>i.name)]));
+      },
+      mountRecipeFilter186(el){
+        if(!el?.isConnected)return;
+        const outer=el.closest('[data-if38-panel="outerOpen"]');
+        const inner=outer?.querySelector('[data-if38-panel="innerOpen"]');
+        const pending=inner?.querySelector('[data-if38-lazy]');
+        if(!outer?.open||!inner?.open||!pending)return;
+        pending.outerHTML=this.renderGroupedIngredientFilter('recipe',this.recipeFilterNames186(),this.filters.selectedIngredients);
+      },
       ingredientFilterCategory(name) {
         return this.guessShoppingCategory(name);
       },
