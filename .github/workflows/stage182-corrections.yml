@@ -1,0 +1,111 @@
+name: Apply stage 182 reviewed artwork corrections
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage182-corrections.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply and verify photo matching corrections
+        run: |
+          set -e
+          echo 'b13c83c4b1a18a8c27228f224fabb7e01100d0c9c0ad8cdde1d0394eed15d65a  index.html' | sha256sum -c -
+          for p in recipe-art/approved/old-0007.png recipe-art/approved/old-0029.png recipe-art/approved/old-0246.png recipe-art/approved/old-0280.png recipe-art/approved/old-0351.png recipe-art/approved/old-0875.png recipe-art/remake/461.webp recipe-art/remake/535.webp recipe-art/remake/545.webp recipe-art/remake/003.png recipe-art/remake/046.png recipe-art/remake/053.png recipe-art/remake/095.png recipe-art/remake/146.png recipe-art/remake/507.webp recipe-art/remake/511.webp recipe-art/remake/514.webp recipe-art/remake/546.webp recipe-art/remake/016.png; do test -s "$p"; done
+          python3 - <<'PYTHON'
+          
+          import json,re,hashlib,subprocess,tempfile
+          from pathlib import Path
+          rows = json.loads('[{"key": "30:1", "id": "catalog278_117", "title": "カルボナーラ", "path": "recipe-art/approved/old-0007.png", "decision": "presentation", "reason": "卵とベーコンは現行材料に含まれる。卵黄の盛り付け差のみ。卵の追加や非加熱への変更は行わない。"}, {"key": "39:13", "id": "catalog278_279", "title": "しらす丼", "path": "recipe-art/approved/old-0029.png", "decision": "optional", "reason": "好みですりおろししょうがを少量添えてもよい。"}, {"key": "29:14", "id": "catalog278_334", "title": "さつまいものポタージュ", "path": "recipe-art/approved/old-0246.png", "decision": "optional", "reason": "好みでクルトンや刻んだパセリを添えると食感と彩りを楽しめる。"}, {"key": "32:10", "id": "catalog278_343", "title": "塩ラーメン", "path": "recipe-art/approved/old-0280.png", "decision": "optional", "reason": "好みでなるとやメンマを添えてもよい。"}, {"key": "39:6", "id": "catalog278_563", "title": "パエリア", "path": "recipe-art/approved/old-0351.png", "decision": "hold", "reason": "画像にはムール貝形の黒い貝が明瞭。現行はあさり指定のため自動候補を保留。"}, {"key": "1:3", "id": "catalog278_84", "title": "豚の角煮", "path": "recipe-art/approved/old-0875.png", "decision": "optional", "reason": "好みで別に作ったゆで卵を煮汁に絡め、角煮に添えてもよい。"}, {"key": "163:4", "id": "catalog278_373", "title": "ハンバーガー", "path": "recipe-art/remake/461.webp", "decision": "optional", "reason": "好みで焼いたパティにスライスチーズを1枚ずつのせ、余熱で溶かしてから挟んでもよい。"}, {"key": "172:6", "id": "catalog278_40", "title": "コーヒーゼリー", "path": "recipe-art/remake/535.webp", "decision": "optional", "reason": "好みで生クリームを泡立てて添えてもよい。"}, {"key": "174:0", "id": "catalog278_342", "title": "味噌ラーメン", "path": "recipe-art/remake/545.webp", "decision": "hold", "reason": "チャーシュー・煮卵・コーンの画像。現行は豚ひき肉ともやしが主体なので自動候補を保留。"}, {"key": "106:2", "id": "catalog278_339", "title": "とろろそば", "path": "recipe-art/remake/003.png", "decision": "optional", "reason": "好みで温泉卵を添えるととろろとよくなじむ。"}, {"key": "111:5", "id": "catalog278_983", "title": "オクラ納豆丼", "path": "recipe-art/remake/046.png", "decision": "optional", "reason": "好みで温泉卵を添えてもよい。"}, {"key": "112:4", "id": "catalog278_357", "title": "とろろご飯", "path": "recipe-art/remake/053.png", "decision": "optional", "reason": "好みで温泉卵を添えてもよい。"}, {"key": "117:6", "id": "catalog278_299", "title": "魚の煮付け", "path": "recipe-art/remake/095.png", "decision": "hold", "reason": "頭・尾のある丸魚。現行はかれいの切り身指定のため自動候補を保留。"}, {"key": "124:1", "id": "catalog278_804", "title": "ビーフストロガノフ", "path": "recipe-art/remake/146.png", "decision": "optional", "reason": "好みで温かいご飯に添えて盛ってもよい。"}, {"key": "169:2", "id": "catalog278_72", "title": "鶏つくね", "path": "recipe-art/remake/507.webp", "decision": "optional", "reason": "串盛りにするなら肉だねを小さめの丸形にし、焼き上がってから串に刺してもよい。"}, {"key": "169:6", "id": "catalog278_65", "title": "カスタードプリン", "path": "recipe-art/remake/511.webp", "decision": "optional", "reason": "好みで泡立てた生クリームとさくらんぼを少量添えてもよい。"}, {"key": "170:1", "id": "catalog278_745", "title": "ティラミス（卵不使用）", "path": "recipe-art/remake/514.webp", "decision": "optional", "reason": "好みでミントの葉を添えてもよい。"}, {"key": "174:1", "id": "catalog278_41", "title": "ホットケーキ", "path": "recipe-art/remake/546.webp", "decision": "optional", "reason": "好みでバターやメープルシロップを添えてもよい。"}, {"key": "107:7", "id": "catalog278_1021", "title": "瓦そば（フライパン）", "path": "recipe-art/remake/016.png", "decision": "presentation", "reason": "材料と焼いた茶そばの外観は整合。瓦は盛り付け用の器で、フライパン調理の代用として区別。"}]')
+          p=Path('index.html'); old=p.read_bytes()
+          assert hashlib.sha256(old).hexdigest()=='b13c83c4b1a18a8c27228f224fabb7e01100d0c9c0ad8cdde1d0394eed15d65a'
+          s=old.decode('utf-8')
+          dump=lambda x:json.dumps(x,ensure_ascii=False,separators=(',',':'))
+          for r in rows:
+           assert r['id'] in s and r['title'] in s and r['path'].split('/')[-1] in s
+          notes={r['id']:r['reason'] for r in rows if r['decision']=='optional'}
+          hold={r['title']:r['key'] for r in rows if r['decision']=='hold'}
+          assert len(notes)==14 and len(hold)==3
+          oldfun="function exactRecipe270(name){const text=normalize(name);const remake=icons.get(remake128Preferred.get(text));const approved=approved129.filter(x=>normalize(x.name)===text).map(x=>icons.get(x.key));return [...new Set([remake,...approved].filter(x=>x?.kind==='recipe'))];}"
+          assert s.count(oldfun)==1
+          newfun="const stage182HeldRecipeArt=new Map(Object.entries("+dump(hold)+").map(([n,k])=>[normalize(n),k]));\n"+oldfun.replace("x?.kind==='recipe'","x?.kind==='recipe'&&x.key!==stage182HeldRecipeArt.get(text)")
+          s=s.replace(oldfun,newfun)
+          marker='app.catalog278SyncStage23(1254);'
+          assert s.count(marker)==1
+          wrapper='/* Stage182: reviewed optional plating guidance; base ingredients and steps unchanged. */\n(()=>{const prev=app.catalog278Entries;const notes='+dump(notes)+';app.catalog278Entries=function(...args){return prev.apply(this,args).map(r=>{if(!notes[r.id])return r;const step=r.steps[r.steps.length-1];if(!step)throw Error("Missing recipe step: "+r.id);step.pointMemo=[step.pointMemo,notes[r.id]].filter(Boolean).join(" ");return r;});};})();'
+          s=s.replace(marker,wrapper+'\n'+marker)
+          scripts=re.findall(r'<script\b[^>]*>(.*?)</script\s*>',s,re.S|re.I)
+          assert len(scripts)==33
+          with tempfile.TemporaryDirectory() as tmp:
+           for i,script in enumerate(scripts):
+            if not script.strip(): continue
+            if script.lstrip().startswith(('{','[')):
+             try:json.loads(script);continue
+             except ValueError:pass
+            f=Path(tmp)/('script'+str(i)+'.js');f.write_text(script,encoding='utf-8')
+            subprocess.run(['node','--check',str(f)],check=True,capture_output=True)
+           # Unit-test exact filter with the actual function and representative fixture records.
+           fixture=[dict(key=r['key'],name=r['title'],kind='recipe') for r in rows]
+           test="const assert=require('node:assert/strict'); const normalize=n=>String(n).normalize('NFKC').replace(/\\s+/g,''); const fixture="+dump(fixture)+";const icons=new Map(fixture.map(x=>[x.key,x])); const approved129=fixture; const remake128Preferred=new Map(fixture.map(x=>[normalize(x.name),x.key]));\n"+newfun+"\nconst decisions="+dump(rows)+"; for(const r of decisions)assert.deepEqual(exactRecipe270(r.title).map(x=>x.key),r.decision==='hold'?[]:[r.key]);"
+           # check that optional notes preserve base material/steps and previous notes, do not change unrelated recipes.
+           test+="\nconst original=decisions.map(r=>({id:r.id,ingredients:[{name:'test',amount:1,unit:'g'}],steps:[{text:'test',pointMemo:'既存のコツ'}]})); original.push({id:'other',steps:[{text:'keep'}]});const app={catalog278Entries:()=>JSON.parse(JSON.stringify(original))};\n"+wrapper+"\nconst result=app.catalog278Entries(); for(const [i,r] of original.entries()){const now=result[i]; assert.deepEqual(now.ingredients,r.ingredients);assert.equal(now.steps[0].text,r.steps[0].text);const d=decisions.find(x=>x.id===r.id);assert.equal(now.steps[0].pointMemo,d?.decision==='optional'?'既存のコツ '+d.reason:r.steps[0].pointMemo);}"
+           # Execute actual qualitative quantity display code from the original HTML.
+           def method(name):
+            m=re.search(r'\n      '+re.escape(name)+r'\([^\n]*?\)\s*\{.*?\n      \},',s,re.S)
+            assert m is not None,name
+            return m.group(0).strip()
+           # simple one-line method requires its own explicit extraction.
+           vague=re.search(r'\n      recipeVagueUnit157\([^\n]+\n',s).group(0).strip()
+           test+="\nconst fmt={"+vague+method('parseConfirmedQuantity')+method('formatQuantityLabel')+"}; for(const [a,u,want] of [['少々','少々','少々'],['少々','適量','少々'],['適量','適量','適量'],['1','少々','少々'],['適量','ml','適量']])assert.equal(fmt.formatQuantityLabel(a,u),want); console.log('19 image decisions, 14 note preservation checks and five quantity-label cases passed');"
+           f=Path(tmp)/'unit.js';f.write_text(test,encoding='utf-8');subprocess.run(['node',str(f)],check=True)
+          p.write_text(s,encoding='utf-8')
+          progress=dict(stage=182,base_stage=181,recipes=1254,images=865,linked_candidates=855,missing=399,used_distinct_images=856,unused=9,reviewed=19,optional_notes=14,presentation_only=2,new_hold=3,gemini_requested=32,gemini_new_requests_paused=True,decisions=rows,quantity_display_check='5 representative qualitative cases passed actual formatter unit test; existing display avoids duplicated 少々・適量; no data rewrite.',app_changed=True,index_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),validation='33 inline scripts checked with Node; targeted fixture filter and note preservation checks passed. User data and manual image preferences unchanged. Practical device and cooking tests remain.',next_task='Update the 865-image and 399-missing ledger; retain the nine held assets. Confirm second batch of Gemini 16 IDs before any new request. Device operation and cooking tests separately.')
+          Path('development').mkdir(exist_ok=True)
+          Path('development/stage182-progress.json').write_text(json.dumps(progress,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print(progress['index_sha256'])
+          # Carry forward and reconcile the entire ledger in the same atomic repository commit.
+          import csv,collections
+          dev=Path('development')
+          with (dev/'stage181-visual-audit.tsv').open(encoding='utf-8',newline='') as f:
+           reader=csv.DictReader(f,delimiter='\t'); fieldnames=reader.fieldnames; audit=list(reader)
+          assert len(audit)==865
+          bykey={r['key']:r for r in rows}
+          for item in audit:
+           d=bykey.get(item['画像キー'])
+           if not d:continue
+           assert item['レシピ候補ID']==d['id']
+           item['確認状態']={'optional':'主要外観整合・任意の盛り付け補足','presentation':'主要外観整合・盛り付け差','hold':'保留・未使用'}[d['decision']]
+           item['段階']='182'
+           item['要確認理由']=d['reason']
+           if d['decision']=='hold':
+            item['レシピ候補ID']='';item['レシピ名']=''
+          with (dev/'stage182-visual-audit.tsv').open('w',encoding='utf-8',newline='') as f:
+           w=csv.DictWriter(f,fieldnames=fieldnames,delimiter='\t',lineterminator='\n');w.writeheader();w.writerows(audit)
+          with (dev/'stage181-missing-priority.csv').open(encoding='utf-8',newline='') as f:
+           reader=csv.DictReader(f);fieldnames=reader.fieldnames;missing=list(reader)
+          assert len(missing)==396
+          category={'パエリア':'一品完結','味噌ラーメン':'一品完結','魚の煮付け':'主菜'}
+          for d in rows:
+           if d['decision']!='hold':continue
+           assert d['id'] not in {r['レシピID'] for r in missing}
+           missing.append({'レシピID':d['id'],'料理名':d['title'],'分類':category[d['title']],'優先度':'通常','Gemini依頼状態':'第2便16品と未照合・新規依頼停止'})
+          missing.sort(key=lambda r:(0 if r['Gemini依頼状態']=='第1便依頼済み' else 1,0 if r['優先度']=='定番優先' else 1,int(r['レシピID'].split('_')[-1])))
+          with (dev/'stage182-missing-priority.csv').open('w',encoding='utf-8',newline='') as f:
+           w=csv.DictWriter(f,fieldnames=fieldnames,lineterminator='\n');w.writeheader();w.writerows(missing)
+          linked={id for r in audit for id in r['レシピ候補ID'].split('|') if id}
+          assert len(linked)==855 and len(missing)==399 and len({r['レシピID'] for r in missing})==399 and not linked.intersection(r['レシピID'] for r in missing)
+          assert sum(bool(r['レシピ候補ID']) for r in audit)==856 and sum(not r['レシピ候補ID'] for r in audit)==9
+          progress.update(visual_review_counts=dict(collections.Counter(r['確認状態'] for r in audit)),missing_priority_counts=dict(collections.Counter(r['優先度'] for r in missing)),files=['development/stage182-visual-audit.tsv','development/stage182-missing-priority.csv'],next_task='Recover second Gemini batch 16 IDs and verify on device; retain 9 held images. New image requests remain paused. No need to rescan previously reviewed asset appearance unless new artwork arrives.')
+          (dev/'stage182-progress.json').write_text(json.dumps(progress,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('865 images and 1254 recipes reconciled: 855 linked, 399 missing, 9 held')
+          PYTHON
+          echo '6d3fa0de92914500e5ecb394815eb55bbff035c2590f28c8278888f821dc24f7  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html development/stage182-progress.json development/stage182-visual-audit.tsv development/stage182-missing-priority.csv
+          git commit -m "Stage 182: review detailed image differences and reconcile ledgers"
+          git push origin HEAD:main
