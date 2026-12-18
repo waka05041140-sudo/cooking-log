@@ -12797,8 +12797,18 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
         p.append(make('summary','ホームベーカリーの生地用粉量確認（参考）','font-bold'),body);p.refresh70(servings);return p;
       },
       // Stage69: size display and user-confirmed per-batch ingredient limit, not a size-derived capacity.
+      // Stage185: cache only immutable built-in equipment codes, never owned equipment or user settings.
+      // Refresh if a later stage replaces the map provider. Return a fresh array for every caller.
+      catalogEquipmentCodes185(id){
+        const provider=this.catalogEquipmentMap44;
+        if(!this._equipment185Index||this._equipment185Provider!==provider){
+          this._equipment185Index=provider.call(this);this._equipment185Provider=provider;
+        }
+        const map=this._equipment185Index;
+        return Object.prototype.hasOwnProperty.call(map,id)?map[id].slice():null;
+      },
       panRule69(recipe){
-        const codes=this.catalogEquipmentMap44()[recipe?.id];if(!Array.isArray(codes))return null;
+        const codes=this.catalogEquipmentCodes185(recipe?.id);if(!Array.isArray(codes))return null;
         const pan=codes.includes('P')||codes.includes('Z'),egg=codes.includes('E');if(!pan&&!egg)return null;
         const types=[...new Set([...(pan?['フライパン','深型フライパン']:[]),...(egg?['卵焼き器','フライパン']:[])])];
         return {types,egg,pan,two:codes.includes('Z')};
@@ -13032,10 +13042,10 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
         return (x.basic?'<p class="z287-help">基本・補助道具（絞り込み対象外）：'+e(x.basic)+'</p>':'')+(x.recommended?'<p class="z287-help">推奨器具（絞り込み対象外）：'+e(x.recommended)+'</p>':'');
       },
       catalogEquipmentStatus44(recipe,owned=this.data.settings.ownedEquipment43||[]) {
-        const map=this.catalogEquipmentMap44(),id=recipe?.id;
-        if(!Object.prototype.hasOwnProperty.call(map,id))return {status:'unknown',requirements:[],missing:[]};
+        const codes=this.catalogEquipmentCodes185(recipe?.id);
+        if(codes===null)return {status:'unknown',requirements:[],missing:[]};
         const rules=this.catalogEquipmentRules44();
-        const requirements=map[id].map(code=>{const rule=rules[code];const matches=owned.filter(x=>Number(x.quantity)>0&&rule.types.includes(x.type)&&!(code==='S'&&x.type==='せいろ'&&!owned.some(y=>Number(y.quantity)>0&&rules.K.types.includes(y.type))));return {...rule,code,matches:matches.reduce((n,x)=>n+Math.max(0,Math.floor(Number(x.quantity)||0)),0)>=(rule.minQuantity||1)?matches:[]};});
+        const requirements=codes.map(code=>{const rule=rules[code];const matches=owned.filter(x=>Number(x.quantity)>0&&rule.types.includes(x.type)&&!(code==='S'&&x.type==='せいろ'&&!owned.some(y=>Number(y.quantity)>0&&rules.K.types.includes(y.type))));return {...rule,code,matches:matches.reduce((n,x)=>n+Math.max(0,Math.floor(Number(x.quantity)||0)),0)>=(rule.minQuantity||1)?matches:[]};});
         const slots=[],units=[],limit=requirements.reduce((n,r)=>n+(r.minQuantity||1),0);
         for(const item of owned)for(let i=0;i<Math.min(limit,Math.max(0,Math.floor(Number(item.quantity)||0)));i++)units.push(item);
         requirements.forEach((r,g)=>{for(let i=0;i<(r.minQuantity||1);i++)slots.push(g)});
@@ -13057,7 +13067,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
       },
 
       renderMyRecipeEquipment45(rec) {
-        if(!Object.prototype.hasOwnProperty.call(this.catalogEquipmentMap44(),rec?.id))return '';
+        if(this.catalogEquipmentCodes185(rec?.id)===null)return '';
         const r=this.catalogEquipmentStatus44(rec),e=x=>this.escapeHtml(x);
         return '<div class="border border-slate-200 rounded-xl p-3 space-y-2"><h4 class="font-extrabold text-sm">使用する調理器具（図鑑の元レシピ）</h4>'+(r.requirements.length?r.requirements.map(x=>'<div class="flex justify-between gap-2"><span>'+e(x.label)+'</span><span>'+(x.matches.length?'登録あり':'未登録')+'</span></div><p class="text-slate-500">候補：'+e(this.equipmentCandidateText50(rec,x))+(x.note?'。'+e(x.note):'')+'</p>').join(''):'<p>主な加熱器具は不要です。</p>')+this.renderEquipmentExtras47(rec)+'<p class="text-slate-500">元の図鑑レシピに基づく器具情報です。手順を編集した場合は現在の手順を優先してください。サイズ・容量・付属品は別途確認してください。</p></div>';
       },
