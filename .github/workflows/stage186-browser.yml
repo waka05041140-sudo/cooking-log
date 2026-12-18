@@ -1,0 +1,145 @@
+name: Stage 186 actual browser regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage186-browser.yml']
+permissions:
+  contents: write
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test isolated Chrome mobile viewport
+        run: |
+          set -e
+          cat >/tmp/stage186-browser-test.py <<'PYTHON'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected='3598aa26976f3ba2dd7a0ba970ff27b792813b6eb5af049128381d861fa46e68'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage186-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async (stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=12000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const visible=el=>!!(el&&el.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+           const textButton=(text,root=document)=>[...root.querySelectorAll('button')].find(b=>visible(b)&&b.textContent.trim()===text);
+           const record=async (name,fn)=>{await post('start:'+name);const t=performance.now();const detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           try{
+            await record('startup',async()=>{
+             await wait(()=>typeof app!=='undefined'&&app._storageReady===true&&document.querySelector('#main-container')?.textContent.includes('レシピを追加'),'initial category screen',30000);
+             assert(app.catalog278Entries().length===1254,'catalog count 1254');
+             return {recipes:app.data.recipes.length,inventory:app.data.inventory.length,catalog:1254};
+            });
+            await record('my_recipes_navigation',async()=>{
+             const btn=textButton('レシピ一覧',document.getElementById('nav225-sub'))||document.querySelector('button[data-tab="recipes"]');
+             assert(btn,'recipe navigation control');btn.click();
+             await wait(()=>app.activeTab==='recipes'&&document.querySelector('#main-container').textContent.includes('レシピ図鑑'),'my recipes list');
+             return {cards:document.querySelectorAll('#main-container [data-px-kind="recipe"]').length};
+            });
+            await record('open_catalog',async()=>{
+             const b=[...document.querySelectorAll('button')].find(x=>visible(x)&&x.textContent.includes('レシピ図鑑（標準レシピ）'));
+             assert(b,'catalog button');b.click();
+             const count=await wait(()=>document.querySelector('.z287-count')?.textContent.includes('1254品')&&document.querySelector('.z287-tile')&&document.querySelector('.z287-count'),'catalog count');
+             assert(document.querySelectorAll('.z287-tile').length>=72,'initial progressive batch');
+             return {count:count.textContent,tiles:document.querySelectorAll('.z287-tile').length};
+            });
+            await record('equipment_filter',async()=>{
+             textButton('絞り込み ▾',document.querySelector('.z287')).click();
+             const b=textButton('登録器具に合う',document.querySelector('.z287'));assert(b,'equipment control');
+             const expected=app.catalog278Entries().filter(r=>app.catalogEquipmentStatus44(r).status==='match').length;
+             b.click();
+             await wait(()=>b.getAttribute('aria-pressed')==='true','equipment enabled');
+             const actual=document.querySelector('.z287-count').textContent;
+             assert(actual===(expected===1254?'1254品':expected+'/1254品'),'equipment filtered count: '+actual+' != '+expected);
+             b.click();assert(document.querySelector('.z287-count').textContent==='1254品','equipment disabled');
+             return {matched:expected};
+            });
+            await record('search_late_recipe',async()=>{
+             const input=document.querySelector('.z287 input[aria-label="料理名・食材で検索"]');assert(input,'search field');
+             input.value='きのこの朴葉味噌焼き';input.dispatchEvent(new Event('input',{bubbles:true}));
+             await wait(()=>[...document.querySelectorAll('.z287-tile')].some(b=>b.getAttribute('aria-label')==='きのこの朴葉味噌焼き'),'late recipe found');
+             return {count:document.querySelector('.z287-count').textContent};
+            });
+            await record('recipe_detail_and_servings',async()=>{
+             const tile=[...document.querySelectorAll('.z287-tile')].find(b=>b.getAttribute('aria-label')==='きのこの朴葉味噌焼き');
+             tile.click();
+             await wait(()=>[...document.querySelectorAll('.z287 h2')].some(x=>visible(x)&&x.textContent==='きのこの朴葉味噌焼き')&&document.querySelectorAll('.z287-ing').length>0,'recipe detail');
+             const root=document.querySelector('.z287'),recipe=app.catalog278Entries().find(r=>r.title==='きのこの朴葉味噌焼き');
+             const amounts=()=>[...root.querySelectorAll('.z287-ing .z287-amount')].map(x=>x.textContent);
+             const expected=n=>app.scaledRecipeIngredients(recipe,n).map(i=>app.formatQuantityLabel(i.amount,i.unit));
+             const four=textButton('4人',root);assert(four,'4 servings');four.click();
+             assert(JSON.stringify(amounts())===JSON.stringify(expected(4)),'scaled quantities match 4 servings');
+             const two=textButton('2人',root);two.click();
+             assert(JSON.stringify(amounts())===JSON.stringify(expected(2)),'scaled quantities match 2 servings');
+             assert(root.querySelectorAll('.z287-step').length>0,'recipe steps');
+             return {materials:amounts().length,steps:root.querySelectorAll('.z287-step').length,restoredServings:2};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage186.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage186-chrome-') as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage186.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr)
+              deadline=time.monotonic()+105
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  proc.terminate()
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: proc.kill();proc.wait()
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=186;out['base_stage']=185;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage186-browser-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          PYTHON
+          python3 /tmp/stage186-browser-test.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add development/stage186-browser-verification.json
+          git commit -m "Stage 186: record actual isolated Chrome regression test"
+          git push origin HEAD:main
+          python3 -c 'import json,sys;sys.exit(0 if json.load(open("development/stage186-browser-verification.json"))["status"]=="passed" else 1)'
