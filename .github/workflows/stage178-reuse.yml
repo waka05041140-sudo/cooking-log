@@ -1,0 +1,58 @@
+name: Apply stage 178 reviewed artwork reuse
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage178-reuse.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate assets and reuse reviewed artwork
+        run: |
+          set -e
+          echo 'faecae7f314f8822982fc51f2509008a673cf17a8a26cbca7e178f39ed48973f  index.html' | sha256sum -c -
+          for p in recipe-art/approved/old-0228.png recipe-art/approved/old-0262.png recipe-art/approved/old-0349.png recipe-art/remake/534.webp recipe-art/approved/old-0221.png recipe-art/approved/old-0230.png recipe-art/remake/039.png; do test -s "$p"; done
+          python3 - <<'PY'
+          import json,re,hashlib,subprocess,tempfile
+          from pathlib import Path
+          rows=json.loads(r'''[["catalog278_43","鶏の唐揚げ","21:8","recipe-art/approved/old-0228.png","写真例のようにレモンや葉物を添えてもよい。","鶏の揚げ物、衣の色・形が一致。葉物とレモンは添え物。"],["catalog278_281","うな丼","31:3","recipe-art/approved/old-0262.png","好みで刻んだ小ねぎを散らしてもよい。","白飯とうなぎの蒲焼きが一致。緑の薬味は任意。"],["catalog278_1002","ローストビーフ（オーブン）","39:4","recipe-art/approved/old-0349.png","好みで葉物や西洋わさびを添えてもよい。","薄切り牛肉と褐色ソースが一致。葉物・薬味は添え物。"],["catalog278_873","プレーンスコーン","172:5","recipe-art/remake/534.webp","好みでいちごジャムやクリームを添えてもよい。","生地はプレーンでジャムとクリームは別添え。"],["catalog278_60","カレーライス","21:0","recipe-art/approved/old-0221.png","好みで仕上げにゆでたグリーンピースを散らしてもよい。","白飯、褐色カレー、橙色・淡色野菜が一致。緑の具は任意の彩り。"],["catalog278_272","醤油ラーメン","21:13","recipe-art/approved/old-0230.png","好みでゆで卵を半分に切って添えてもよい。","褐色スープ、麺、肉とねぎが一致。卵は任意のトッピング。"],["catalog278_466","梅としらすの焼きうどん","110:6","recipe-art/remake/039.png","好みで刻み海苔を散らしてもよい。","うどん、梅、白い小魚、緑の葉が一致。仕上げに海苔を添えた例。"]]''')
+          p=Path('index.html');s=p.read_text(encoding='utf-8')
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='faecae7f314f8822982fc51f2509008a673cf17a8a26cbca7e178f39ed48973f'
+          m=re.search(r'const remake128PreferredRaw=(\{[^\n]+?\});',s)
+          mapping=json.loads(m[1])
+          notes={}; decisions=[]
+          for rid,title,key,path,note,reason in rows:
+              assert title not in mapping and key not in mapping.values()
+              assert rid in s
+              mapping[title]=key;notes[rid]=note;decisions.append(dict(id=rid,title=title,key=key,path=path,decision='reuse',reason=reason))
+          dump=lambda x:json.dumps(x,ensure_ascii=False,separators=(',',':'))
+          s=s[:m.start(1)]+dump(mapping)+s[m.end(1):]
+          marker='app.catalog278SyncStage23(1176);'
+          assert s.count(marker)==1
+          patch='/* Stage178: optional plating notes for reviewed artwork reuse. */\n(()=>{const prev=app.catalog278Entries;const notes='+dump(notes)+';app.catalog278Entries=function(...args){return prev.apply(this,args).map(r=>{if(!notes[r.id])return r;const step=r.steps[r.steps.length-1];step.pointMemo=[step.pointMemo,notes[r.id]].filter(Boolean).join(" ");return r;});};})();\n'+marker
+          s=s.replace(marker,patch)
+          scripts=re.findall(r'<script\b[^>]*>(.*?)</script\s*>',s,re.S|re.I)
+          assert len(scripts)==33
+          with tempfile.TemporaryDirectory() as tmp:
+              for i,script in enumerate(scripts):
+                  if not script.strip(): continue
+                  if script.lstrip().startswith(('{','[')):
+                      try: json.loads(script); continue
+                      except ValueError: pass
+                  f=Path(tmp)/('script'+str(i)+'.js');f.write_text(script,encoding='utf-8')
+                  subprocess.run(['node','--check',str(f)],check=True,capture_output=True)
+          p.write_text(s,encoding='utf-8')
+          progress=dict(stage=178,recipes=1176,images=865,linked_candidates=776,missing=400,unused=88,gemini_requested=32,gemini_new_requests_paused=True,review_source='Actual approved and remake image files from GitHub; stage169 recipe ledger; stage177 additions verified.',linked=decisions,changes='7 existing recipes linked; optional plating notes only, no new duplicate recipes',next_task='Continue review of unused 88 artwork assets, then verify all current candidates. New Gemini requests paused. Device and cooking tests incomplete.')
+          Path('development/stage178-progress.json').write_text(json.dumps(progress,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print(hashlib.sha256(p.read_bytes()).hexdigest())
+          PY
+          echo '941e7e603c3a3ad4231f640642bcfc2058e132ed2c63a76847a6a096115c295e  index.html' | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html development/stage178-progress.json
+          git commit -m "Stage 178: reuse seven reviewed assets for existing recipes"
+          git push origin HEAD:main
