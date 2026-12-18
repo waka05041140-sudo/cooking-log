@@ -1,0 +1,26 @@
+{
+  "stage": 183,
+  "verified": "2026-12-18 JST",
+  "deployment_run": 50263375438,
+  "deployment_commit": "ea61b6d343a261b486806856b6b51aef3d090e1c",
+  "browser": "Remote Chrome, published GitHub Pages",
+  "tests": [
+    {
+      "case": "open catalog",
+      "result": "pass",
+      "observed": "1254品; grouped 1251件（72件表示中）（類似3件をまとめる）; 残り1179件"
+    },
+    {
+      "case": "load more",
+      "result": "pass",
+      "observed": "144件表示中; 残り1107件"
+    },
+    {
+      "case": "search beyond initial batch and open details",
+      "result": "pass",
+      "observed": "きのこの朴葉味噌焼き, 1/1254品; materials, cooking equipment and steps displayed"
+    }
+  ],
+  "limitations": "Initial page startup and recipe list navigation still occasionally caused browser protocol timeouts, although both ultimately loaded. No direct measurement of device speed or physical iPhone test. Cooking not tested. No user recipes or inventory changed.",
+  "next_task": "Investigate startup and first navigation bottlenecks separately (profile rather than guess); maintain offline artwork and data. New Gemini requests paused and second batch list still unverified."
+}
