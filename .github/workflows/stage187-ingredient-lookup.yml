@@ -188,7 +188,7 @@ jobs:
           """
           from pathlib import Path
           from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
-          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
           root=Path.cwd()
           source=(root/'index.html').read_text(encoding='utf-8')
           expected='df48395b94329673b485f315fa1cc38806d5b8e6724847f66bb95e1c7c8263a2'
@@ -307,18 +307,23 @@ jobs:
           if not chrome: raise RuntimeError('No Chrome executable')
           server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
           threading.Thread(target=server.serve_forever,daemon=True).start()
-          with tempfile.TemporaryDirectory(prefix='stage187-chrome-') as profile, tempfile.TemporaryFile() as stderr:
+          with tempfile.TemporaryDirectory(prefix='stage187-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
               cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage187.html']
-              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr)
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
               deadline=time.monotonic()+150
               try:
                   while not finished.wait(.5):
                       if proc.poll() is not None or time.monotonic()>deadline: break
                   if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
               finally:
-                  proc.terminate()
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
                   try: proc.wait(timeout=5)
-                  except subprocess.TimeoutExpired: proc.kill();proc.wait()
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
               stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
           server.shutdown()
           out['stage']=187;out['base_stage']=186;out['index_sha256']=expected
