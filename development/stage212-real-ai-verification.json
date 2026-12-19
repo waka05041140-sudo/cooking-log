@@ -1,0 +1,80 @@
+{
+  "stage": 212,
+  "status": "not_verified",
+  "reason": "The isolated runner has no compatible WebGPU shader-f16 adapter; actual model inference was not attempted.",
+  "done": [
+    {
+      "name": "actual_browser_gpu_preflight",
+      "ms": 121,
+      "detail": {
+        "secureContext": true,
+        "navigatorGPU": true,
+        "adapter": true,
+        "shaderF16": false,
+        "maxStorageBufferBindingSize": 1073741824,
+        "maxBufferSize": 1073741824,
+        "error": null
+      }
+    },
+    {
+      "name": "actual_pinned_library_and_model_manifest",
+      "ms": 790,
+      "detail": {
+        "libraryLoaded": true,
+        "engineAvailable": true,
+        "modelListed": true,
+        "modelUrl": "https://huggingface.co/mlc-ai/Qwen3.5-0.8B-q4f16_1-MLC",
+        "modelLibUrl": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen3.5-0.8B-q4f16_1_cs1k-webgpu.wasm",
+        "requiredFeatures": null,
+        "manifestLoaded": true,
+        "manifestContext": 262144,
+        "libError": null,
+        "metadataError": null
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2106:2132:1219/151200.374331:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2106:2106:1219/151200.374347:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2106:2132:1219/151200.374404:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2106:2106:1219/151200.375761:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2106:2106:1219/151200.397356:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2106:2106:1219/151200.615404:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2106:2106:1219/151200.660785:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2106:2132:1219/151200.661151:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2106:2106:1219/151200.719983:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2106:2106:1219/151200.720110:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2106:2132:1219/151200.720134:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2106:2106:1219/151200.852297:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2106:2132:1219/151200.852501:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2106:2106:1219/151200.983073:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "base_stage": 211,
+  "index_sha256": "dd227312a77773e8af258c6e3d9fb2400eebb28801dd1070b260cd56262b7d08",
+  "viewport": "Isolated headless Linux Chrome with WebGPU software adapter requested; no mock model; not physical iPhone",
+  "events": [
+    {
+      "stage": "start:actual_browser_gpu_preflight"
+    },
+    {
+      "stage": "pass:actual_browser_gpu_preflight",
+      "name": "actual_browser_gpu_preflight",
+      "ms": 121,
+      "detail": {
+        "secureContext": true,
+        "navigatorGPU": true,
+        "adapter": true,
+        "shaderF16": false,
+        "maxStorageBufferBindingSize": 1073741824,
+        "maxBufferSize": 1073741824,
+        "error": null
+      }
+    },
+    {
+      "stage": "start:actual_pinned_library_and_model_manifest"
+    },
+    {
+      "stage": "pass:actual_pinned_library_and_model_manifest",
+      "name": "actual_pinned_library_and_model_manifest",
+      "ms": 790,
+      "detail": {
+        "libraryLoaded": true,
+        "engineAvailable": true,
+        "modelListed": true,
+        "modelUrl": "https://huggingface.co/mlc-ai/Qwen3.5-0.8B-q4f16_1-MLC",
+        "modelLibUrl": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen3.5-0.8B-q4f16_1_cs1k-webgpu.wasm",
+        "requiredFeatures": null,
+        "manifestLoaded": true,
+        "manifestContext": 262144,
+        "libError": null,
+        "metadataError": null
+      }
+    }
+  ]
+}
