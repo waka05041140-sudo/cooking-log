@@ -1,0 +1,78 @@
+{
+  "stage": 214,
+  "tested_stage": 211,
+  "index_sha256": "dd227312a77773e8af258c6e3d9fb2400eebb28801dd1070b260cd56262b7d08",
+  "status": "passed",
+  "browser_setup": "success",
+  "suites": 4,
+  "passed_suites": 4,
+  "completed_tests": 25,
+  "results": [
+    {
+      "suite": "211-grouped-shopping",
+      "status": "passed",
+      "tests": [
+        "actual_grouped_recipe_fixture",
+        "grouped_shopping_at_four_servings",
+        "existing_shopping_confirmation_and_deselected_group",
+        "grouped_plan_shortage_at_two_servings",
+        "grouped_stock_deduction_and_restore"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 32.0
+    },
+    {
+      "suite": "188-shopping",
+      "status": "passed",
+      "tests": [
+        "startup_and_fixture",
+        "recipe_servings_and_shortage",
+        "checkout_inventory_and_purchase_record",
+        "meal_plan_scaled_and_adjusted",
+        "reserved_stock_and_shortage_picker"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 18.1
+    },
+    {
+      "suite": "189-cooking-stock",
+      "status": "passed",
+      "tests": [
+        "startup_and_plan_fixture",
+        "cancel_and_reject_overdraw",
+        "complete_plan_and_persist",
+        "edit_without_quantity_change",
+        "edit_increase_and_short_stock",
+        "edit_decrease_and_restore_difference",
+        "delete_and_restore_actual_ledger",
+        "direct_recipe_skip_and_edit_delta"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 19.2
+    },
+    {
+      "suite": "191-backup",
+      "status": "passed",
+      "tests": [
+        "startup_and_isolated_photo_fixture",
+        "export_full_and_data_only_no_credentials",
+        "preview_and_cancel_import",
+        "restore_full_from_file_and_keep_existing_photos",
+        "data_only_restore_and_photo_only_restore",
+        "reject_invalid_files_and_missing_photo_cancel",
+        "undo_redo_and_concurrent_save_guard"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 13.5
+    }
+  ],
+  "limitations": "Linux WebKit with iPhone 13 browser emulation, isolated fixtures; not real iOS hardware, real notification delivery, or live AI."
+}

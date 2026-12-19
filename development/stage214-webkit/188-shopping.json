@@ -1,0 +1,156 @@
+{
+  "stage": 188,
+  "status": "passed",
+  "done": [
+    {
+      "name": "startup_and_fixture",
+      "ms": 2522,
+      "detail": {
+        "catalog": 1254,
+        "fixtureRecipe": "第188段階テスト料理",
+        "usableChickenGrams": 100,
+        "expiredChickenGrams": 300,
+        "eggCount": 4
+      }
+    },
+    {
+      "name": "recipe_servings_and_shortage",
+      "ms": 2000,
+      "detail": {
+        "servings": 4,
+        "neededChickenGrams": 400,
+        "shortageGrams": 300,
+        "eggsAdded": 0,
+        "manual320ThenReset300": true,
+        "confirmedShoppingRows": 1
+      }
+    },
+    {
+      "name": "checkout_inventory_and_purchase_record",
+      "ms": 1835,
+      "detail": {
+        "checkedBeforeStockUpdate": true,
+        "stockBeforeGrams": 100,
+        "stockAfterGrams": 400,
+        "shoppingRows": 0,
+        "purchaseRecords": 1,
+        "noDuplicate": true
+      }
+    },
+    {
+      "name": "meal_plan_scaled_and_adjusted",
+      "ms": 1483,
+      "detail": {
+        "originalTwoServingsGrams": 200,
+        "scaledFourServingsGrams": 400,
+        "adjustedGrams": 350,
+        "decreaseGrams": 50,
+        "planCount": 1,
+        "stockUnchanged": true
+      }
+    },
+    {
+      "name": "reserved_stock_and_shortage_picker",
+      "ms": 1726,
+      "detail": {
+        "plans": 2,
+        "zeroStockFirst": "玉ねぎ",
+        "reservedChickenGrams": 350,
+        "secondPlanChickenShortage": 150,
+        "secondPlanEggShortage": 2,
+        "plannedShoppingRows": 2,
+        "remainingShortage": 0,
+        "stockUnchanged": true
+      }
+    }
+  ],
+  "errors": [],
+  "webkit_version": "27.2",
+  "webkit_page_errors": [],
+  "base_stage": 187,
+  "index_sha256": "dd227312a77773e8af258c6e3d9fb2400eebb28801dd1070b260cd56262b7d08",
+  "viewport": "WebKit on Linux with Playwright iPhone 13 emulation; not a physical iPhone or live AI",
+  "events": [
+    {
+      "stage": "start:startup_and_fixture"
+    },
+    {
+      "stage": "pass:startup_and_fixture",
+      "name": "startup_and_fixture",
+      "ms": 2522,
+      "detail": {
+        "catalog": 1254,
+        "fixtureRecipe": "第188段階テスト料理",
+        "usableChickenGrams": 100,
+        "expiredChickenGrams": 300,
+        "eggCount": 4
+      }
+    },
+    {
+      "stage": "start:recipe_servings_and_shortage"
+    },
+    {
+      "stage": "pass:recipe_servings_and_shortage",
+      "name": "recipe_servings_and_shortage",
+      "ms": 2000,
+      "detail": {
+        "servings": 4,
+        "neededChickenGrams": 400,
+        "shortageGrams": 300,
+        "eggsAdded": 0,
+        "manual320ThenReset300": true,
+        "confirmedShoppingRows": 1
+      }
+    },
+    {
+      "stage": "start:checkout_inventory_and_purchase_record"
+    },
+    {
+      "stage": "pass:checkout_inventory_and_purchase_record",
+      "name": "checkout_inventory_and_purchase_record",
+      "ms": 1835,
+      "detail": {
+        "checkedBeforeStockUpdate": true,
+        "stockBeforeGrams": 100,
+        "stockAfterGrams": 400,
+        "shoppingRows": 0,
+        "purchaseRecords": 1,
+        "noDuplicate": true
+      }
+    },
+    {
+      "stage": "start:meal_plan_scaled_and_adjusted"
+    },
+    {
+      "stage": "pass:meal_plan_scaled_and_adjusted",
+      "name": "meal_plan_scaled_and_adjusted",
+      "ms": 1483,
+      "detail": {
+        "originalTwoServingsGrams": 200,
+        "scaledFourServingsGrams": 400,
+        "adjustedGrams": 350,
+        "decreaseGrams": 50,
+        "planCount": 1,
+        "stockUnchanged": true
+      }
+    },
+    {
+      "stage": "start:reserved_stock_and_shortage_picker"
+    },
+    {
+      "stage": "pass:reserved_stock_and_shortage_picker",
+      "name": "reserved_stock_and_shortage_picker",
+      "ms": 1726,
+      "detail": {
+        "plans": 2,
+        "zeroStockFirst": "玉ねぎ",
+        "reservedChickenGrams": 350,
+        "secondPlanChickenShortage": 150,
+        "secondPlanEggShortage": 2,
+        "plannedShoppingRows": 2,
+        "remainingShortage": 0,
+        "stockUnchanged": true
+      }
+    }
+  ]
+}
