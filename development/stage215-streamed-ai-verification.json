@@ -1,0 +1,93 @@
+{
+  "stage": 215,
+  "status": "not_verified",
+  "done": [
+    {
+      "name": "real_f32_compatibility_preflight",
+      "ms": 288,
+      "detail": {
+        "adapter": true,
+        "shaderF16": false,
+        "modelListed": true,
+        "modelUrl": "https://huggingface.co/mlc-ai/Qwen3.5-0.8B-q4f32_1-MLC",
+        "modelLibUrl": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen3.5-0.8B-q4f32_1_cs1k-webgpu.wasm",
+        "requiredFeatures": null
+      }
+    },
+    {
+      "name": "actual_f32_model_load",
+      "ms": 10315,
+      "detail": {
+        "actualModel": "Qwen3.5-0.8B-q4f32_1-MLC",
+        "loaded": true,
+        "cached": true
+      }
+    }
+  ],
+  "errors": [],
+  "error": "Error: stream response timeout",
+  "stack": "Error: stream response timeout\n    at http://127.0.0.1:46391/__stage202.html:22069:109",
+  "chrome_log_tail": "server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2132:2156:1219/151849.123400:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2132:2132:1219/151849.126363:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2132:2132:1219/151849.128924:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2132:2132:1219/151849.159040:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2132:2132:1219/151849.162246:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2132:2156:1219/151849.162295:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2132:2132:1219/151849.175916:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2132:2132:1219/151849.176929:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2132:2156:1219/151849.177016:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2132:2132:1219/151849.191361:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2132:2156:1219/151849.191446:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2132:2132:1219/151849.220379:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \nCreated TensorFlow Lite XNNPACK delegate for CPU.\n[1219/152046.346402:ERROR:third_party/crashpad/crashpad/util/file/file_io_posix.cc:146] open /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq: No such file or directory (2)\n[1219/152046.346458:ERROR:third_party/crashpad/crashpad/util/file/file_io_posix.cc:146] open /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq: No such file or directory (2)\n",
+  "base_stage": 211,
+  "index_sha256": "dd227312a77773e8af258c6e3d9fb2400eebb28801dd1070b260cd56262b7d08",
+  "viewport": "Isolated headless Linux Chrome with WebGPU software adapter requested; no mock model; not physical iPhone",
+  "events": [
+    {
+      "stage": "start:real_f32_compatibility_preflight"
+    },
+    {
+      "stage": "pass:real_f32_compatibility_preflight",
+      "name": "real_f32_compatibility_preflight",
+      "ms": 288,
+      "detail": {
+        "adapter": true,
+        "shaderF16": false,
+        "modelListed": true,
+        "modelUrl": "https://huggingface.co/mlc-ai/Qwen3.5-0.8B-q4f32_1-MLC",
+        "modelLibUrl": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen3.5-0.8B-q4f32_1_cs1k-webgpu.wasm",
+        "requiredFeatures": null
+      }
+    },
+    {
+      "stage": "start:actual_f32_model_load"
+    },
+    {
+      "stage": "model_progress",
+      "percent": 15,
+      "text": "Fetching param cache[2/11]: 61MB fetched. 14% completed, 5 secs elapsed. It can take a while when we first visit this page to populate the cache. Later refreshes will become faster"
+    },
+    {
+      "stage": "model_progress",
+      "percent": 30,
+      "text": "Fetching param cache[4/11]: 123MB fetched. 30% completed, 6 secs elapsed. It can take a while when we first visit this page to populate the cache. Later refreshes will become faste"
+    },
+    {
+      "stage": "model_progress",
+      "percent": 46,
+      "text": "Fetching param cache[6/11]: 186MB fetched. 45% completed, 6 secs elapsed. It can take a while when we first visit this page to populate the cache. Later refreshes will become faste"
+    },
+    {
+      "stage": "model_progress",
+      "percent": 84,
+      "text": "Fetching param cache[8/11]: 338MB fetched. 83% completed, 7 secs elapsed. It can take a while when we first visit this page to populate the cache. Later refreshes will become faste"
+    },
+    {
+      "stage": "model_progress",
+      "percent": 100,
+      "text": "Fetching param cache[11/11]: 405MB fetched. 100% completed, 8 secs elapsed. It can take a while when we first visit this page to populate the cache. Later refreshes will become fas"
+    },
+    {
+      "stage": "pass:actual_f32_model_load",
+      "name": "actual_f32_model_load",
+      "ms": 10315,
+      "detail": {
+        "actualModel": "Qwen3.5-0.8B-q4f32_1-MLC",
+        "loaded": true,
+        "cached": true
+      }
+    },
+    {
+      "stage": "start:real_local_japanese_greeting"
+    }
+  ]
+}
