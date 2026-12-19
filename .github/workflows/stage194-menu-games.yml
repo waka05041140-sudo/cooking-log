@@ -1,0 +1,180 @@
+name: Stage 194 menu games browser regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage194-menu-games.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify isolated meal games, stock eligibility, and RPG rewards
+        run: |
+          set -e
+          cat >/tmp/stage194-browser.py <<'PYTHON'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected='cdff91df0ede324170c7e5a5018fce2b48268d391671cfa85b0beea132f33964'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage194-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async (stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=12000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const visible=el=>!!(el&&el.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+           const textButton=(text,root=document)=>[...root.querySelectorAll('button')].find(b=>visible(b)&&b.textContent.trim()===text);
+           const record=async (name,fn)=>{await post('start:'+name);const t=performance.now();const detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           try{
+            let first, original, session, beforeProgress, chicken, today, fixture;
+            const equal=(a,b,desc)=>assert(a===b,desc+': '+JSON.stringify({a,b}));
+            const clone=x=>JSON.parse(JSON.stringify(x));
+            const game=()=>app._game219;
+            const core=()=>JSON.stringify({inventory:app.data.inventory,shopping:app.data.shoppingList,logs:app.data.calendarLogs,recipes:app.data.recipes,plans:app.getMealPlans()});
+            const press=(t,root=game().overlay)=>{const b=textButton(t,root);assert(b,'visible game button '+t);assert(!b.disabled,'enabled button '+t);b.click();};
+            const control=(sel,value)=>{sel.value=value;sel.dispatchEvent(new Event('change',{bubbles:true}));};
+            const settings=()=>{let d=game().overlay.querySelector('.game274-settings');d.open=true;return d;};
+            const selectScope=scope=>{const lab=[...settings().querySelectorAll('label')].find(b=>b.textContent.startsWith('レシピの範囲'));assert(lab,'scope control');control(lab.querySelector('select'),scope);};
+            const mode=t=>{press('ゲーム切替 ▾');press(t);};
+            const spin=()=>{const b=game().overlay.querySelector('.slot261-start');assert(b&&!b.disabled,'spin button');b.click();assert(game().rolling,'spinning');};
+            const stopOne=async i=>{const b=game().overlay.querySelector('[data-stop264="'+i+'"]');assert(b&&!b.disabled,'individual stop '+i);b.click();await wait(()=>!game().rolling||game().stopped261?.has(i),'reel '+i+' stops',20000);};
+            const stopAll=async()=>{press('すべてのリールを止める');await wait(()=>!game().rolling,'all reels stopped',20000);};
+            const confirmValue=(fn,value)=>{const old=window.confirm;window.confirm=()=>value;try{return fn();}finally{window.confirm=old;}};
+            await record('open_offline_games_and_scope',async()=>{
+              await wait(()=>typeof app!=='undefined'&&app._storageReady===true&&document.querySelector('#main-container')?.textContent.includes('レシピを追加'),'initial screen',30000);
+              equal(app.catalog278Entries().length,1254,'catalog unchanged');
+              const template=app.catalog278Entries()[0];today=app.localDay();const future=new Date(today+'T12:00:00');future.setDate(future.getDate()+10);
+              const mk=(id,title,cat,name)=>({...clone(template),id:'stage194-'+id,title:'検証'+title,dishCategory:cat,servings:2,time:'10分',tags:{},ingredients:[{name,amount:'100',unit:'g'}],steps:[{text:'加熱して盛り付ける。'}],estimatedCost:100,mainImageId:null,personRatings:{}});
+              fixture=[mk('rice','ご飯','主食','米'),mk('main','鶏料理','主菜','鶏もも肉'),mk('main2','卵料理','主菜','卵'),mk('main3','魚料理','主菜','鮭'),mk('side','豆腐料理','副菜','豆腐'),mk('side2','大根料理','副菜','大根'),mk('soup','汁物','汁物','豆腐'),mk('complete','丼','一品完結','鶏もも肉'),mk('blocked','除外料理','主菜','トマト')];
+              app.data.recipes=fixture;app.data.inventory=[
+                {id:'early',name:'鶏もも肉',amount:200,unit:'g',expiry:today},
+                {id:'later',name:'鶏もも肉',amount:300,unit:'g',expiry:app.localDay(future)},
+                {id:'tofu',name:'豆腐',amount:200,unit:'g',expiry:app.localDay(future)},
+                {id:'egg',name:'卵',amount:2,unit:'個'},
+                {id:'expired',name:'大根',amount:200,unit:'g',expiry:'2000-01-01'},
+                {id:'zero',name:'鮭',amount:0,unit:'g',expiry:today},
+                {id:'blocked',name:'トマト',amount:200,unit:'g',expiry:today}
+              ];app.data.shoppingList=[];app.data.calendarLogs=[];app.data.settings.mealPlans=[];delete app.data.settings.kitchenRpg223;app.data.settings.catalog278Preferences={foods:[],excluded:[]};app.saveState(true);
+              app.openChef104();await wait(()=>visible(document.querySelector('[data-game219]')),'game entry');document.querySelector('[data-game219]').click();await wait(()=>!!game()?.overlay.isConnected,'game overlay');
+              selectScope('my');equal(game().catalog278,'my','selected my recipes');
+              app.data.settings.catalog278Preferences={foods:['トマト'],excluded:[]};app.saveState(true);app.renderGame219();
+              let pool=app.game219Recipes(app);equal(pool.length,8,'excluded tomato recipe removed');assert(!pool.some(r=>r.id==='stage194-blocked'),'excluded recipe not drawn');
+              original=core();beforeProgress=app.game223Test.progress(app);assert(!app.chef114LocalStatus().attached,'no external AI involved');
+              return {catalogRecipes:1254,myEligibleRecipes:pool.length,excludedRecipeRejected:true,localAIConnected:false};
+            });
+            await record('menu_slot_individual_stop_and_hold',async()=>{
+              const select=settings().querySelector('[aria-label="コース"]');control(select,'greenRice');
+              spin();equal(game().reels264.states.length,4,'four active reels');
+              await stopOne(0);assert(game().rolling,'other reels still rotating');const held=game().slots[0].id;
+              equal(game().overlay.querySelector('[data-reel="0"]').textContent,game().slots[0].title,'stopped reel matches result');
+              await stopAll();const slots=game().slots.slice(0,4);assert(slots.every(Boolean),'four categories populated');equal(new Set(slots.map(x=>x.id)).size,4,'all unique');equal(JSON.stringify(slots.map(x=>x.dishCategory)),JSON.stringify(['主食','主菜','副菜','汁物']),'course categories');
+              const holds=game().overlay.querySelectorAll('.slot260-hold');holds[0].click();assert(game().locks[0],'hold selected');spin();equal(game().reels264.states.length,3,'only unheld reels spin');await stopAll();equal(game().slots[0].id,held,'held recipe unchanged');
+              const all=game().overlay.querySelector('.game272-all');all.click();assert([...game().overlay.querySelectorAll('.slot260-result details')].every(x=>x.open),'all detail previews open');
+              const count=app.getMealPlans().length;confirmValue(()=>press('決まった料理をまとめて献立に（4品）'),false);equal(app.getMealPlans().length,count,'cancel no plan');assert(game().overlay.isConnected,'cancel keeps game');
+              equal(core(),original,'slot does not mutate records');
+              return {reels:4,individualStop:true,uniqueCategories:true,holdPreservesRecipe:true,allPreviewsOpened:true,cancelKeepsGame:true};
+            });
+            await record('food_slot_stock_eligibility',async()=>{
+              mode('食材スロット');const eligible=app.game219Foods(app).map(i=>i.id).sort();equal(JSON.stringify(eligible),JSON.stringify(['early','egg','tofu']),'only 3 distinct usable non-excluded foods');
+              spin();await stopOne(0);assert(game().rolling,'other food reels keep spinning');await stopAll();
+              const ids=game().food258.filter(Boolean).map(x=>x.id).sort();equal(JSON.stringify(ids),JSON.stringify(eligible),'three distinct stock selections');
+              assert(game().overlay.textContent.includes('鶏もも肉'),'food displayed');const matches=app.game258Test.foodMatches(app,game().food258);assert(matches.length>0,'matching recipes');assert(matches.every(x=>x.r.id!=='stage194-blocked'),'no excluded recipes');
+              equal(core(),original,'food slot does not consume stock');return {usableLots:eligible,drawn:ids,matchingRecipes:matches.length,stockUnchanged:true};
+            });
+            await record('odd_sized_tournament_and_cancel_reset',async()=>{
+              mode('2択対決');settings();equal(game().tourneyTotal266,5,'five eligible distinct participants');const initial=game().round.map(r=>r.id);equal(new Set(initial).size,5,'participants unique');
+              const choose=()=>{const b=game().overlay.querySelector('.game265-choice');assert(b,'choice exists');b.click();};
+              choose();equal(game().tourneyDone266,1,'first match');
+              confirmValue(()=>press('組み合わせを引き直す'),false);equal(game().tourneyDone266,1,'declined reset preserves progress');equal(JSON.stringify(game().round.map(r=>r.id)),JSON.stringify(initial),'same first round');
+              for(let i=0;i<3;i++)choose();assert(game().champ,'odd size tournament winner');equal(game().tourneyDone266,4,'n-1 matches');
+              assert(initial.includes(game().champ.id),'winner among original participants');assert(game().overlay.textContent.includes('優勝！'),'visible champion');equal(core(),original,'tournament no records');
+              return {participants:5,matches:4,uniqueParticipants:true,oddBye:true,declinedResetSafe:true,champion:game().champ.title};
+            });
+            await record('rpg_urgent_enemy_reward_and_persistence',async()=>{
+              mode('RPG');const enemies=app.game221Test.enemies(app);equal(enemies.length,1,'only near expiry eligible enemy');equal(game().enemy.id,'early','earliest lot');equal(game().rpg221.enemyMax,140,'urgent boss HP');equal(game().rpg221.tactic,3,'default tactic');
+              for(let i=0;i<5&&game().rpg221.phase==='active';i++)press('⚔ たたかう');
+              equal(game().rpg221.phase,'won','boss won');equal(game().rpg221.enemyHp,0,'boss HP zero');assert(game().rpg221.r.ingredients.some(i=>app.sameIngredient(i.name,'鶏もも肉')),'reward uses enemy ingredient');
+              const p=app.game223Test.progress(app);equal(p.xp,beforeProgress.xp+50,'50 XP once');equal(p.wins,beforeProgress.wins+1,'one win');app.renderGame219();equal(app.game223Test.progress(app).xp,p.xp,'rerender does not award again');const result=app.game223Test.grant(app,game().rpg221,true);equal(app.game223Test.progress(app).xp,p.xp,'repeat reward is idempotent');equal(result.xp,50,'existing reward returned');
+              equal(core(),original,'RPG does not consume inventory or create logs');press('次の食材に挑戦');equal(game().rpg221.phase,'active','new battle');equal(game().rpg221.enemyHp,140,'full enemy HP');equal(app.game223Test.progress(app).xp,p.xp,'new battle no XP');
+              return {eligibleEnemies:1,bossHP:140,winXP:50,duplicateAwardPrevented:true,rewardUsesIngredient:true,stockUnchanged:true};
+            });
+            await record('close_game_and_reopen',async()=>{
+              mode('献立スロット');spin();assert(game().reels264,'active animation');const old=game();press('×');assert(!game(),'closed game');assert(!old.reels264&&!old.overlay.isConnected,'animation canceled');
+              document.querySelector('[data-game219]').click();assert(game()&&game()!==old,'fresh game session');equal(app.game223Test.progress(app).xp,50,'saved progress remains');press('×');assert(!game(),'closed');
+              equal(core(),original,'all games preserve core records');
+              return {animationDisposes:true,newSession:true,rpgProgressRetained:true,coreRecordsUnchanged:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage194.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage194-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage194.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=194;out['base_stage']=193;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage194-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          PYTHON
+          python3 /tmp/stage194-browser.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git diff --exit-code -- index.html
+          git add development/stage194-final-verification.json
+          git commit -m "Stage 194: verify meal games and stock eligibility"
+          git push origin HEAD:main
+          python3 -c 'import json,sys;r=json.load(open("development/stage194-final-verification.json"));sys.exit(0 if r["status"]=="passed" and not r["errors"] else 1)'
