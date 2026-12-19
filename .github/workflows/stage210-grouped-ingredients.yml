@@ -1,0 +1,161 @@
+name: Stage 210 grouped ingredient shopping and stock regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage210-grouped-ingredients.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify actual grouped-recipe purchase quantities and stock ledger
+        run: |
+          set -e
+          cat >/tmp/stage210-browser.py <<'PY210'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected='e59c2f03d46fe21f44ccadae480476cf60dd6086165d26dc83e7e422d3418ffe'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage188-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async (stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=12000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const visible=el=>!!(el&&el.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+           const textButton=(text,root=document)=>[...root.querySelectorAll('button')].find(b=>visible(b)&&b.textContent.trim()===text);
+           const record=async (name,fn)=>{await post('start:'+name);const t=performance.now();const detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           try{
+            let recipe,today,plan;
+            const eq=(a,b,d)=>assert(a===b,d+': '+JSON.stringify({actual:a,expected:b}));
+            const action=needle=>{const b=[...document.querySelectorAll('button')].find(x=>visible(x)&&(x.getAttribute('onclick')||'').includes(needle));assert(b,'button '+needle);return b;};
+            const rows=(list,name)=>list.filter(i=>i.name===name);
+            const sum=(list,name,key='amount')=>rows(list,name).reduce((s,i)=>s+Number(i[key]),0);
+            const lot=id=>app.data.inventory.find(i=>i.id===id);
+            const stock=()=>JSON.stringify(app.data.inventory);
+            const draft=name=>rows(app._addShopDraft.rows,name);
+            const total=name=>draft(name).reduce((s,i)=>s+Number(app.shoppingDraftSuggestion(i).amount),0);
+            const dialog=()=>document.querySelector('[data-meal-stock-dialog]');
+            const press=async name=>{const d=await wait(dialog,'stock dialog');const b=d.querySelector('[data-action="'+name+'"]');assert(b,'stock action '+name);b.click();return b;};
+            await record('actual_grouped_recipe_fixture',async()=>{
+             await wait(()=>typeof app!=='undefined'&&app._storageReady===true,'app ready',30000);
+             const original=app.catalog278Entries().find(r=>r.id==='catalog278_97');
+             eq(original.title,'きつねうどん','real recipe');eq(sum(original.ingredients,'だし汁'),720,'actual dashi total');eq(sum(original.ingredients,'みりん'),2,'actual mirin total');
+             recipe={...JSON.parse(JSON.stringify(original)),id:'stage210-kitsune',title:'第210段階きつねうどん（試験）',mainImageId:null,personRatings:{},tags:[]};
+             today=app.localDay();app.data.recipes=[recipe];app.data.shoppingList=[];app.data.calendarLogs=[];app.data.settings.mealPlans=[];app.data.settings.leftovers=[];app.data.settings.purchaseRecords=[];app.data.settings.planConfig={...app.planConfig(),mode:'manual'};
+             const preferred=new Map(recipe.ingredients.map(x=>[x.name,x.unit]));app.data.settings.shoppingPreferredUnits=[...preferred].map(([name,unit])=>({name,unit}));
+             app.data.inventory=[...preferred].map(([name,unit],idx)=>({id:name==='だし汁'?'dashi':name==='みりん'?'mirin':'other-'+idx,name,unit,amount:name==='だし汁'?500:name==='みりん'?1:100,purchaseDate:today}));
+             app.saveState(true);
+             eq(app.getInventoryStockForIngredient('だし汁','ml',true).amount,500,'dashi stock');eq(app.getInventoryStockForIngredient('みりん','大さじ',true).amount,1,'mirin stock');
+             return {recipeId:original.id,dashiGroups:rows(original.ingredients,'だし汁').map(x=>x.group),mirinGroups:rows(original.ingredients,'みりん').map(x=>x.group),dashiTotal:720,mirinTotal:2};
+            });
+            await record('grouped_shopping_at_four_servings',async()=>{
+             const before=stock();app.openRecipeDetailModal(recipe.id,null,4);action('app.openAddRecipeToShoppingModal(').click();
+             eq(app._addShopDraft.servings,4,'4 servings');
+             eq(total('だし汁'),940,'dashi shortage 1440-500');eq(total('みりん'),3,'mirin shortage 4-1');
+             action('app.setShoppingDraftFull107(true)').click();eq(total('だし汁'),1440,'full dashi');eq(total('みりん'),4,'full mirin');
+             action('app.setShoppingDraftFull107(false)').click();eq(total('だし汁'),940,'shortage restored');eq(total('みりん'),3,'shortage restored');
+             const detail={dashiDraftRows:draft('だし汁').length,mirinDraftRows:draft('みりん').length};
+             action('app.commitAddRecipeToShopping()').click();await wait(()=>!app._shoppingDraftSaving&&app.data.shoppingList.length>=2,'shopping committed');
+             eq(sum(app.data.shoppingList,'だし汁'),940,'committed dashi');eq(sum(app.data.shoppingList,'みりん'),3,'committed mirin');
+             eq(rows(app.data.shoppingList,'だし汁').length,1,'one consolidated dashi purchase');eq(rows(app.data.shoppingList,'みりん').length,1,'one consolidated mirin purchase');eq(stock(),before,'shopping no stock deduction');
+             return {...detail,committedDashi:940,committedMirin:3};
+            });
+            await record('grouped_plan_shortage_at_two_servings',async()=>{
+             app.data.shoppingList=[];app.saveState(true);const before=stock();
+             app.openRecipeDetailModal(recipe.id,null,2);action('app.openMealPlan(').click();
+             eq(sum(app._calendarDraft.adjustedIngredients,'だし汁'),720,'planned dashi');eq(sum(app._calendarDraft.adjustedIngredients,'みりん'),2,'planned mirin');
+             const old=window.confirm;window.confirm=()=>false;try{action('app.saveCalendarRecord()').click();}finally{window.confirm=old;}
+             await wait(()=>app.getMealPlans().length===1,'plan saved');plan=app.getMealPlans()[0];
+             const coverage=app.planShoppingCoverage().filter(x=>x.planId===plan.id);
+             eq(sum(coverage,'だし汁','left'),220,'plan dashi 720-500');eq(sum(coverage,'みりん','left'),1,'plan mirin 2-1');
+             eq(stock(),before,'planning no stock deduction');return {coverage:coverage.filter(x=>['だし汁','みりん'].includes(x.name)),planDashi:720,planMirin:2};
+            });
+            await record('grouped_stock_deduction_and_restore',async()=>{
+             lot('dashi').amount=900;lot('mirin').amount=5;app.saveState(true);
+             document.querySelector('button[data-tab="calendar"]').click();app.selectedDate=today;app.renderPreserveScroll();
+             action("app.completeMealPlan('"+plan.id+"')").click();action('app.saveCalendarRecord()').click();
+             await press('apply');await wait(()=>app.data.calendarLogs.length===1&&!app._mealStockCommit118,'cooking recorded');
+             const log=app.data.calendarLogs[0],ledger=id=>log.stockLedger.filter(x=>x.id===id).reduce((s,x)=>s+Number(x.amount),0);
+             eq(Number(lot('dashi').amount),180,'900-720 dashi');eq(Number(lot('mirin').amount),3,'5-2 mirin');
+             eq(ledger('dashi'),720,'dashi ledger total');eq(ledger('mirin'),2,'mirin ledger total');action('app.finishLeftoverAfterCook()').click();
+             document.querySelector('button[data-tab="calendar"]').click();app.selectedDate=today;app.renderPreserveScroll();
+             action("app.deleteCalendarLog('"+log.id+"')").click();const b=document.querySelector('#confirm-ok-btn');assert(visible(b),'delete confirmation');b.click();
+             await press('apply');await wait(()=>app.data.calendarLogs.length===0,'record deleted');
+             eq(Number(lot('dashi').amount),900,'dashi restored exactly');eq(Number(lot('mirin').amount),5,'mirin restored exactly');
+             return {deductedDashi:720,deductedMirin:2,restoredDashi:900,restoredMirin:5};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage188.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage188-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage188.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=210;out['base_stage']=204;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage210-grouped-ingredient-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          PY210
+          python3 /tmp/stage210-browser.py
+          git diff --exit-code -- index.html ouchi-offline-sw.js
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add development/stage210-grouped-ingredient-verification.json
+          git commit -m "Stage 210: verify grouped ingredient shortage and inventory accounting"
+          git push origin HEAD:main
+          python3 -c 'import json,sys;r=json.load(open("development/stage210-grouped-ingredient-verification.json"));sys.exit(0 if r["status"]=="passed" and not r["errors"] else 1)'
