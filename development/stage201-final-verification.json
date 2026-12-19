@@ -1,0 +1,25 @@
+{
+  "stage": 201,
+  "status": "failed",
+  "done": [
+    {
+      "name": "audit_matches_current_catalogue_and_ledger",
+      "ms": 1334,
+      "detail": {
+        "recipes": 1254,
+        "linked": 855,
+        "missing": 399,
+        "priority": 65,
+        "confirmedFirstBatch": 16,
+        "personalExcluded": true,
+        "phoneScrollable": true
+      }
+    }
+  ],
+  "errors": [],
+  "error": "Error: ID query: {\"a\":6,\"b\":1}",
+  "stack": "Error: ID query: {\"a\":6,\"b\":1}\n    at assert (http://127.0.0.1:35527/cooking-log/index.html:21880:35)\n    at eq (http://127.0.0.1:35527/cooking-log/index.html:21880:64)\n    at http://127.0.0.1:35527/cooking-log/index.html:21905:27\n    at record (http://127.0.0.1:35527/cooking-log/index.html:21882:97)\n    at async http://127.0.0.1:35527/cooking-log/index.html:21901:3",
+  "chrome_log_tail": "hod: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2837:2867:1219/025015.726872:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2837:2837:1219/025015.872010:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2837:2837:1219/025015.872066:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2837:2867:1219/025015.872087:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2837:2837:1219/025015.971220:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2837:2867:1219/025015.971291:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2837:2837:1219/025015.981911:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "index_sha256": "7226f9e7646415b33106203f90965a15d6dfd15bbd6c941d4622e460a23e4326",
+  "viewport": "390x844 headless Chromium, actual rendered audit and artwork previews, disposable profile"
+}
