@@ -1,0 +1,484 @@
+name: Stage 204 cooking notifications and timer regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage204-cooking-notifications.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify notification opt-in, expiry and cooking mode
+        run: |
+          set -e
+          cp index.html /tmp/stage203-base.html
+          echo 'fc643d3c805d4036e2a2fb20154a151ca45e6dba850cf629674eb8ec18ffa7c6  index.html' | sha256sum -c -
+          cat >/tmp/stage204-ui.js <<'UI204'
+          /* Stage 204: opt-in browser notifications only when the page can process timer expiry. */
+          (()=>{
+           'use strict';
+           const key='ouchi.cook204.notification',kind='ouchi-cook204';
+           let opted=false,busy=false,last='';
+           try{opted=localStorage.getItem(key)==='1';}catch(_){}
+           const capable=()=>window.isSecureContext===true&&typeof window.Notification!=='undefined'&&typeof navigator.serviceWorker?.getRegistration==='function';
+           const permission=()=>capable()?Notification.permission:'unsupported';
+           const root=()=>document.getElementById('cook204-notifications');
+           const enabled=()=>opted&&permission()==='granted';
+           const e=(r,id)=>r?.querySelector('[data-cook204-'+id+']');
+           function paint(){
+             const r=root();if(!r)return;const p=permission();
+             e(r,'status').textContent=p==='unsupported'?'この起動環境では通知機能を利用できません。':p==='denied'?'OS・ブラウザの通知設定で許可が必要です。':p==='granted'?(opted?'アプリ内の通知設定：オン':'通知は許可済み・アプリ内設定：オフ'):'通知の許可が必要です。';
+             e(r,'on').disabled=busy||p==='unsupported'||p==='denied'||enabled();
+             e(r,'off').disabled=busy||!opted;e(r,'test').disabled=busy||!enabled();
+             e(r,'result').textContent=last;
+           }
+           function set(v){opted=v;try{localStorage.setItem(key,v?'1':'0');}catch(_){}paint();}
+           async function send(test,count=1){
+             if(!enabled())throw Error('disabled');
+             let timer;
+             try{
+               const reg=await Promise.race([navigator.serviceWorker.getRegistration(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),8000);})]);
+               if(!enabled()||!reg?.active||typeof reg.showNotification!=='function')throw Error('notification unavailable');
+               clearTimeout(timer);
+               const work=reg.showNotification(test?'おうちレシピ・通知テスト':'おうちレシピ・タイマー終了',{body:test?'通知の表示を確認してください。':(count===1?'調理タイマーが終了しました。':count+'件の調理タイマーが終了しました。')+' アプリを開いて確認してください。',tag:test?'ouchi-cook204-test':'ouchi-cook204-timer',data:{kind},renotify:!test});
+               await Promise.race([work,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),8000);})]);
+             }finally{clearTimeout(timer);}
+           }
+           app.openCook204Notifications=function(){
+             if(this.isSecurityLocked())return;
+             this.priceModal('調理タイマーの通知', '<div id="cook204-notifications" class="space-y-3"><p data-cook204-status role="status" class="font-bold text-sm"></p><button data-cook204-on type="button" class="w-full rounded-xl border p-3 bg-white font-bold disabled:opacity-50" onclick="app.enableCook204Notifications()">通知を有効にする</button><button data-cook204-off type="button" class="w-full rounded-xl border p-2 bg-white disabled:opacity-50" onclick="app.disableCook204Notifications()">通知をオフにする</button><button data-cook204-test type="button" class="w-full rounded-xl border p-2 bg-white disabled:opacity-50" onclick="app.testCook204Notifications()">試しに通知する</button><p data-cook204-result role="status" aria-live="polite" class="text-xs"></p><p class="text-xs text-slate-600">iPhoneではホーム画面に追加して起動し、通知を許可してください。ページがバックグラウンドでも動作できる場合に、終了通知を試みます。OSによってアプリが停止されると、指定時刻の通知を保証できません。再び開くと終了したタイマーを確認できます。重要な加熱時間は端末の時計アプリも併用してください。</p><p class="text-xs text-slate-500">通知に料理名や個人記録は含めません。通知の許可・設定はこのブラウザだけに適用されます。</p></div>');
+             paint();
+           };
+           app.enableCook204Notifications=async function(){
+             if(!root()||this.isSecurityLocked()||busy||!capable())return;busy=true;last='';paint();
+             try{const p=permission()==='default'?await Notification.requestPermission():permission();if(p==='granted'){set(true);last='通知が許可されました。試しに通知を送って確認してください。';}else{set(false);last='通知は許可されていません。';}}
+             catch(_){set(false);last='通知の許可を確認できませんでした。';}
+             finally{busy=false;paint();}
+           };
+           app.disableCook204Notifications=function(){if(this.isSecurityLocked()||busy)return;set(false);last='アプリ内の終了通知をオフにしました。';paint();};
+           app.testCook204Notifications=async function(){
+             if(!root()||this.isSecurityLocked()||busy||!enabled())return;busy=true;last='通知処理中…';paint();
+             try{await send(true);last='通知の送信処理が完了しました。実際の表示を端末で確認してください。';}
+             catch(_){last='通知を送信できませんでした。ホーム画面からの起動・通知許可・オンラインでの初回起動を確認してください。';}
+             finally{busy=false;paint();}
+           };
+           const draw=app.drawCookingTimers;
+           app.drawCookingTimers=function(...args){
+             const due=document.hidden&&enabled()?(this._cookTimers||[]).filter(t=>t.status==='running'&&t.end<=Date.now()&&t.notify204End!==t.end):[];
+             const result=draw.apply(this,args);
+             const done=due.filter(t=>t.status==='done');
+             if(done.length){
+               for(const t of done)t.notify204End=t.end;
+               this.persistCooking();
+               void send(false,done.length).catch(()=>{last='終了通知を送信できませんでした。アプリ内の終了表示を確認してください。';paint();});
+             }
+             return result;
+           };
+           window.addEventListener('pageshow',()=>{if(app._storageReady&&app._cookTimers?.length)app.drawCookingTimers(true);});
+           document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint();});
+          })();
+          UI204
+          cat >/tmp/stage204-sw.js <<'SW204'
+          
+          /* Stage 204: open/focus this app only for its own generic cooking notifications. */
+          self.addEventListener('notificationclick',event=>{
+           if(event.notification?.data?.kind!=='ouchi-cook204')return;
+           event.notification.close();
+           event.waitUntil((async()=>{
+            const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+            for(const client of windows){
+             try{if(within(new URL(client.url))&&typeof client.focus==='function'){await client.focus();return;}}catch(_){}
+            }
+            await self.clients.openWindow(shell);
+           })());
+          });
+          
+          SW204
+          cat >/tmp/stage204-patch.py <<'PATCH204'
+          from pathlib import Path
+          import hashlib
+          p=Path('index.html');b=p.read_bytes()
+          assert hashlib.sha256(b).hexdigest()=='fc643d3c805d4036e2a2fb20154a151ca45e6dba850cf629674eb8ec18ffa7c6'
+          s=b.decode()
+          a='第203段階 / V38';assert s.count(a)==1;s=s.replace(a,'第204段階 / V38',1)
+          a='            <button type="button" class="cook19-settings-entry" onclick="app.cook8SoundOpen()">'
+          assert s.count(a)==1
+          s=s.replace(a,'''            ${!isLocked?'<button type="button" class="cook19-settings-entry" onclick="app.openCook204Notifications()"><span class="cook24-settings-badge"><span class="ui-pixel" data-ui-pixel="cook_stopwatch" aria-hidden="true"></span></span><span><b>調理タイマーの通知</b><small>通知の許可・テスト・オン／オフ</small></span><span aria-hidden="true">›</span></button>':''}
+          '''+a,1)
+          assert s.count('</body>')==1
+          s=s.replace('</body>','<script id="stage204-cook-notifications">\n'+Path('/tmp/stage204-ui.js').read_text()+'\n</script>\n</body>',1)
+          p.write_bytes(s.encode());print(hashlib.sha256(p.read_bytes()).hexdigest())
+          sw=Path('ouchi-offline-sw.js');text=sw.read_text();assert "notificationclick" not in text
+          sw.write_text(text+Path('/tmp/stage204-sw.js').read_text())
+          PATCH204
+          cat >/tmp/stage204-data.cjs <<'DATA204'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').slice(-5).join('\n'));process.exit(1)}
+          }
+          const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const result=vm.runInContext(`(()=>{
+          const rows=app.catalog278Entries();
+          const before=JSON.stringify(rows);
+          if(rows.length!==1254||new Set(rows.map(r=>r.id)).size!==1254)throw Error('catalog count');
+          rows[0].title='test';if(rows[0].ingredients?.[0])rows[0].ingredients[0].name='test';
+          if(JSON.stringify(app.catalog278Entries())!==before)throw Error('catalog copy independence');
+          return {recipes:app.catalog278Entries(),foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44(),settings:app.data.settings};
+          })()`,ctx);
+          for(const [key,value] of Object.entries(result))console.log('HASH',key,hash(value),Array.isArray(value)?value.length:'');
+          const aliasTest=vm.runInContext(`(()=>{
+          const saved=app.data.settings;
+          app.data.settings={...saved,ingredientAliases:[['特別な食材','別名食材']],foodFacts:[{name:'特別な食材',marker:'manual'}]};
+          const rows=[{name:'別名食材',marker:'skip'},{name:'試験用材料',marker:'first'},{name:'試験用材料',marker:'duplicate'},{name:'豆腐',marker:'existing'}],added=[];
+          if(app.stage184AddFoodFacts)app.stage184AddFoodFacts(rows,added);
+          else for(const f of rows){if(!app.foodFacts(f.name).name){app.builtinFoodFacts.push(f);added.push(f.name);}}
+          if(app.foodFacts('別名食材').marker!=='manual'||app.foodFacts('試験用材料').marker!=='first'||added.length!==1||added[0]!=='試験用材料')throw Error('food lookup precedence');
+          return {added,alias:app.foodFacts('別名食材'),newFact:app.foodFacts('試験用材料'),existing:app.foodFacts('豆腐')};
+          })()`,ctx);
+          console.log('HASH aliasTest',hash(aliasTest));const artRows=vm.runInContext(`app.catalog278Entries().map(r=>({id:r.id,title:r.title,candidates:app.dishAudit270(r.title).map(x=>x.key)}))`,ctx);
+          console.log('HASH artworkAudit',hash(artRows));
+          console.log('ARTWORK',JSON.stringify({recipes:artRows.length,linked:artRows.filter(x=>x.candidates.length).length,missing:artRows.filter(x=>!x.candidates.length).length,used:new Set(artRows.flatMap(x=>x.candidates)).size,paths:vm.runInContext('app.offline199Paths().length',ctx)}));
+          if(process.argv[2].includes('test201')||process.argv[3]==='stage201'){
+           const rows=vm.runInContext('app.art201Rows()',ctx);
+           const missing=rows.filter(x=>!x.candidates.length),first=missing.filter(x=>x.firstBatch),priority=missing.filter(x=>x.priority);
+           if(rows.length!==1254||missing.length!==399||first.length!==16||priority.length!==65)throw Error('incorrect audit counts');
+           console.log('AUDIT201',JSON.stringify({rows:rows.length,missing:missing.length,priority:priority.length,firstBatch:first.length,uniqueTitles:new Set(rows.map(x=>x.title)).size}));
+           console.log('AUDIT201 CSV',vm.runInContext('app.art201Csv(app.art201Rows().filter(r=>r.firstBatch)).trimEnd().split("\\r\\n").length',ctx));
+          }
+          DATA204
+          cat >/tmp/stage204-browser.py <<'BROWSER204'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected=sys.argv[1]
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage204-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>{if(e.message)errors.push(String(e.message).slice(0,200));});
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async(stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,d,ms=20000)=>{const t=performance.now();while(performance.now()-t<ms){if(fn())return;await sleep(40);}throw Error('timeout '+d);};
+           const assert=(v,d)=>{if(!v)throw Error(d);};const eq=(a,b,d)=>assert(a===b,d+': '+JSON.stringify({a,b}));
+           const record=async(name,fn)=>{await post('start:'+name);const t=performance.now(),detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           const notifications=[];let permission='default',requestResult='denied',requests=0,registration=true,hidden=false;
+           Object.defineProperty(window,'Notification',{configurable:true,value:{get permission(){return permission;},requestPermission:async()=>{requests++;permission=requestResult;return permission;}}});
+           Object.defineProperty(navigator.serviceWorker,'getRegistration',{configurable:true,value:async()=>registration?{active:{},showNotification:async(title,options)=>notifications.push({title,options})}:undefined});
+           Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
+           const root=()=>document.getElementById('cook204-notifications'),get=k=>root()?.querySelector('[data-cook204-'+k+']');
+           const visible=el=>!!(el&&el.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+           const press=needle=>{const b=[...document.querySelectorAll('button')].find(x=>visible(x)&&(x.getAttribute('onclick')||'').includes(needle));assert(b,'button '+needle);b.click();};
+           const timers=()=>app._cookTimers||[];
+           const core=()=>JSON.stringify({inventory:app.data.inventory,shopping:app.data.shoppingList,logs:app.data.calendarLogs,recipes:app.data.recipes,plans:app.getMealPlans()});
+           try{
+            await wait(()=>typeof app!=='undefined'&&app._storageReady===true,'app ready',30000);
+            let before,secret='非公開の検証料理STAGE204';
+            await record('explicit_permission_and_manual_test',async()=>{
+              const base=app.catalog278Entries()[0];
+              const recipe={...base,id:'stage204-test',title:secret,servings:2,dishCategory:'主菜',ingredients:[{name:'豆腐',amount:'150',unit:'g'}],steps:[{text:'加熱する。'},{text:'盛り付ける。'}],tags:[],mainImageId:null,personRatings:{}};
+              app.data.recipes=[recipe];app.data.inventory=[];app.data.shoppingList=[];app.data.calendarLogs=[];app.data.settings.mealPlans=[];app.saveState(true);before=core();
+              assert(app.renderSettingsTab().includes('第204段階')&&app.renderSettingsTab().includes('調理タイマーの通知'),'settings');
+              app.openCook204Notifications();await wait(()=>root()&&get('on'),'notification panel');eq(requests,0,'no automatic permission');assert(get('test').disabled,'test disabled');
+              get('on').click();await wait(()=>get('result').textContent.includes('許可されていません'),'denied shown');eq(requests,1,'explicit request');assert(get('test').disabled,'denied disables test');
+              permission='default';requestResult='granted';app.openCook204Notifications();await wait(()=>!get('on').disabled,'new permission state');
+              get('on').click();await wait(()=>!get('test').disabled,'granted');eq(requests,2,'permission asked only on button');
+              registration=false;get('test').click();await wait(()=>get('result').textContent.includes('送信できません'),'missing worker error');eq(notifications.length,0,'no false delivery');
+              registration=true;get('test').click();await wait(()=>get('result').textContent.includes('送信処理が完了'),'test request');
+              eq(notifications.length,1,'one test');assert(notifications[0].options.data.kind==='ouchi-cook204','scope');assert(!JSON.stringify(notifications).includes(secret),'private label absent');
+              app.closeGenericModal();return {permissionExplicit:true,deniedHandled:true,missingWorkerHandled:true,manualNotificationRequested:true,realOSDelivery:false};
+            });
+            await record('hidden_expiry_batches_and_deduplicates',async()=>{
+              app.openRecipeDetailModal('stage204-test',null,2);press('app.openCookingMode(');press("app.cook24Start('start')");
+              await wait(()=>app._cookingState?.recipeId==='stage204-test','cooking mode');
+              app.startCookingTimer(0,60);app.startCookingTimer(1,60);eq(timers().length,2,'two timers');
+              hidden=true;for(const t of timers())t.end=Date.now()-100;app.drawCookingTimers(true);
+              await wait(()=>notifications.length===2,'group notification');assert(timers().every(t=>t.status==='done'),'both done');assert(notifications[1].options.body.includes('2件'),'batch count');assert(!JSON.stringify(notifications).includes(secret),'private label absent');
+              for(let i=0;i<4;i++)app.drawCookingTimers(true);await sleep(120);eq(notifications.length,2,'no duplicate');
+              const persisted=JSON.parse(localStorage.getItem(app.cookingStorageKey()));assert(persisted.timers.every(t=>t.notify204End===t.end),'dedup persisted');
+              return {twoTimers:true,oneBatch:true,noDuplicate:true,genericNotification:true,markerPersisted:true};
+            });
+            await record('extended_timer_can_notify_again_and_resume_alarm',async()=>{
+              const t=timers()[0],old=t.end;app.cookingTimerAction(t.id,'extend',60);eq(t.status,'running','restarted');
+              t.end=old-1000;app.drawCookingTimers(true);await wait(()=>notifications.length===3,'second expiry');eq(t.notify204End,t.end,'new marker');
+              hidden=false;window.dispatchEvent(new Event('pageshow'));await wait(()=>document.getElementById('cook14-alarm')?.open,'return alarm');
+              eq(notifications.length,3,'no foreground duplicate');app.cook11Acknowledge();assert(timers().every(x=>!x.soundPending),'alarm acknowledged');
+              return {extensionNotifiesAgain:true,foregroundAlarmRecovered:true,noForegroundNotificationDuplicate:true};
+            });
+            await record('opt_out_and_foreground_recovery',async()=>{
+              app.disableCook204Notifications();const t=timers()[0];app.cookingTimerAction(t.id,'extend',60);hidden=true;t.end=Date.now()-100;app.drawCookingTimers(true);await sleep(120);
+              eq(notifications.length,3,'off means no notification');hidden=false;window.dispatchEvent(new Event('pageshow'));await wait(()=>document.getElementById('cook14-alarm')?.open,'alarm without permission');
+              app.cook11Acknowledge();eq(core(),before,'core records unchanged');return {optOut:true,foregroundAlarmStillWorks:true,recordsUnchanged:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage204.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage204-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage204.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=204;out['base_stage']=203;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, mock Notification and ServiceWorker API; not actual iPhone or lock-screen delivery'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage204-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          BROWSER204
+          cat >/tmp/stage204-regression.py <<'REGRESSION204'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected=sys.argv[1]
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage193-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async (stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=12000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const visible=el=>!!(el&&el.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+           const textButton=(text,root=document)=>[...root.querySelectorAll('button')].find(b=>visible(b)&&b.textContent.trim()===text);
+           const record=async (name,fn)=>{await post('start:'+name);const t=performance.now();const detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           try{
+            let first,second,timer1,timer2,original;
+            const equal=(a,b,desc)=>assert(a===b,desc+': '+JSON.stringify({a,b}));
+            const action=(needle,root=document)=>{const b=[...root.querySelectorAll('button')].find(x=>visible(x)&&(x.getAttribute('onclick')||'').includes(needle));assert(b,'Visible button: '+needle);return b;};
+            const press=(needle)=>action(needle).click();
+            const timers=()=>app._cookTimers||[];
+            const t=id=>timers().find(x=>x.id===id);
+            const state=()=>app._cookingState;
+            const session=()=>app._cookSession;
+            const snapshot=()=>JSON.stringify({inventory:app.data.inventory,shopping:app.data.shoppingList,logs:app.data.calendarLogs,recipes:app.data.recipes,plans:app.getMealPlans()});
+            const saved=()=>JSON.parse(localStorage.getItem(app.cookingStorageKey()));
+            const confirmValue=(fn,value)=>{const old=window.confirm;window.confirm=()=>value;try{fn();}finally{window.confirm=old;}};
+            const stepStart=async(i,n)=>{
+              press('app.cook6StartOpen('+i+')');
+              await wait(()=>visible(document.getElementById('cook14-sec')),'timer duration wheels');
+              await sleep(120);app.cook6SetFields(n);
+              equal(app.cook6ReadFields(),n,'duration selected in wheel');
+              press('app.cook6StartCommit('+i+')');
+              await wait(()=>timers().some(x=>x.recipeId===state().recipeId&&x.step===i),'timer started');
+              return timers().find(x=>x.recipeId===state().recipeId&&x.step===i).id;
+            };
+            const openTimer=id=>press('app.cook4TimerOpen('+id+')');
+            await record('start_recipe_and_step_checks',async()=>{
+              await wait(()=>typeof app!=='undefined'&&app._storageReady===true&&document.querySelector('#main-container')?.textContent.includes('レシピを追加'),'initial screen',30000);
+              equal(app.catalog278Entries().length,1254,'catalog unchanged');
+              const base=JSON.parse(JSON.stringify(app.catalog278Entries()[0]));
+              first={...base,id:'stage193-a',title:'第193段階メイン料理',servings:2,dishCategory:'主菜',ingredients:[{name:'鶏もも肉',amount:'200',unit:'g'}],steps:[{text:'5〜8分加熱する。',timerStart:'5',timerEnd:'8'},{text:'盛り付ける。'}],tags:[],mainImageId:null,personRatings:{},estimatedCost:400};
+              second={...base,id:'stage193-b',title:'第193段階副菜',servings:2,dishCategory:'副菜',ingredients:[{name:'豆腐',amount:'150',unit:'g'}],steps:[{text:'2秒のテスト。',timerStart:'0:02'}],tags:[],mainImageId:null,personRatings:{},estimatedCost:50};
+              app.data.recipes=[first,second];app.data.inventory=[];app.data.shoppingList=[];app.data.calendarLogs=[];app.data.settings.mealPlans=[];app.saveState(true);original=snapshot();
+              app.openRecipeDetailModal(first.id,null,4);press('app.openCookingMode(');equal(Number(document.querySelector('#cooking-start-servings').value),4,'4 servings inherited');press("app.cook24Start('start')");
+              await wait(()=>visible(document.getElementById('cooking-mode-modal'))&&state()?.recipeId===first.id,'cooking mode');
+              equal(state().servings,4,'cook mode count');const ing=document.querySelector('[data-cook-ing="0"]');assert(ing.textContent.includes('400'),'ingredient scaled to 400g');ing.click();document.querySelector('[data-cook-step="0"]').click();
+              assert(state().checkedIngs.includes(0)&&state().checkedSteps[0],'checked ingredient and step');
+              equal(JSON.stringify(app.cookingCandidates(first.steps[0])),JSON.stringify([300,480]),'5-8 minute preset');
+              return {servings:4,scaledGrams:400,ingredientChecked:true,stepChecked:true,presetSeconds:[300,480]};
+            });
+            await record('pause_adjust_resume_timer',async()=>{
+              timer1=await stepStart(0,480);equal(t(timer1).status,'running','timer running');
+              openTimer(timer1);press("app.cook4Action("+timer1+",'pause')");equal(t(timer1).status,'paused','pause');
+              const left=t(timer1).remain;await sleep(250);equal(t(timer1).remain,left,'pause freezes remaining time');
+              const plus=[...document.querySelectorAll('#cook4-timer-actions button')].find(b=>visible(b)&&(b.getAttribute('onclick')||'').includes("'extend'"));assert(plus,'visible extension');const amt=Number((plus.getAttribute('onclick').match(/,(\d+)\)$/)||[])[1]);assert(amt>0,'extension amount');plus.click();
+              equal(t(timer1).status,'paused','adding time preserves pause');assert(Math.abs(t(timer1).remain-left-amt)<1e-6,'time increases correctly');
+              const minus=[...document.querySelectorAll('#cook4-timer-actions button')].find(b=>visible(b)&&(b.getAttribute('onclick')||'').includes("'reduce'"));assert(minus,'visible reduction');const sub=Number((minus.getAttribute('onclick').match(/,(\d+)\)$/)||[])[1]);minus.click();assert(Math.abs(t(timer1).remain-left-amt+sub)<1e-6,'time decreases correctly');
+              press('app.cook6EditOpen('+timer1+')');await sleep(100);app.cook6SetFields(360);equal(app.cook6ReadFields(),360,'manual remaining selected');press('app.cook6EditCommit('+timer1+')');equal(t(timer1).remain,360,'manual remaining saved');equal(t(timer1).status,'paused','manual edit preserves pause');
+              press("app.cook4Action("+timer1+",'resume')");equal(t(timer1).status,'running','resume');assert(t(timer1).end-Date.now()>358000,'resumed with six minutes');
+              press("app.cook4Action("+timer1+",'pause')");press('app.cook4Close()');
+              equal(timers().length,1,'one timer per step');app.startCookingTimer(0,60);equal(timers().length,1,'duplicate prevented');
+              return {presetSeconds:480,pauseFreezes:true,addedSeconds:amt,reducedSeconds:sub,manualSeconds:360,resumeWorks:true,duplicatePrevented:true};
+            });
+            await record('parallel_recipe_and_lock',async()=>{
+              press('app.cook4Picker()');const input=document.querySelector('#cook4-query');input.value='第193段階副菜';input.dispatchEvent(new Event('input',{bubbles:true}));
+              const cb=await wait(()=>[...document.querySelectorAll('#cook4-list label')].find(x=>x.textContent.includes(second.title))?.querySelector('input'),'second recipe search');cb.click();press('app.cook4Commit()');
+              equal(session().states.length,2,'second recipe added');press('app.cookingSwitch(1)');equal(state().recipeId,second.id,'switched to second');equal(state().checkedIngs.length,0,'checks independent');
+              document.querySelector('[data-cook-ing="0"]').click();press('app.cookingSwitch(0)');assert(state().checkedSteps[0]&&state().checkedIngs.includes(0),'first progress retained');equal(t(timer1).status,'paused','first timer retained');
+              document.getElementById('cooking-touch-lock').click();equal(state().locked,true,'touch lock');const before=JSON.stringify(state().checkedIngs);document.querySelector('[data-cook-ing="0"]').click();equal(JSON.stringify(state().checkedIngs),before,'locked ingredient cannot change');press('app.cookingSwitch(1)');equal(state().recipeId,first.id,'locked recipe cannot switch');assert(document.getElementById('cooking-end').disabled,'locked close disabled');
+              document.getElementById('cooking-touch-lock').click();equal(state().locked,false,'unlocked');press('app.cookingSwitch(1)');assert(state().checkedIngs.includes(0),'second progress retained');
+              return {parallelRecipes:2,checksIndependent:true,pausedTimerRetained:true,lockPreventsAccidentalActions:true};
+            });
+            await record('timer_completion_and_selected_extension',async()=>{
+              timer2=await stepStart(0,2);equal(timers().length,2,'two simultaneous timers');
+              await wait(()=>t(timer2).status==='done'&&document.querySelector('#cook14-alarm')?.open,'foreground completion dialog',10000);
+              equal(t(timer1).status,'paused','first timer unaffected');
+              const extension=[...document.querySelectorAll('#cook14-alarm button')].find(b=>(b.getAttribute('onclick')||'').includes('app.cook15Extend('+timer2+','));assert(extension,'ended timer extension button');extension.click();await wait(()=>t(timer2).status==='running'&&!document.querySelector('#cook14-alarm')?.open,'only second timer restarted');equal(t(timer1).status,'paused','other timer remains paused');
+              openTimer(timer2);press('app.cook6EditOpen('+timer2+')');await sleep(100);app.cook6SetFields(1);press('app.cook6EditCommit('+timer2+')');
+              await wait(()=>t(timer2).status==='done'&&document.querySelector('#cook14-alarm')?.open,'manual one-second completion',10000);
+              press('app.cook11Acknowledge()');await wait(()=>!document.getElementById('cook14-alarm'),'alarm acknowledged');
+              equal(t(timer2).soundPending,false,'pending alarm stopped');equal(t(timer1).status,'paused','other timer retained');
+              return {twoTimers:true,foregroundEndDialog:true,selectedExtension:true,manualOneSecond:true,alarmAcknowledged:true,otherTimerUnaffected:true,audibleDeviceAlarmNotVerified:true};
+            });
+            await record('suspend_and_restore_session_from_storage',async()=>{
+              app.cook4Close();press('app.cook21Close()');press('app.cook24Suspend()');
+              await wait(()=>!state()&&visible(document.getElementById('cook-resume-badge')),'resume badge');
+              const persisted=saved();equal(persisted.states.length,2,'both recipes stored');equal(persisted.timers.length,2,'both timers stored');equal(persisted.active,1,'last selected recipe stored');assert(persisted.states[0].checkedSteps[0]&&persisted.states[1].checkedIngs.includes(0),'checks persisted');
+              // Reset only in-memory cooking state in the disposable profile, then invoke its startup restoration reader.
+              app._cookSession=null;app._cookTimers=[];app._cookTimerSeq=0;app.restoreCooking();
+              equal(session().states.length,2,'two recipes restored from storage');equal(t(timer1).status,'paused','paused restored');equal(t(timer2).status,'done','completed restored');
+              document.getElementById('cook-resume-badge').click();await wait(()=>state()?.recipeId===second.id,'resume restores active recipe');assert(state().checkedIngs.includes(0),'second checked ingredient restored');
+              press('app.cookingSwitch(0)');assert(state().checkedSteps[0],'first checked step restored');
+              return {storedRecipes:2,storedTimers:2,activeRecipeRestored:true,checkStateRestored:true,pausedTimerRestored:true,completedTimerRestored:true};
+            });
+            await record('remove_one_recipe_then_end_session',async()=>{
+              press('app.cook24Manage()');confirmValue(()=>press('app.cook24Remove(1)'),false);equal(session().states.length,2,'decline removal');
+              confirmValue(()=>press('app.cook24Remove(1)'),true);equal(session().states.length,1,'only second recipe removed');assert(!t(timer2),'removed recipe timer gone');assert(t(timer1)&&t(timer1).status==='paused','first timer preserved');
+              press('app.cook21Close()');press('app.cook24EndAsk()');press('app.cook24End()');await wait(()=>!session()&&!state(),'session ended');equal(timers().length,0,'all timers cleared');equal(localStorage.getItem(app.cookingStorageKey()),null,'session storage cleared');
+              equal(snapshot(),original,'cooking mode does not change recipe, shopping, inventory, calendar or plans');
+              return {declineRemovalSafe:true,onlySelectedRecipeRemoved:true,otherTimerPreserved:true,endClearsSession:true,coreRecordsUnchanged:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage193.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage193-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage193.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=204;out['base_stage']=203;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage204-cooking-regression.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          REGRESSION204
+          cat >/tmp/stage204-swtest.cjs <<'SWTEST204'
+          const vm=require('vm'),fs=require('fs'),assert=require('assert');
+          const events={},focused=[],opened=[];
+          let windows=[];
+          const self={registration:{scope:'https://example.test/cooking-log/'},addEventListener:(n,h)=>events[n]=h,clients:{matchAll:async()=>windows,openWindow:async u=>opened.push(u)}};
+          vm.runInNewContext(fs.readFileSync('ouchi-offline-sw.js','utf8'),{self,URL});
+          (async()=>{
+           let closed=0,p;
+           const run=async data=>{p=undefined;events.notificationclick({notification:{data,close:()=>closed++},waitUntil:x=>p=x});await p;};
+           await run({kind:'other'});assert.equal(closed,0);
+           windows=[{url:'https://example.test/unrelated/',focus:async()=>focused.push('other')},{url:'https://example.test/cooking-log/index.html',focus:async()=>focused.push('app')}];
+           await run({kind:'ouchi-cook204'});assert.deepEqual(focused,['app']);assert.equal(closed,1);assert.equal(opened.length,0);
+           windows=[];await run({kind:'ouchi-cook204'});assert.deepEqual(opened,['https://example.test/cooking-log/index.html']);assert.equal(closed,2);
+           console.log('3 service-worker notification click tests passed');
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          SWTEST204
+          node --check /tmp/stage204-ui.js
+          candidate_sha=$(python3 /tmp/stage204-patch.py)
+          echo "$candidate_sha  index.html" | sha256sum -c -
+          node /tmp/stage204-swtest.cjs
+          node /tmp/stage204-data.cjs /tmp/stage203-base.html stage201 >/tmp/stage204-before.log
+          node /tmp/stage204-data.cjs index.html stage201 >/tmp/stage204-after.log
+          diff -u <(grep '^HASH ' /tmp/stage204-before.log) <(grep '^HASH ' /tmp/stage204-after.log)
+          python3 /tmp/stage204-browser.py "$candidate_sha"
+          python3 /tmp/stage204-regression.py "$candidate_sha"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if python3 -c 'import json,sys;a=json.load(open("development/stage204-final-verification.json"));b=json.load(open("development/stage204-cooking-regression.json"));sys.exit(0 if a["status"]==b["status"]=="passed" and not a["errors"] and not b["errors"] and len(a["done"])==4 and len(b["done"])==6 else 1)'; then
+            git add index.html ouchi-offline-sw.js development/stage204-final-verification.json development/stage204-cooking-regression.json
+            git commit -m "Stage 204: opt-in timer notifications and safe foreground recovery"
+            git push origin HEAD:main
+          else
+            git restore index.html ouchi-offline-sw.js
+            git add development/stage204-final-verification.json development/stage204-cooking-regression.json
+            git commit -m "Stage 204: record verification failure; retain stage 203"
+            git push origin HEAD:main
+            exit 1
+          fi
