@@ -1,0 +1,119 @@
+{
+  "stage": 198,
+  "status": "passed",
+  "done": [
+    {
+      "name": "install_and_control_on_repository_subpath",
+      "ms": 40,
+      "detail": {
+        "registered": true,
+        "scope": true,
+        "shellCached": true,
+        "manifestStandalone": true
+      }
+    },
+    {
+      "name": "cache_viewed_art_and_exclude_api",
+      "ms": 307,
+      "detail": {
+        "viewedPublicAssets": 3,
+        "apiNotCached": true,
+        "stockFixtureSaved": true
+      }
+    },
+    {
+      "name": "offline_reload_preserves_data_and_cached_art",
+      "ms": 307,
+      "detail": {
+        "offlineReload": true,
+        "catalogRecipes": 1254,
+        "stockRecovered": true,
+        "cachedArtIdentical": true,
+        "apiOfflineFails": true,
+        "uncachedArtNotGuessed": true,
+        "offlineEditSaved": true
+      }
+    },
+    {
+      "name": "online_refresh_replaces_shell_preserves_offline_edit",
+      "ms": 66,
+      "detail": {
+        "freshNetworkShell": true,
+        "cachedShellUpdated": true,
+        "offlineEditPreserved": true
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2164:2188:1219/014343.340493:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2164:2164:1219/014343.340512:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2164:2188:1219/014343.340538:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2164:2164:1219/014343.342044:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2164:2164:1219/014343.345160:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2164:2164:1219/014343.372121:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2164:2164:1219/014343.373373:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2164:2188:1219/014343.373484:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2164:2164:1219/014343.389479:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2164:2188:1219/014343.390425:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2164:2164:1219/014343.390607:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2164:2164:1219/014343.412788:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2164:2188:1219/014343.412867:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2164:2164:1219/014343.425488:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "base_stage": 197,
+  "index_sha256": "5a913ab87f0eeddf700d1d658e03a5213d4295de2fcd99b9beaf8e76041f665e",
+  "viewport": "390x844 headless Chrome, real service worker and TCP disconnection for static/API GET requests; fresh test profile only",
+  "events": [
+    {
+      "stage": "start:install_and_control_on_repository_subpath"
+    },
+    {
+      "stage": "pass:install_and_control_on_repository_subpath",
+      "name": "install_and_control_on_repository_subpath",
+      "ms": 40,
+      "detail": {
+        "registered": true,
+        "scope": true,
+        "shellCached": true,
+        "manifestStandalone": true
+      }
+    },
+    {
+      "stage": "start:cache_viewed_art_and_exclude_api"
+    },
+    {
+      "stage": "pass:cache_viewed_art_and_exclude_api",
+      "name": "cache_viewed_art_and_exclude_api",
+      "ms": 307,
+      "detail": {
+        "viewedPublicAssets": 3,
+        "apiNotCached": true,
+        "stockFixtureSaved": true
+      }
+    },
+    {
+      "stage": "network-mode",
+      "offline": true
+    },
+    {
+      "stage": "start:offline_reload_preserves_data_and_cached_art"
+    },
+    {
+      "stage": "pass:offline_reload_preserves_data_and_cached_art",
+      "name": "offline_reload_preserves_data_and_cached_art",
+      "ms": 307,
+      "detail": {
+        "offlineReload": true,
+        "catalogRecipes": 1254,
+        "stockRecovered": true,
+        "cachedArtIdentical": true,
+        "apiOfflineFails": true,
+        "uncachedArtNotGuessed": true,
+        "offlineEditSaved": true
+      }
+    },
+    {
+      "stage": "network-mode",
+      "offline": false
+    },
+    {
+      "stage": "start:online_refresh_replaces_shell_preserves_offline_edit"
+    },
+    {
+      "stage": "pass:online_refresh_replaces_shell_preserves_offline_edit",
+      "name": "online_refresh_replaces_shell_preserves_offline_edit",
+      "ms": 66,
+      "detail": {
+        "freshNetworkShell": true,
+        "cachedShellUpdated": true,
+        "offlineEditPreserved": true
+      }
+    }
+  ]
+}

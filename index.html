@@ -7,6 +7,13 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="おうちレシピ" />
   <title>おうちレシピ＆在庫管理</title>
+  <link rel="manifest" href="./ouchi-recipe.webmanifest" />
+  <script id="stage198-offline">
+  (()=>{if(!window.isSecureContext||!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;
+    const register=()=>{navigator.serviceWorker.register('./ouchi-offline-sw.js',{scope:'./'}).catch(()=>{});};
+    if(document.readyState==='complete')register();else window.addEventListener('load',register,{once:true});
+  })();
+  </script>
   <meta name="ouchi-recipe-build" content="v43-cooking-trial161" />
   <meta name="ouchi-recipe-master-trial" content="186" />
   <meta name="ouchi-recipe-file-trial" content="256" />
