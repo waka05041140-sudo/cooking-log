@@ -69,8 +69,8 @@ jobs:
              eq(total('だし汁'),940,'dashi shortage 1440-500');eq(total('みりん'),3,'mirin shortage 4-1');
              action('app.setShoppingDraftFull107(true)').click();eq(total('だし汁'),1440,'full dashi');eq(total('みりん'),4,'full mirin');
              action('app.setShoppingDraftFull107(false)').click();eq(total('だし汁'),940,'shortage restored');eq(total('みりん'),3,'shortage restored');
-             const detail={dashiDraftRows:draft('だし汁').length,mirinDraftRows:draft('みりん').length};
-             action('app.commitAddRecipeToShopping()').click();await wait(()=>!app._shoppingDraftSaving&&app.data.shoppingList.length>=2,'shopping committed');
+             const detail={dashiDraftRows:draft('だし汁').length,mirinDraftRows:draft('みりん').length,rows:app._addShopDraft.rows.map((x,i)=>({i,name:x.name,selected:x.selected,amount:x.amount,unit:x.unit})),checkboxes:[...document.querySelectorAll('input[type="checkbox"]')].filter(visible).map(x=>({onchange:x.getAttribute('onchange'),onclick:x.getAttribute('onclick'),checked:x.checked,aria:x.getAttribute('aria-label'),label:x.closest('label')?.textContent?.trim().slice(0,150)}))};await post('before_grouped_commit',detail);
+             action('app.commitAddRecipeToShopping()').click();await sleep(1500);await post('after_grouped_commit',{shopping:app.data.shoppingList.map(x=>({name:x.name,amount:x.amount,unit:x.unit})),draftOpen:!!app._addShopDraft,saving:!!app._shoppingDraftSaving});await wait(()=>!app._shoppingDraftSaving&&app.data.shoppingList.length>=2,'shopping committed');
              eq(sum(app.data.shoppingList,'だし汁'),940,'committed dashi');eq(sum(app.data.shoppingList,'みりん'),3,'committed mirin');
              eq(rows(app.data.shoppingList,'だし汁').length,1,'one consolidated dashi purchase');eq(rows(app.data.shoppingList,'みりん').length,1,'one consolidated mirin purchase');eq(stock(),before,'shopping no stock deduction');
              return {...detail,committedDashi:940,committedMirin:3};
