@@ -1,0 +1,304 @@
+name: Stage 201 read-only recipe illustration audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage201-art-audit.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify catalogue counts, audit filters, preview, CSV and privacy
+        run: |
+          set -e
+          cp index.html /tmp/stage200-base.html
+          echo '4699c2972f386e30b0867938ba3a44d739528eca21f914d942a509d4aa1bbc67  index.html' | sha256sum -c -
+          cat >/tmp/stage201-ui.js <<'STAGE201_FILE0'
+          /* Stage201: read-only built-in recipe illustration audit. No user recipes or icon preferences are changed. */
+          (()=>{
+           'use strict';
+           const priority=new Set(__PRIORITY__);
+           const firstBatch=new Set(__FIRST__);
+           const held=__HELD__;
+           const pageSize=30;
+           const normalize=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s　]+/g,'');
+           const e=v=>app.escapeHtml(String(v??''));
+           let rows=[],view=[],page=0;
+           const root=()=>document.getElementById('art201-root');
+           const query=()=>root()?.querySelector('[data-art201-query]')?.value||'';
+           const scope=()=>root()?.querySelector('[data-art201-status]')?.value||'missing';
+           const category=()=>root()?.querySelector('[data-art201-category]')?.value||'';
+           const sort=(a,b)=>Number(b.firstBatch)-Number(a.firstBatch)||Number(b.priority)-Number(a.priority)||a.order-b.order;
+           app.art201Rows=function(){
+            return this.catalog278Entries().map((r,order)=>{
+             const candidates=this.dishAudit270(r.title).map(x=>({key:x.key,name:x.name}));
+             const ingredients=(r.ingredients||[]).map(x=>x.name).filter(Boolean);
+             return {id:r.id,title:r.title,category:r.dishCategory||'その他',ingredients,candidates,priority:priority.has(r.id),firstBatch:firstBatch.has(r.id),order};
+            });
+           };
+           const label=r=>r.candidates.length?'対応済み':r.firstBatch?'第1便依頼済み':'第2便未照合・依頼保留';
+           const filterRows=()=>{const q=normalize(query()),s=scope(),c=category();return rows.filter(r=>{
+            if(c&&r.category!==c)return false;
+            if(s==='missing'&&r.candidates.length||s==='linked'&&!r.candidates.length||s==='priority'&&(r.candidates.length||!r.priority)||s==='first'&&(r.candidates.length||!r.firstBatch))return false;
+            return !q||[r.title,r.id,...r.ingredients].some(v=>normalize(v).includes(q));
+           }).sort(sort);};
+           const csvCell=v=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,m=>"'"+m).replace(/"/g,'""')+'"';
+           app.art201Csv=function(list){
+            const header=['レシピID','料理名','分類','画像候補','優先度','依頼状態','候補画像キー','材料名'];
+            return '\uFEFF'+[header,...list.map(r=>[r.id,r.title,r.category,r.candidates.length?'対応済み':'未対応',r.priority?'定番優先':'通常',label(r),r.candidates.map(x=>x.key).join('|'),r.ingredients.join('、')])].map(x=>x.map(csvCell).join(',')).join('\r\n')+'\r\n';
+           };
+           app.art201Open=function(){
+            if(this.isSecurityLocked())return;
+            rows=this.art201Rows();page=0;
+            const linked=rows.filter(r=>r.candidates.length).length,missing=rows.length-linked,used=new Set(rows.flatMap(r=>r.candidates.map(x=>x.key))).size;
+            const keys=new Set(rows.flatMap(r=>r.candidates.map(x=>x.key))),holds=held.filter(h=>!keys.has(h.key));
+            const cats=[...new Set(rows.map(r=>r.category))];
+            this.openGenericModal(`<div id="art201-root" class="p-3 space-y-3 min-h-0 overflow-y-auto" style="min-height:0;overflow-y:auto;flex:1"><div class="flex items-center justify-between"><h3 class="font-bold text-lg">料理画像の対応状況</h3><button type="button" class="p-2" aria-label="閉じる" onclick="app.closeGenericModal()">✕</button></div>
+             <div class="grid grid-cols-3 gap-2 text-center"><div class="rounded-xl bg-slate-50 border p-2"><div class="text-xs">全レシピ</div><b class="text-lg" data-art201-total>${rows.length}</b></div><div class="rounded-xl bg-emerald-50 border p-2"><div class="text-xs">対応済み</div><b class="text-lg" data-art201-linked>${linked}</b></div><div class="rounded-xl bg-amber-50 border p-2"><div class="text-xs">未対応</div><b class="text-lg" data-art201-missing>${missing}</b></div></div>
+             <p class="text-xs text-slate-500">標準レシピの自動画像候補を集計しています。手動設定・個人レシピ・画像の実際の表示結果は含みません。</p>
+             <div class="grid grid-cols-2 gap-2"><label class="text-xs">表示対象<select data-art201-status class="block w-full border rounded-xl p-2 text-sm" onchange="app.art201Draw(true)"><option value="missing">未対応</option><option value="priority">定番優先</option><option value="first">第1便依頼済み</option><option value="linked">対応済み</option><option value="all">すべて</option></select></label><label class="text-xs">料理分類<select data-art201-category class="block w-full border rounded-xl p-2 text-sm" onchange="app.art201Draw(true)"><option value="">すべて</option>${cats.map(c=>'<option>'+e(c)+'</option>').join('')}</select></label></div>
+             <input data-art201-query type="search" class="w-full border rounded-xl p-2" placeholder="料理名・材料名・IDで検索" aria-label="料理名・材料名・IDで検索" oninput="app.art201Draw(true)">
+             <p class="text-xs text-slate-600">第1便16品は依頼済み。第2便の16品は原文未照合のため、その他の未対応品も新規依頼済みか未依頼か未確定です。</p>
+             <button data-art201-export type="button" class="w-full border rounded-xl py-2 font-bold" onclick="app.art201Export()">絞り込み結果をCSV出力</button>
+             <p data-art201-count class="text-xs font-bold" role="status"></p>
+             <div class="flex items-center justify-between gap-3"><button type="button" data-art201-prev class="px-4 py-2 border rounded-xl" onclick="app.art201Page(-1)">前へ</button><span data-art201-page class="text-xs"></span><button type="button" data-art201-next class="px-4 py-2 border rounded-xl" onclick="app.art201Page(1)">次へ</button></div>
+             <details class="border rounded-xl p-3"><summary class="font-bold text-sm cursor-pointer">保留・未使用の画像（${holds.length}枚）</summary><p class="text-xs text-slate-500 mt-2">全画像${this.offline199Paths().length}枚・利用候補${used}キー。保留画像は自動採用しません。</p>${holds.map(h=>`<details class="rounded-lg border p-2 mt-2"><summary class="font-bold text-xs">${e(h.name)}（${e(h.id)}）</summary><p class="text-xs mt-2">${e(h.reason)}</p><button type="button" data-art201-key="${e(h.key)}" data-art201-name="${e(h.name)}" class="border rounded-lg p-2 mt-2 text-xs" onclick="app.art201Preview(this)">画像を確認</button><div data-art201-preview class="mt-1"></div></details>`).join('')}</details><div data-art201-list class="space-y-2"></div></div>`);
+            this.art201Draw(true);
+           };
+           app.art201Draw=function(reset=false){
+            const el=root();if(!el)return;if(reset)page=0;view=filterRows();
+            const pages=Math.max(1,Math.ceil(view.length/pageSize));page=Math.max(0,Math.min(page,pages-1));const start=page*pageSize;
+            el.querySelector('[data-art201-count]').textContent=view.length+'件'+(view.length?'（'+(start+1)+'〜'+Math.min(start+pageSize,view.length)+'件表示）':'');
+            el.querySelector('[data-art201-page]').textContent=(page+1)+' / '+pages;
+            el.querySelector('[data-art201-prev]').disabled=page===0;el.querySelector('[data-art201-next]').disabled=page>=pages-1;el.querySelector('[data-art201-export]').disabled=!view.length;
+            el.querySelector('[data-art201-list]').innerHTML=view.slice(start,start+pageSize).map(r=>`<details class="border rounded-xl p-2"><summary class="cursor-pointer"><b class="text-sm">${e(r.title)}</b><span class="text-xs text-slate-500">　${e(r.category)}</span><span class="block text-xs ${r.candidates.length?'text-emerald-700':'text-amber-700'}">${e(label(r))}${!r.candidates.length&&r.priority?' ／ 定番優先':''}</span></summary><p class="text-xs text-slate-500 mt-2">${e(r.id)}</p><p class="text-xs mt-1">材料：${e(r.ingredients.join('、'))}</p>${r.candidates.map(c=>`<div class="mt-2 border-t pt-1"><span class="text-xs">${e(c.name)}（${e(c.key)}）</span><button type="button" data-art201-key="${e(c.key)}" data-art201-name="${e(c.name)}" class="block mt-1 border p-2 rounded-lg text-xs" onclick="app.art201Preview(this)">画像を確認</button><div data-art201-preview></div></div>`).join('')}</details>`).join('')||'<p class="text-sm text-slate-500">該当する料理がありません。</p>';
+           };
+           app.art201Page=function(delta){page+=delta;this.art201Draw();const el=root();if(el)el.scrollTop=0;};
+           app.art201Preview=async function(button){
+            const target=button.parentElement?.querySelector('[data-art201-preview]');if(!target||button.disabled)return;
+            button.disabled=true;target.textContent='読み込み中…';
+            try{const src=await this.art201PreviewKey(button.dataset.art201Key,button.dataset.art201Name);
+             if(!target.isConnected)return;
+             if(!src){target.textContent='画像を読み込めませんでした。通信状態を確認して再試行してください。';return;}
+             const img=document.createElement('img');img.alt='料理画像';img.className='w-32 h-32 object-contain';img.style.imageRendering='pixelated';img.src=src;target.replaceChildren(img);
+            }catch(_){if(target.isConnected)target.textContent='画像を読み込めませんでした。';}
+            finally{if(button.isConnected)button.disabled=false;}
+           };
+           app.art201Export=function(){
+            if(!root()||!view.length)return;const content=this.art201Csv(view);
+            const url=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='ouchi_recipe_料理画像対応_'+view.length+'品.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+           };
+          })();
+          STAGE201_FILE0
+          cat >/tmp/stage201-patch.py <<'STAGE201_FILE1'
+          from pathlib import Path
+          import sys,hashlib,re,csv,json
+          p=Path(sys.argv[1]);raw=p.read_bytes();assert hashlib.sha256(raw).hexdigest()=='4699c2972f386e30b0867938ba3a44d739528eca21f914d942a509d4aa1bbc67'
+          s=raw.decode()
+          def once(a,b):
+           global s
+           assert s.count(a)==1,a[:140]
+           s=s.replace(a,b,1)
+          m=Path(sys.argv[3]);v=Path(sys.argv[4])
+          assert hashlib.sha1(('blob '+str(m.stat().st_size)+'\0').encode()+m.read_bytes()).hexdigest()=='3a67b8d94c3c048a6b1b721f8b68c8a0a09afa17'
+          assert hashlib.sha1(('blob '+str(v.stat().st_size)+'\0').encode()+v.read_bytes()).hexdigest()=='1db49527374c8c4307a9533367c3cb7012f7d789'
+          missing=list(csv.DictReader(m.open(encoding='utf-8')))
+          ledger=list(csv.DictReader(v.open(encoding='utf-8'),delimiter='\t'))
+          priority=[r['レシピID'] for r in missing if r['優先度']=='定番優先'];first=[r['レシピID'] for r in missing if r['Gemini依頼状態']=='第1便依頼済み']
+          held=[dict(key=r['画像キー'],id=r['画像ID'],name=r['画像名'],reason=r['要確認理由']) for r in ledger if not r['レシピ候補ID']]
+          assert len(missing)==399 and len(ledger)==865 and len(priority)==65 and len(first)==16 and len(held)==9
+          dump=lambda x:json.dumps(x,ensure_ascii=False,separators=(',',':'))
+          ui=Path(sys.argv[2]).read_text().replace('__PRIORITY__',dump(priority)).replace('__FIRST__',dump(first)).replace('__HELD__',dump(held))
+          once('第200段階 / V38','第201段階 / V38')
+          a='            <button type="button" class="cook19-settings-entry" onclick="app.offline199Open()">'
+          once(a,'''            ${!isLocked?'<button type="button" class="cook19-settings-entry" onclick="app.art201Open()"><span class="cook24-settings-badge"><span class="ui-pixel" data-ui-pixel="action_cooking" aria-hidden="true"></span></span><span><b>料理画像の対応状況</b><small>未対応・保留画像の確認と一覧出力</small></span><span aria-hidden="true">›</span></button>':''}
+          '''+a)
+          a='  app.dishAudit270=function(name){return exactRecipe270(name).map(({key,name,sheet,index})=>({key,name,sheet,index}));};'
+          once(a,a+'\n  app.art201PreviewKey=async function(key,name){const icon=icons.get(key);return icon?.kind===\'recipe\'&&normalize(icon.name)===normalize(name)?await tile(icon):\'\';};')
+          once('</body>','<script id="stage201-art-audit">\n'+ui+'\n</script>\n</body>')
+          art=lambda x:re.findall(r'data:[^;,\s]+;base64,[A-Za-z0-9+/=]+',x)
+          assert art(raw.decode())==art(s)
+          paths=lambda x:re.findall(r'\./recipe-art/(?:approved|remake)/[\w-]+\.(?:png|webp|jpg)',x)
+          assert paths(raw.decode())==paths(s)
+          p.write_bytes(s.encode());print(hashlib.sha256(p.read_bytes()).hexdigest())
+          STAGE201_FILE1
+          cat >/tmp/stage201-data.cjs <<'STAGE201_FILE2'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').slice(-5).join('\n'));process.exit(1)}
+          }
+          const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const result=vm.runInContext(`(()=>{
+          const rows=app.catalog278Entries();
+          const before=JSON.stringify(rows);
+          if(rows.length!==1254||new Set(rows.map(r=>r.id)).size!==1254)throw Error('catalog count');
+          rows[0].title='test';if(rows[0].ingredients?.[0])rows[0].ingredients[0].name='test';
+          if(JSON.stringify(app.catalog278Entries())!==before)throw Error('catalog copy independence');
+          return {recipes:app.catalog278Entries(),foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44(),settings:app.data.settings};
+          })()`,ctx);
+          for(const [key,value] of Object.entries(result))console.log('HASH',key,hash(value),Array.isArray(value)?value.length:'');
+          const aliasTest=vm.runInContext(`(()=>{
+          const saved=app.data.settings;
+          app.data.settings={...saved,ingredientAliases:[['特別な食材','別名食材']],foodFacts:[{name:'特別な食材',marker:'manual'}]};
+          const rows=[{name:'別名食材',marker:'skip'},{name:'試験用材料',marker:'first'},{name:'試験用材料',marker:'duplicate'},{name:'豆腐',marker:'existing'}],added=[];
+          if(app.stage184AddFoodFacts)app.stage184AddFoodFacts(rows,added);
+          else for(const f of rows){if(!app.foodFacts(f.name).name){app.builtinFoodFacts.push(f);added.push(f.name);}}
+          if(app.foodFacts('別名食材').marker!=='manual'||app.foodFacts('試験用材料').marker!=='first'||added.length!==1||added[0]!=='試験用材料')throw Error('food lookup precedence');
+          return {added,alias:app.foodFacts('別名食材'),newFact:app.foodFacts('試験用材料'),existing:app.foodFacts('豆腐')};
+          })()`,ctx);
+          console.log('HASH aliasTest',hash(aliasTest));const artRows=vm.runInContext(`app.catalog278Entries().map(r=>({id:r.id,title:r.title,candidates:app.dishAudit270(r.title).map(x=>x.key)}))`,ctx);
+          console.log('HASH artworkAudit',hash(artRows));
+          console.log('ARTWORK',JSON.stringify({recipes:artRows.length,linked:artRows.filter(x=>x.candidates.length).length,missing:artRows.filter(x=>!x.candidates.length).length,used:new Set(artRows.flatMap(x=>x.candidates)).size,paths:vm.runInContext('app.offline199Paths().length',ctx)}));
+          if(process.argv[2].includes('test201')||process.argv[3]==='stage201'){
+           const rows=vm.runInContext('app.art201Rows()',ctx);
+           const missing=rows.filter(x=>!x.candidates.length),first=missing.filter(x=>x.firstBatch),priority=missing.filter(x=>x.priority);
+           if(rows.length!==1254||missing.length!==399||first.length!==16||priority.length!==65)throw Error('incorrect audit counts');
+           console.log('AUDIT201',JSON.stringify({rows:rows.length,missing:missing.length,priority:priority.length,firstBatch:first.length,uniqueTitles:new Set(rows.map(x=>x.title)).size}));
+           console.log('AUDIT201 CSV',vm.runInContext('app.art201Csv(app.art201Rows().filter(r=>r.firstBatch)).trimEnd().split("\\r\\n").length',ctx));
+          }
+          STAGE201_FILE2
+          cat >/tmp/stage201-browser.py <<'STAGE201_FILE3'
+          """Verify actual failed image request, reconnect and retry on mobile-sized browser."""
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd();source=(root/'index.html').read_text()
+          expected='7226f9e7646415b33106203f90965a15d6dfd15bbd6c941d4622e460a23e4326'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r"""
+          <script id="stage201-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>{if(e.message)errors.push(String(e.message).slice(0,200));});
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,d,timeout=20000)=>{const t=performance.now();while(performance.now()-t<timeout){if(await fn())return;await sleep(50);}throw Error('timeout '+d);};
+           const assert=(v,d)=>{if(!v)throw Error(d);};const eq=(a,b,d)=>assert(a===b,d+': '+JSON.stringify({a,b}));
+           const post=async(stage,extra={})=>(await fetch('./__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})})).json();
+           const record=async(name,fn)=>{await post('start:'+name);const t=performance.now(),detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           const root=()=>document.querySelector('#art201-root'),get=key=>root().querySelector('[data-art201-'+key+']');
+           const select=(key,value)=>{const x=get(key);x.value=value;x.dispatchEvent(new Event('change',{bubbles:true}));};
+           const query=value=>{const x=get('query');x.value=value;x.dispatchEvent(new Event('input',{bubbles:true}));};
+           const count=()=>Number(get('count').textContent.match(/^\d+/)[0]);
+           const names=()=>[...get('list').querySelectorAll('summary b')].map(x=>x.textContent);
+           try{
+            await wait(()=>typeof app!=='undefined'&&app._storageReady===true,'initial state');
+            let rows,original;
+            await record('audit_matches_current_catalogue_and_ledger',async()=>{
+             const fixture={id:'stage201-own-recipe',title:'検証用の個人レシピ',ingredients:[{name:'非公開材料'}],steps:[],dishCategory:'主菜',servings:2};
+             app.data.recipes.push(fixture);app.data.inventory.push({id:'stage201-stock',name:'検証豆腐',amount:100,unit:'g'});
+             original=JSON.stringify({inventory:app.data.inventory,recipes:app.data.recipes,logs:app.data.calendarLogs,shopping:app.data.shoppingList,settings:app.data.settings});
+             rows=app.art201Rows();eq(rows.length,1254,'built-in records only');eq(rows.filter(x=>x.candidates.length).length,855,'linked');eq(rows.filter(x=>!x.candidates.length).length,399,'missing');eq(rows.filter(x=>x.firstBatch&&!x.candidates.length).length,16,'confirmed first batch');eq(rows.filter(x=>x.priority&&!x.candidates.length).length,65,'priority');eq(new Set(rows.flatMap(x=>x.candidates.map(c=>c.key))).size,856,'used');
+             assert(!JSON.stringify(rows).includes(fixture.title),'personal data excluded');assert(app.renderSettingsTab().includes('第201段階')&&app.renderSettingsTab().includes('料理画像の対応状況'),'settings entry');
+             app.art201Open();await wait(()=>root(),'audit opened');eq(get('total').textContent,'1254','total UI');eq(get('missing').textContent,'399','missing UI');eq(get('linked').textContent,'855','linked UI');eq(count(),399,'initial filter');eq(get('list').children.length,30,'bounded page');
+             assert(root().scrollHeight>root().clientHeight,'scrollable phone content');root().scrollTop=100;assert(root().scrollTop>0,'scroll available');root().scrollTop=0;
+             return {recipes:1254,linked:855,missing:399,priority:65,confirmedFirstBatch:16,personalExcluded:true,phoneScrollable:true};
+            });
+            await record('filters_pagination_and_no_duplicate_request_status',async()=>{
+             const first=names();get('next').click();eq(get('list').children.length,30,'page 2');assert(!names().some(x=>first.includes(x)),'no repeated recipes on next page');get('prev').click();eq(names().join('|'),first.join('|'),'previous page');
+             select('status','priority');eq(count(),65,'priority filter');select('status','first');eq(count(),16,'first batch filter');assert(get('list').textContent.includes('第1便依頼済み'),'first status explicit');
+             select('status','missing');select('category','副菜');query('小松菜のおひたし');eq(count(),1,'category and query');assert(get('list').textContent.includes('小松菜のおひたし'),'matched');
+             query('catalog278_22');eq(count(),1,'ID query');query('no_such_recipe_201');eq(count(),0,'empty query');assert(get('export').disabled,'no export empty');
+             select('category','');query('');eq(count(),399,'all missing restored');assert(get('list').textContent.includes('第2便未照合・依頼保留'),'unconfirmed status distinct');
+             return {pages:14,firstBatch:16,priority:65,combinedFilter:true,unknownRequestPreserved:true};
+            });
+            await record('actual_art_preview_and_held_not_adopted',async()=>{
+             select('status','linked');query('catalog278_64');eq(count(),1,'yakisoba selected');
+             const d=get('list').querySelector('details');d.open=true;const button=d.querySelector('[data-art201-key]');eq(button.dataset.art201Key,'21:10','matching key');button.click();
+             await wait(()=>d.querySelector('img')?.naturalWidth>0,'actual converted image');
+             const heldSection=[...root().querySelectorAll('details')].find(x=>x.querySelector('summary')?.textContent.includes('保留・未使用の画像'));
+             assert(heldSection,'held section');heldSection.open=true;eq(heldSection.querySelectorAll('[data-art201-key]').length,9,'9 held files');const hold=heldSection.querySelector('[data-art201-key="39:6"]');hold.parentElement.open=true;hold.click();await wait(()=>hold.parentElement.querySelector('img')?.naturalWidth>0,'actual held image');
+             eq(app.dishAudit270('パエリア').length,0,'held image not assigned automatically');eq(await app.art201PreviewKey('21:10','誤った料理名'),'','wrong label not previewed');
+             return {linkedImageDecoded:true,heldImageDecoded:true,heldStillExcluded:true,mismatchRejected:true};
+            });
+            await record('filtered_csv_exact_and_personal_data_unchanged',async()=>{
+             select('status','first');query('');eq(count(),16,'export scope');
+             let blob,filename;const originalCreate=URL.createObjectURL,originalClick=HTMLAnchorElement.prototype.click;
+             URL.createObjectURL=function(b){blob=b;return originalCreate.call(this,b);};HTMLAnchorElement.prototype.click=function(){filename=this.download;};
+             try{get('export').click();assert(blob&&filename.includes('16品.csv'),'download created');const bytes=new Uint8Array(await blob.arrayBuffer());eq([...bytes.slice(0,3)].join(','),'239,187,191','UTF8 BOM');const text=await blob.text();eq(text.trimEnd().split('\r\n').length,17,'header and 16 rows');assert(text.includes('catalog278_22')&&text.includes('第1便依頼済み')&&!text.includes('検証用の個人レシピ'),'correct export scope');}finally{URL.createObjectURL=originalCreate;HTMLAnchorElement.prototype.click=originalClick;}
+             eq(JSON.stringify({inventory:app.data.inventory,recipes:app.data.recipes,logs:app.data.calendarLogs,shopping:app.data.shoppingList,settings:app.data.settings}),original,'records and settings unchanged');
+             app.closeGenericModal();return {exported:16,utf8Bom:true,privateRecipeExcluded:true,recordsUnchanged:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>"""
+          network={'fail':set(),'counts':{}};lock=threading.Lock();events=[];finished=threading.Event();out={}
+          class Handler(SimpleHTTPRequestHandler):
+           def __init__(self,*a,**k):super().__init__(*a,directory=str(root),**k)
+           def log_message(self,*a):pass
+           def do_GET(self):
+            path=self.path.split('?')[0]
+            if not path.startswith('/cooking-log/'):self.send_error(404);return
+            rel=path[len('/cooking-log/'):]
+            with lock:
+             network['counts'][rel]=network['counts'].get(rel,0)+1;failed=rel in network['fail']
+            if failed:self.send_error(503);return
+            if rel in ('','index.html'):
+             b=source.replace('</body>',script+'</body>').encode()
+             self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b);return
+            self.path='/'+rel;super().do_GET()
+           def do_POST(self):
+            if self.path!='/cooking-log/__test_event':self.send_error(404);return
+            e=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            if e['stage']!='counts':events.append(e);print('BROWSER',json.dumps(e,ensure_ascii=False),flush=True)
+            if e['stage']=='fail-paths':
+             with lock:network['fail']=set(e['paths'])
+            with lock:b=json.dumps({'counts':network['counts']}).encode()
+            self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+            if e['stage']=='done':out.update(e);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None);assert chrome
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage201-chrome-',ignore_cleanup_errors=True) as profile,tempfile.TemporaryFile() as stderr:
+           cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/cooking-log/index.html']
+           proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True);deadline=time.monotonic()+120
+           try:
+            while not finished.wait(.5):
+             if proc.poll() is not None or time.monotonic()>deadline:break
+            if not out:out.update(status='failed',error='timeout or browser exited',last_event=events[-1] if events else None)
+           finally:
+            try:os.killpg(proc.pid,signal.SIGTERM)
+            except ProcessLookupError:pass
+            try:proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:pass
+            try:os.killpg(proc.pid,signal.SIGKILL)
+            except ProcessLookupError:pass
+            proc.wait(timeout=5)
+           stderr.seek(0);out['chrome_log_tail']=stderr.read()[-1500:].decode(errors='replace')
+          server.shutdown();out.update(stage=201,index_sha256=expected,viewport='390x844 headless Chromium, actual rendered audit and artwork previews, disposable profile')
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage201-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          raise SystemExit(0 if out['status']=='passed' and not out.get('errors') else 1)
+          STAGE201_FILE3
+          python3 /tmp/stage201-patch.py index.html /tmp/stage201-ui.js development/stage182-missing-priority.csv development/stage182-visual-audit.tsv
+          echo '7226f9e7646415b33106203f90965a15d6dfd15bbd6c941d4622e460a23e4326  index.html' | sha256sum -c -
+          node /tmp/stage201-data.cjs /tmp/stage200-base.html >/tmp/stage201-before.log
+          node /tmp/stage201-data.cjs index.html stage201 >/tmp/stage201-after.log
+          diff -u <(grep '^HASH ' /tmp/stage201-before.log) <(grep '^HASH ' /tmp/stage201-after.log)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if python3 /tmp/stage201-browser.py; then
+            git add index.html development/stage201-final-verification.json
+            git commit -m "Stage 201: read-only artwork coverage, held previews and filtered CSV"
+            git push origin HEAD:main
+          else
+            git restore index.html
+            git add development/stage201-final-verification.json
+            git commit -m "Stage 201: record artwork audit regression failure; retain stage 200"
+            git push origin HEAD:main
+            exit 1
+          fi
