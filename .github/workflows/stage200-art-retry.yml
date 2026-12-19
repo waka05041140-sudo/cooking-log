@@ -1,0 +1,442 @@
+name: Stage 200 artwork retry and stable decode queue
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage200-art-retry.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify recoverable image errors, bounded cache and pack regression
+        run: |
+          set -e
+          cp index.html /tmp/stage199-base.html
+          echo '7ace67532dd3d3e91cb6cc3ff7eb71fe647acfb969a8bac0a19b4d179f980db9  index.html' | sha256sum -c -
+          echo 'ab35cbce82fd0c31064fd8ee84b061caaa2cdf73409d4468d142a2a3de26f45c  ouchi-offline-sw.js' | sha256sum -c -
+          cat >/tmp/stage200-patch.py <<'STAGE200_FILE0'
+          from pathlib import Path
+          import sys,hashlib,re
+          p=Path(sys.argv[1]);raw=p.read_bytes();assert hashlib.sha256(raw).hexdigest()=='7ace67532dd3d3e91cb6cc3ff7eb71fe647acfb969a8bac0a19b4d179f980db9'
+          s=raw.decode()
+          def once(a,b):
+           global s
+           assert s.count(a)==1,a[:140]
+           s=s.replace(a,b,1)
+          once('第199段階 / V38','第200段階 / V38')
+          a='''  class SettledCache251 extends Map {
+              constructor(limit){super();this.limit=limit;this.pending=new Set();}
+              get(key){if(!super.has(key))return undefined;const value=super.get(key);super.delete(key);super.set(key,value);return value;}
+              set(key,value){super.set(key,value);this.pending.add(key);
+                const done=()=>{if(super.get(key)===value){this.pending.delete(key);this.trim();}};
+                Promise.resolve(value).then(done,done);this.trim();return this;
+              }
+              trim(){let settled=this.size-this.pending.size;if(settled<=this.limit)return;
+                for(const key of this.keys()){if(this.pending.has(key))continue;super.delete(key);if(--settled<=this.limit)break;}
+              }
+            }'''
+          b='''  class SettledCache251 extends Map {
+              constructor(limit){super();this.limit=limit;this.pending=new Set();this.failures=new Map();}
+              delete(key){this.pending.delete(key);this.failures.delete(key);return super.delete(key);}
+              has(key){const until=this.failures.get(key);if(until!==undefined&&Date.now()>=until)this.delete(key);return super.has(key);}
+              get(key){if(!this.has(key))return undefined;const value=super.get(key);super.delete(key);super.set(key,value);return value;}
+              set(key,value){super.set(key,value);this.failures.delete(key);this.pending.add(key);
+                const done=result=>{if(super.get(key)===value){this.pending.delete(key);if(!result)this.failures.set(key,Date.now()+3000);this.trim();}};
+                Promise.resolve(value).then(done,()=>done(null));this.trim();return this;
+              }
+              retryFailures(){for(const key of [...this.failures.keys()])this.delete(key);}
+              trim(){let settled=this.size-this.pending.size;if(settled<=this.limit)return;
+                for(const key of this.keys()){if(this.pending.has(key))continue;this.delete(key);if(--settled<=this.limit)break;}
+              }
+            }'''
+          once(a,b)
+          once('const {path, resolve} = sheetLoadQueue254.shift();','const {path, resolve, direct} = sheetLoadQueue254.shift();')
+          once('let img, finished=false;\n      const finish = value => {','let img, timer, finished=false;\n      const finish = value => {')
+          once('''        finished=true;
+                  if(img){img.onload=null;img.onerror=null;}
+                  sheetLoads254--;''','''        finished=true;
+                  clearTimeout(timer);
+                  if(img){img.onload=null;img.onerror=null;}
+                  sheetLoads254--;''')
+          once("img.naturalHeight>=4&&(img.naturalWidth===img.naturalHeight||path==='./ouchi-sheet-84.webp'", "img.naturalHeight>=4&&(direct||img.naturalWidth===img.naturalHeight||path==='./ouchi-sheet-84.webp'")
+          once('''        img.onerror=()=>finish(null);
+                  img.src=path;''','''        img.onerror=()=>finish(null);
+                  timer=setTimeout(()=>{finish(null);if(img)img.src='';},15000);
+                  img.src=path;''')
+          once('''  function loadImage(path) {
+              return new Promise(resolve => {
+                sheetLoadQueue254.push({path,resolve});''','''  function loadImage(path,direct=false) {
+              return new Promise(resolve => {
+                sheetLoadQueue254.push({path,resolve,direct});''')
+          once("const image=await new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=icon.directPath129;});","const image=await loadImage(icon.directPath129,true);")
+          a='''  decorate();
+            const shared191'''
+          b='''  decorate();
+            // Retry transient failures without refreshing personal records or changing icon choices.
+            app.offline200RetryArtwork=()=>{
+              sheetPromises.retryFailures();tilePromises.retryFailures();
+              for(const slot of main.querySelectorAll('button.px-icon-slot[data-px-kind]')){
+                const meta=slots.get(slot);if(meta&&!meta.displayed)void update(slot);
+              }
+              if(picker.open&&activeSlot)void drawPicker();
+            };
+            window.addEventListener('online',app.offline200RetryArtwork);
+            const shared191'''
+          once(a,b)
+          once('let next=0,failed=0,done=targets.length-missing.length,since=0,quota=false;','let next=0,failed=0,done=targets.length-missing.length,since=0,quota=false;const initialSaved=done;')
+          once('''   await Promise.all(Array.from({length:4},worker));
+             const s=await status();''','''   await Promise.all(Array.from({length:4},worker));
+             if(done>initialSaved)app.offline200RetryArtwork?.();
+             const s=await status();''')
+          art=lambda x:re.findall(r'data:[^;,\s]+;base64,[A-Za-z0-9+/=]+',x)
+          assert art(raw.decode())==art(s)
+          paths=lambda x:re.findall(r'\./recipe-art/(?:approved|remake)/[\w-]+\.(?:png|webp|jpg)',x)
+          assert paths(raw.decode())==paths(s)
+          p.write_bytes(s.encode());print(hashlib.sha256(p.read_bytes()).hexdigest())
+          STAGE200_FILE0
+          cat >/tmp/stage200-cache.cjs <<'STAGE200_FILE1'
+          const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
+          const s=fs.readFileSync(process.argv[2],'utf8'),a=s.indexOf('  class SettledCache251 extends Map {'),b=s.indexOf('  const sheetPromises',a);
+          assert(a>=0&&b>a);
+          let clock=1000;const sandbox={Date:{now:()=>clock},Map,Set,Promise};const Cache=vm.runInNewContext(s.slice(a,b)+'\nSettledCache251',sandbox);
+          (async()=>{
+           const c=new Cache(2);let resolve;const shared=new Promise(r=>resolve=r);
+           c.set('slow',shared);c.set('a',Promise.resolve('a'));c.set('b',Promise.resolve('b'));c.set('c',Promise.resolve('c'));
+           await Promise.resolve();assert(c.has('slow'));assert(c.pending.has('slow'));assert.equal(c.size,3);assert(!c.has('a'));
+           resolve('done');await shared;await Promise.resolve();assert.equal(c.size,2);assert(!c.pending.has('slow'));
+           const f=new Cache(2);f.set('failed',Promise.resolve(''));await Promise.resolve();assert(f.has('failed'));clock+=2999;assert(f.has('failed'));clock+=1;assert(!f.has('failed'));
+           f.set('failed',Promise.resolve(null));f.set('success',Promise.resolve('img'));await Promise.resolve();f.retryFailures();assert(!f.has('failed'));assert(f.has('success'));
+           // Old async result cannot invalidate its replacement.
+           let release;f.set('replace',new Promise(r=>release=r));f.set('replace',Promise.resolve('replacement'));release(null);await Promise.resolve();await Promise.resolve();assert(f.has('replace'));assert.equal(await f.get('replace'),'replacement');assert(!f.failures.has('replace'));
+           console.log('PASS bounded settled cache, shared pending, cooldown, explicit failure clearing, stale resolution');
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          STAGE200_FILE1
+          cat >/tmp/stage200-data.cjs <<'STAGE200_FILE2'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').slice(-5).join('\n'));process.exit(1)}
+          }
+          const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const result=vm.runInContext(`(()=>{
+          const rows=app.catalog278Entries();
+          const before=JSON.stringify(rows);
+          if(rows.length!==1254||new Set(rows.map(r=>r.id)).size!==1254)throw Error('catalog count');
+          rows[0].title='test';if(rows[0].ingredients?.[0])rows[0].ingredients[0].name='test';
+          if(JSON.stringify(app.catalog278Entries())!==before)throw Error('catalog copy independence');
+          return {recipes:app.catalog278Entries(),foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44(),settings:app.data.settings};
+          })()`,ctx);
+          for(const [key,value] of Object.entries(result))console.log('HASH',key,hash(value),Array.isArray(value)?value.length:'');
+          const aliasTest=vm.runInContext(`(()=>{
+          const saved=app.data.settings;
+          app.data.settings={...saved,ingredientAliases:[['特別な食材','別名食材']],foodFacts:[{name:'特別な食材',marker:'manual'}]};
+          const rows=[{name:'別名食材',marker:'skip'},{name:'試験用材料',marker:'first'},{name:'試験用材料',marker:'duplicate'},{name:'豆腐',marker:'existing'}],added=[];
+          if(app.stage184AddFoodFacts)app.stage184AddFoodFacts(rows,added);
+          else for(const f of rows){if(!app.foodFacts(f.name).name){app.builtinFoodFacts.push(f);added.push(f.name);}}
+          if(app.foodFacts('別名食材').marker!=='manual'||app.foodFacts('試験用材料').marker!=='first'||added.length!==1||added[0]!=='試験用材料')throw Error('food lookup precedence');
+          return {added,alias:app.foodFacts('別名食材'),newFact:app.foodFacts('試験用材料'),existing:app.foodFacts('豆腐')};
+          })()`,ctx);
+          console.log('HASH aliasTest',hash(aliasTest));const artRows=vm.runInContext(`app.catalog278Entries().map(r=>({id:r.id,title:r.title,candidates:app.dishAudit270(r.title).map(x=>x.key)}))`,ctx);
+          console.log('HASH artworkAudit',hash(artRows));
+          console.log('ARTWORK',JSON.stringify({recipes:artRows.length,linked:artRows.filter(x=>x.candidates.length).length,missing:artRows.filter(x=>!x.candidates.length).length,used:new Set(artRows.flatMap(x=>x.candidates)).size,paths:vm.runInContext('app.offline199Paths().length',ctx)}));
+          STAGE200_FILE2
+          cat >/tmp/stage200-browser.py <<'STAGE200_FILE3'
+          """Verify actual failed image request, reconnect and retry on mobile-sized browser."""
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd();source=(root/'index.html').read_text()
+          expected='4699c2972f386e30b0867938ba3a44d739528eca21f914d942a509d4aa1bbc67'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage200-test-only">
+          (async()=>{
+           const done=[], errors=[];
+           addEventListener('error',e=>{if(e.message)errors.push(String(e.message).slice(0,200));});
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=20000)=>{const t=performance.now();while(performance.now()-t<timeout){if(await fn())return;await sleep(50);}throw Error('timeout '+desc);};
+           const assert=(v,d)=>{if(!v)throw Error(d);};const eq=(a,b,d)=>assert(a===b,d+': '+JSON.stringify({a,b}));
+           const post=async(stage,extra={})=>(await fetch('./__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})})).json();
+           const count=async path=>(await post('counts')).counts[path]||0;
+           const record=async(name,fn)=>{await post('start:'+name);const t=performance.now(),detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           const a='recipe-art/approved/old-0001.png',b='recipe-art/approved/old-0006.png';
+           try{
+            await wait(()=>typeof app!=='undefined'&&app._storageReady===true,'initial state');
+            eq(app.catalog278Entries().length,1254,'catalog');
+            const originals=JSON.stringify({inventory:app.data.inventory,recipes:app.data.recipes,logs:app.data.calendarLogs,shopping:app.data.shoppingList});
+            let slot;
+            await record('temporary_failure_keeps_placeholder_and_shares_pending',async()=>{
+             const main=document.querySelector('#main-container');assert(main,'main container');
+             slot=document.createElement('button');slot.className='px-icon-slot';slot.dataset.pxKind='recipe';slot.dataset.pxName='焼きそば';slot.dataset.pxId='catalog278_64';slot.textContent='🍚';main.append(slot);
+             const results=await Promise.all(Array.from({length:6},()=>app.game265RecipeArt('焼きそば','catalog278_64')));
+             assert(results.every(v=>v===''),'failure returns empty image');
+             await wait(()=>slot.querySelector('.recipe-fallback-art'),'fallback retained');
+             const first=await count(a);assert(first>=1,'actual network attempted');
+             await app.game265RecipeArt('焼きそば','catalog278_64');eq(await count(a),first,'retry cooldown avoids repeated network requests');
+             return {concurrentRequests:6,serverRequests:first,placeholder:true};
+            });
+            await record('reconnect_automatically_retries_visible_recipe',async()=>{
+             await post('fail-paths',{paths:[b]});
+             window.dispatchEvent(new Event('online'));
+             await wait(()=>slot.querySelector('img.px-icon-art')?.naturalWidth>0,'actual visible art after reconnect');
+             const actual=await app.game265RecipeArt('焼きそば','catalog278_64');
+             assert(actual.startsWith('data:image/png;base64,'),'actual transformed image');
+             const first=await count(a);eq(await app.game265RecipeArt('焼きそば','catalog278_64'),actual,'success shared');eq(await count(a),first,'successful image cached');
+             return {imageRecovered:true,samePage:true,cacheHit:true};
+            });
+            await record('cooldown_expires_without_reloading',async()=>{
+             eq(await app.game265RecipeArt('明太子パスタ','catalog278_273'),'','second image initially unavailable');
+             const first=await count(b);assert(first>=1,'second actual network request');
+             await post('fail-paths',{paths:[]});
+             eq(await app.game265RecipeArt('明太子パスタ','catalog278_273'),'','cooldown until expiry');
+             eq(await count(b),first,'no hot loop');
+             await sleep(3150);
+             assert((await app.game265RecipeArt('明太子パスタ','catalog278_273')).startsWith('data:image/png;base64,'),'automatic retry after cooldown');
+             assert(await count(b)>first,'second image retried');
+             return {cooldownMs:3000,recoveredAfterCooldown:true};
+            });
+            await record('artwork_mapping_and_data_unchanged',async()=>{
+             const rows=app.catalog278Entries().map(r=>app.dishAudit270(r.title));eq(rows.filter(r=>r.length).length,855,'linked');eq(rows.filter(r=>!r.length).length,399,'missing');eq(new Set(rows.flatMap(r=>r.map(x=>x.key))).size,856,'used distinct images');
+             eq(JSON.stringify({inventory:app.data.inventory,recipes:app.data.recipes,logs:app.data.calendarLogs,shopping:app.data.shoppingList}),originals,'records unchanged');
+             return {recipes:1254,linked:855,missing:399,usedDistinctImages:856,recordIsolation:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>'''
+          network={'fail':{'recipe-art/approved/old-0001.png','recipe-art/approved/old-0006.png'},'counts':{}};lock=threading.Lock();events=[];finished=threading.Event();out={}
+          class Handler(SimpleHTTPRequestHandler):
+           def __init__(self,*a,**k):super().__init__(*a,directory=str(root),**k)
+           def log_message(self,*a):pass
+           def do_GET(self):
+            path=self.path.split('?')[0]
+            if not path.startswith('/cooking-log/'):self.send_error(404);return
+            rel=path[len('/cooking-log/'):]
+            with lock:
+             network['counts'][rel]=network['counts'].get(rel,0)+1;failed=rel in network['fail']
+            if failed:self.send_error(503);return
+            if rel in ('','index.html'):
+             b=source.replace('</body>',script+'</body>').encode()
+             self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b);return
+            self.path='/'+rel;super().do_GET()
+           def do_POST(self):
+            if self.path!='/cooking-log/__test_event':self.send_error(404);return
+            e=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            if e['stage']!='counts':events.append(e);print('BROWSER',json.dumps(e,ensure_ascii=False),flush=True)
+            if e['stage']=='fail-paths':
+             with lock:network['fail']=set(e['paths'])
+            with lock:b=json.dumps({'counts':network['counts']}).encode()
+            self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+            if e['stage']=='done':out.update(e);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None);assert chrome
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage200-chrome-',ignore_cleanup_errors=True) as profile,tempfile.TemporaryFile() as stderr:
+           cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/cooking-log/index.html']
+           proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True);deadline=time.monotonic()+120
+           try:
+            while not finished.wait(.5):
+             if proc.poll() is not None or time.monotonic()>deadline:break
+            if not out:out.update(status='failed',error='timeout or browser exited',last_event=events[-1] if events else None)
+           finally:
+            try:os.killpg(proc.pid,signal.SIGTERM)
+            except ProcessLookupError:pass
+            try:proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:pass
+            try:os.killpg(proc.pid,signal.SIGKILL)
+            except ProcessLookupError:pass
+            proc.wait(timeout=5)
+           stderr.seek(0);out['chrome_log_tail']=stderr.read()[-1500:].decode(errors='replace')
+          server.shutdown();out.update(stage=200,index_sha256=expected,viewport='390x844 headless Chromium, actual HTTP 503 artwork failure, disposable profile')
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage200-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          raise SystemExit(0 if out['status']=='passed' and not out.get('errors') else 1)
+          STAGE200_FILE3
+          cat >/tmp/stage200-pack-regression.py <<'STAGE200_FILE4'
+          """Actual full public art pack in disposable headless Chromium. No live user's data."""
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,threading,time,subprocess,tempfile,shutil,json,hashlib,signal,socket,re
+          root=Path.cwd();source=(root/'index.html').read_text()
+          expected='4699c2972f386e30b0867938ba3a44d739528eca21f914d942a509d4aa1bbc67'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          targets=sorted(set(re.findall(r'\./(recipe-art/(?:approved|remake)/[\w-]+\.(?:png|webp|jpg))',source)))
+          assert len(targets)==865 and all((root/p).is_file() for p in targets)
+          art_hashes={p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in targets}
+          script=r'''
+          <script id="stage199-test-only">
+          (async()=>{
+           const done=JSON.parse(sessionStorage.getItem('stage199_done')||'[]'), errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=45000)=>{const t=performance.now();while(performance.now()-t<timeout){if(await fn())return;await sleep(60);}throw Error('timeout '+desc);};
+           const assert=(v,d)=>{if(!v)throw Error(d);};
+           const equal=(a,b,d)=>assert(a===b,d+': '+JSON.stringify({a,b}));
+           const post=async(stage,extra={})=>{await fetch('./__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const record=async(name,fn)=>{await post('start:'+name);const t=performance.now(),detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);sessionStorage.setItem('stage199_done',JSON.stringify(done));await post('pass:'+name,row);};
+           const sha=async r=>{assert(r.ok,'response OK');const bytes=await r.arrayBuffer();return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');};
+           const digests=__DIGESTS__;
+           const first=Object.keys(digests)[0], last=Object.keys(digests).at(-1);
+           const settings=()=>document.querySelector('#offline199-root');
+           const core=()=>JSON.stringify({inventory:app.data.inventory,recipes:app.data.recipes,logs:app.data.calendarLogs,shopping:app.data.shoppingList});
+           try{
+           await wait(()=>typeof app!=='undefined'&&app._storageReady===true,'startup');
+           equal(app.catalog278Entries().length,1254,'catalog');
+           equal(app.offline199Paths().length,865,'art path list');
+           const prefix='ouchi-recipe-offline:'+new URL('./',location.href).href+':';
+           const cacheName=prefix+'pack-v1';
+           if(!sessionStorage.getItem('stage199_phase')){
+            await record('opt_in_and_cancel',async()=>{
+             await navigator.serviceWorker.ready;await wait(()=>navigator.serviceWorker.controller,'controller');
+             const r=app.renderSettingsTab();assert(r.includes('第200段階')&&r.includes('オフライン料理画像'),'current settings version and entry');
+             const empty=await app.offline199Status();equal(empty.saved,0,'no auto pack');
+             app.data.inventory.push({id:'stage199-fixture',name:'豆腐',amount:300,unit:'g',expiry:app.localDay()});app.saveState(true);
+             sessionStorage.setItem('stage199_core',core());
+             app.offline199Open();await wait(()=>settings()?.querySelector('[data-pack-start]').disabled===false,'download button');
+             settings().querySelector('[data-pack-start]').click();
+             await wait(async()=> (await app.offline199Status()).saved>=12,'partial pack');
+             settings().querySelector('[data-pack-stop]').click();
+             await wait(()=>settings().querySelector('[data-pack-stop]').disabled,'cancel complete');
+             const partial=await app.offline199Status();assert(partial.saved>=12&&partial.saved<865,'partial retained');
+             equal(core(),sessionStorage.getItem('stage199_core'),'records unchanged');
+             return {total:empty.total,cancelledAfter:partial.saved,autoDownloaded:0};
+            });
+            await record('resume_and_validate_every_actual_image',async()=>{
+             const before=await app.offline199Status();
+             // Inject one real 503 response for an as-yet-unsaved image.
+             const cache=await caches.open(cacheName);
+             // last is normally absent because the first short batch was cancelled.
+             assert(!await cache.match(new URL(last,location.href).href),'last initial image missing');
+             await post('fail-path',{path:last});
+             await app.offline199Download();
+             await wait(()=>settings().querySelector('[data-pack-stop]').disabled,'download complete',75000);
+             const almost=await app.offline199Status();equal(almost.saved,864,'single failed image not treated as saved');
+             assert(settings().querySelector('[data-pack-message]').textContent.includes('1枚'),'failure visible');
+             await post('fail-path',{path:null});
+             await app.offline199Download();await wait(()=>settings().querySelector('[data-pack-stop]').disabled,'retry completion');
+             equal((await app.offline199Status()).saved,865,'every picture saved');
+             const keys=await cache.keys();equal(keys.length,865,'exact public pack size');
+             const saved=await Promise.all(Object.entries(digests).map(async([p,hash])=>{const response=await cache.match(new URL(p,location.href).href);return response&&await sha(response)===hash;}));equal(saved.filter(Boolean).length,865,'all 865 bytes exact');
+             const seen=await caches.open(prefix+'art-v1');assert((await seen.keys()).length<=160,'normal cache independent');
+             equal(core(),sessionStorage.getItem('stage199_core'),'records unchanged');
+             return {resumedFrom:before.saved,firstAttempt:almost.saved,verifiedImageHashes:saved.length};
+            });
+            await record('server_error_fallback',async()=>{
+             await post('fail-path',{path:first});equal(await sha(await fetch('./'+first)),digests[first],'public artwork available on server 503');
+             await post('fail-path',{path:'index.html'});const shell=await fetch('./index.html',{cache:'no-store'}); // ordinary non-navigation fetch intentionally not intercepted
+             equal(shell.status,503,'non-navigation shell is not intercepted');
+             await post('fail-path',{path:null});
+             return {image503Fallback:true};
+            });
+            app.closeGenericModal();sessionStorage.setItem('stage199_phase','offline');await post('network-mode',{offline:true});location.reload();return;
+           }
+           await record('offline_reload_and_full_images',async()=>{
+            equal((await app.offline199Status()).saved,865,'pack persisted');
+            equal(Number(app.data.inventory.find(x=>x.id==='stage199-fixture')?.amount),300,'inventory persisted');
+            const imgs=[first,last,Object.keys(digests)[400]];
+            for(const p of imgs)equal(await sha(await fetch('./'+p)),digests[p],'offline actual image');
+            let apiError=false;try{await fetch('./api/chef-session');}catch(_){apiError=true;}assert(apiError,'private api excluded');
+            return {offlineCatalog:1254,offlineArtSamples:imgs.length,packPersisted:865};
+           });
+           await post('network-mode',{offline:false});
+           await record('clear_pack_only',async()=>{
+            const seen=await caches.open(prefix+'art-v1');await sha(await fetch('./ouchi-recipe-icon.png'));const count=(await seen.keys()).length;
+            app.offline199Open();await wait(()=>settings()?.querySelector('[data-pack-clear]').disabled===false,'clear button');
+            window.confirm=()=>true;settings().querySelector('[data-pack-clear]').click();
+            await wait(async()=> (await app.offline199Status()).saved===0,'pack empty');equal((await seen.keys()).length,count,'ordinary cache untouched');
+            equal(Number(app.data.inventory.find(x=>x.id==='stage199-fixture')?.amount),300,'records retained');
+            assert((await caches.keys()).includes(prefix+'shell-v1'),'app shell retained');
+            return {packCleared:true,ordinaryCacheRetained:true,recordsRetained:true};
+           });
+           await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',error:String(e),stack:String(e.stack||'').slice(0,600),done,errors});}
+          })();
+          </script>'''.replace('__DIGESTS__',json.dumps(art_hashes))
+          network={'offline':False,'fail':None};events=[];finished=threading.Event();out={}
+          class Handler(SimpleHTTPRequestHandler):
+           def __init__(self,*a,**k):super().__init__(*a,directory=str(root),**k)
+           def log_message(self,*a):pass
+           def do_GET(self):
+            path=self.path.split('?')[0]
+            if not path.startswith('/cooking-log/'):self.send_error(404);return
+            if network['offline']:
+             try:self.connection.shutdown(socket.SHUT_RDWR)
+             except OSError:pass
+             self.connection.close();return
+            rel=path[len('/cooking-log/'):]
+            if rel==network['fail']:self.send_error(503);return
+            if rel in ('','index.html'):
+             b=source.replace('</body>',script+'</body>').encode()
+             self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(b);return
+            if rel=='api/chef-session':
+             b=b'{"privateFixture":true}';self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(b);return
+            self.path='/'+rel;super().do_GET()
+           def do_POST(self):
+            if self.path!='/cooking-log/__test_event':self.send_error(404);return
+            event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            events.append(event);print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+            if event.get('stage')=='fail-path':network['fail']=event['path']
+            if event.get('stage')=='network-mode':network['offline']=event['offline']
+            self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+            if event.get('stage')=='done':out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          assert chrome
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage199-chrome-',ignore_cleanup_errors=True) as profile,tempfile.TemporaryFile() as stderr:
+           cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/cooking-log/index.html']
+           proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+           deadline=time.monotonic()+230
+           try:
+            while not finished.wait(.5):
+             if proc.poll() is not None or time.monotonic()>deadline:break
+            if not out:out.update(status='failed',error='timeout or browser exited',last_event=events[-1] if events else None)
+           finally:
+            try:os.killpg(proc.pid,signal.SIGTERM)
+            except ProcessLookupError:pass
+            try:proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:pass
+            try:os.killpg(proc.pid,signal.SIGKILL)
+            except ProcessLookupError:pass
+            proc.wait(timeout=5)
+           stderr.seek(0);out['chrome_log_tail']=stderr.read()[-1800:].decode(errors='replace')
+          server.shutdown()
+          out.update(stage=200,index_sha256=expected,viewport='390x844 headless Chromium, public artwork files, disposable profile')
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage200-pack-regression.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          raise SystemExit(0 if out['status']=='passed' and not out.get('errors') else 1)
+          STAGE200_FILE4
+          python3 /tmp/stage200-patch.py index.html
+          echo '4699c2972f386e30b0867938ba3a44d739528eca21f914d942a509d4aa1bbc67  index.html' | sha256sum -c -
+          node /tmp/stage200-cache.cjs index.html
+          node /tmp/stage200-data.cjs /tmp/stage199-base.html >/tmp/stage200-before.log
+          node /tmp/stage200-data.cjs index.html >/tmp/stage200-after.log
+          diff -u <(grep '^HASH ' /tmp/stage200-before.log) <(grep '^HASH ' /tmp/stage200-after.log)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if python3 /tmp/stage200-browser.py && python3 /tmp/stage200-pack-regression.py; then
+            git add index.html development/stage200-final-verification.json development/stage200-pack-regression.json
+            git commit -m "Stage 200: retry temporary artwork failures and bound direct image decoding"
+            git push origin HEAD:main
+          else
+            git restore index.html
+            git add development/stage200-final-verification.json
+            if test -e development/stage200-pack-regression.json; then git add development/stage200-pack-regression.json; fi
+            git commit -m "Stage 200: record artwork retry regression failure; retain stage 199"
+            git push origin HEAD:main
+            exit 1
+          fi
