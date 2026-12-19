@@ -13286,7 +13286,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第204段階 / V38</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第211段階 / V39</span></h2>
             ${!isLocked?`<details id="trial162-guide" class="settings-group bg-white border border-slate-200 rounded-2xl p-3 space-y-2"><summary class="font-bold text-sm cursor-pointer">実機テストの確認手順（試験版）</summary>
               <p class="text-xs text-slate-600">この版は個人用の検証段階です。AI・OCR・JANの実認識、iPhoneの永続保存は未確認です。基本機能はAIなしでも使えます。</p>
               <ol class="list-decimal pl-5 space-y-2 text-xs text-slate-700">
@@ -14725,8 +14725,26 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
         const d=this._addShopDraft;
         const rows=d.rows.filter(r=>r.selected&&!r.disabled).map(r=>{if(r.manual||r.original===undefined)return {...r};const q=this.shoppingDraftSuggestion(r);return {...r,amount:q.amount,approximate:q.approximate};});
         if(rows.some(r=>!Number.isFinite(this.parseConfirmedQuantity(r.amount))||this.parseConfirmedQuantity(r.amount)<0||!String(r.unit??'').trim())){this.showToast('購入量を確認してください');return;}
+        // Stage 211: consolidate only compatible selected lines of this draft after
+        // individual shortage calculations. Existing shopping entries still use normal
+        // duplicate confirmation; forecast parts keep their original plan allocation.
+        const purchaseRows=[],purchaseGroups=new Map();
+        for(const r of rows){
+          const amount=this.parseConfirmedQuantity(r.amount);
+          if(!(amount>0))continue;
+          if(r.parts){purchaseRows.push(r);continue;}
+          const key=JSON.stringify([String(r.name||'').trim(),String(r.unit||'').trim(),r.date||d.date||null,r.planId||d.planId||null,this.purchaseClass(r)]);
+          const prior=purchaseGroups.get(key);
+          if(prior){
+            prior.amount=String(Number((this.parseConfirmedQuantity(prior.amount)+amount).toFixed(6)));
+            prior.approximate=!!(prior.approximate||r.approximate);
+          }else{
+            const item={...r,amount:String(amount)};
+            purchaseGroups.set(key,item);purchaseRows.push(item);
+          }
+        }
         let count=0;
-        for(const r of rows){let amount=this.parseConfirmedQuantity(r.amount);if(!(amount>0))continue;
+        for(const r of purchaseRows){let amount=this.parseConfirmedQuantity(r.amount);if(!(amount>0))continue;
           if(r.parts){const factor=this.convertBetweenUnits(r.name,1,r.unit,r.forecastUnit);if(Number.isFinite(factor)&&factor>0){for(const p of r.parts){const take=Math.min(amount,Math.max(0,p.left)/factor);if(take>0.000001){await this.mergeIntoShoppingList(r.name,this.guessShoppingCategory(r.name),String(Number(take.toFixed(6))),r.unit,p.date,p.planId,!!r.approximate);amount-=take;}}}if(amount>0.000001)await this.mergeIntoShoppingList(r.name,this.guessShoppingCategory(r.name),String(Number(amount.toFixed(6))),r.unit,null,null,!!r.approximate);count++;}
           else{await this.mergeIntoShoppingList(r.name,this.guessShoppingCategory(r.name),String(amount),r.unit,r.date||d.date||null,r.planId||d.planId||null,!!r.approximate,this.purchaseClass(r));count++;}}
         this.saveState(true);this.closeGenericModal();this.renderPreserveScroll();this.showToast(`🛒 ${count}品の材料を追加しました`);
