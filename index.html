@@ -13286,7 +13286,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第200段階 / V38</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第201段階 / V38</span></h2>
             ${!isLocked?`<details id="trial162-guide" class="settings-group bg-white border border-slate-200 rounded-2xl p-3 space-y-2"><summary class="font-bold text-sm cursor-pointer">実機テストの確認手順（試験版）</summary>
               <p class="text-xs text-slate-600">この版は個人用の検証段階です。AI・OCR・JANの実認識、iPhoneの永続保存は未確認です。基本機能はAIなしでも使えます。</p>
               <ol class="list-decimal pl-5 space-y-2 text-xs text-slate-700">
@@ -13299,6 +13299,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
               </ol><p class="text-xs text-slate-500">不具合は操作・表示されたエラー・機種とOSを記録。バックアップや個人情報を含む画像を公開しないでください。アプリの初期化やサイトデータの削除は検証手順に含みません。</p></details>`:''}
             ${!isLocked?this.renderNutritionSettings()+this.renderCookingReportSettings()+this.nutrition23Source(true):""}
             ${!isLocked?'<button type="button" class="cook19-settings-entry" onclick="app.openAI148()"><span class="cook24-settings-badge"><span class="ui-pixel" data-ui-pixel="chef104_official_bun" aria-hidden="true"></span></span><span><b>シェフ美のAI動作環境</b><small>端末・WebGPU・保存容量の確認（無料）</small></span><span aria-hidden="true">›</span></button>':''}
+            ${!isLocked?'<button type="button" class="cook19-settings-entry" onclick="app.art201Open()"><span class="cook24-settings-badge"><span class="ui-pixel" data-ui-pixel="action_cooking" aria-hidden="true"></span></span><span><b>料理画像の対応状況</b><small>未対応・保留画像の確認と一覧出力</small></span><span aria-hidden="true">›</span></button>':''}
             <button type="button" class="cook19-settings-entry" onclick="app.offline199Open()"><span class="cook24-settings-badge"><span class="ui-pixel" data-ui-pixel="action_done" aria-hidden="true"></span></span><span><b>オフライン料理画像</b><small>料理画像を一括保存・再開・削除</small></span><span aria-hidden="true">›</span></button>
             <button type="button" class="cook19-settings-entry" onclick="app.cook8SoundOpen()"><span class="cook24-settings-badge"><span class=ui-pixel data-ui-pixel=cook_stopwatch aria-hidden=true></span></span><span><b>調理タイマー</b><small>アラーム音・音量・鳴動時間・時間調整ボタン</small></span><span aria-hidden="true">›</span></button>
 <details class="settings-group bg-white border border-slate-200 rounded-2xl" ${this._settingsGroups?.['recipe']?'open':''} ontoggle="if(this.isConnected){app._settingsGroups=app._settingsGroups||{};app._settingsGroups['recipe']=this.open}"><summary class="flex items-center gap-3 p-3 cursor-pointer"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0" style="background:#fff1dc"><span class=ui-pixel data-ui-pixel=action_cooking aria-hidden=true></span></span><span class="flex-1 min-w-0"><span class="block font-bold text-sm text-slate-800">レシピ・材料</span><span class="block text-[11px] text-slate-500 mt-1">単位・器具・カテゴリー・数量</span></span><span class="settings-chevron text-slate-400">›</span></summary><div class="p-2 space-y-3 border-t border-slate-100">${this.renderMasterSettings()}<!-- 3. 料理カテゴリー追加・編集 -->
@@ -16557,6 +16558,7 @@ function exactRecipe270(name){const text=normalize(name);const remake=icons.get(
   app.slot261Art=async function(kind,name,id){const key=JSON.stringify([kind,kind==='recipe'?id:normalize(name)]);const choices=[...new Set([icons.get(preferences.get(key)),...matchIcons(kind,name)].filter(Boolean))];for(const icon of choices){const url=await tile(icon);if(url)return url;}return '';};
   app.game265RecipeArt=async function(name,id){const text=normalize(name),key=JSON.stringify(['recipe',id]);const manual=id==null?null:icons.get(preferences.get(key));const choices=[...new Set([manual,...exactRecipe270(name)].filter(x=>x?.kind==='recipe'))];for(const icon of choices){const url=await tile(icon);if(url)return url;}return '';};
   app.dishAudit270=function(name){return exactRecipe270(name).map(({key,name,sheet,index})=>({key,name,sheet,index}));};
+  app.art201PreviewKey=async function(key,name){const icon=icons.get(key);return icon?.kind==='recipe'&&normalize(icon.name)===normalize(name)?await tile(icon):'';};
   app.iconAudit191=auditIcon191;
   app.openIconAudit191=function(){this._iconAuditFilter191='all';this.openGenericModal(`<div class="p-4 flex justify-between border-b"><b>食材イラスト点検</b><button onclick="app.closeGenericModal()">✕</button></div><div class="p-3 space-y-2"><p class="text-xs">名称一致・共用済み・未適用候補を区別します。全シートはHTML内蔵です。自動表示の第一候補と手動選択を確認できます。食材データや栄養値は変更しません。画像の実機表示は別途確認が必要です。</p><input id="icon-audit-q191" class="w-full border rounded-xl p-2" placeholder="食材名で検索" oninput="app.drawIconAudit191()"><select class="w-full border rounded-xl p-2" onchange="app._iconAuditFilter191=this.value;app.drawIconAudit191()"><option value="all">すべて</option><option>名称一致</option><option>共用・別名適用済み</option><option>共用候補</option><option>部分一致・要確認</option><option>未対応</option><option>重複候補</option></select></div><div id="icon-audit-list191" class="overflow-y-auto min-h-0 flex-1 p-3"></div>`);this.drawIconAudit191();};
   app.drawIconAudit191=function(){const target=document.getElementById('icon-audit-list191');if(!target)return;const q=normalize(document.getElementById('icon-audit-q191')?.value||''),filter=this._iconAuditFilter191||'all',e=x=>this.escapeHtml(String(x??''));const rows=[...new Set(this.getAllKnownIngredients().map(x=>x.name))].map(auditIcon191);const found=rows.filter(r=>(filter==='all'||(filter==='重複候補'?r.duplicates:r.kind===filter))&&(!q||normalize(r.name).includes(q)));const counts=['名称一致','共用・別名適用済み','共用候補','部分一致・要確認','未対応'].map(k=>k+' '+rows.filter(r=>r.kind===k).length+'件').join(' ／ ');const detail=x=>e(x.name)+'（'+e(x.key)+'、'+e(x.source)+'）';target.innerHTML=`<p class="text-xs mb-2">全${rows.length}件 ／ ${counts}<br>該当${found.length}件（最大80件表示、検索で絞り込み）</p>`+found.slice(0,80).map(r=>`<details class="border rounded-xl p-2 mb-2 text-xs"><summary><b>${e(r.name)}</b> ／ ${e(r.kind)}${r.duplicates?' ／ 重複候補':''}</summary><p>自動表示の第一候補：${r.current.length?detail(r.current[0]):'なし'}</p>${r.current.length>1?`<p>その他の候補：${r.current.slice(1).map(detail).join('、')}</p>`:''}${r.proposed&&!r.current.length?`<p>共用提案：${r.recommended.map(detail).join('、')||e(r.proposed)}（未適用）</p>`:''}${r.manual?`<p>手動選択：${e(r.manual)}</p>`:''}<p>画像の読み込み結果・絵の内容は別途確認が必要です。</p></details>`).join('');};
@@ -21785,6 +21787,87 @@ a.reportNutritionRows=function(logs){if(this.nutritionMode()==='off'||!this.isPe
   if(state.busy||!shown()||!available()||!confirm('一括保存した料理画像だけを削除します。在庫や献立、閲覧済み画像の通常キャッシュには影響しません。'))return;
   state.busy=true;state.message='削除しています…';void paint();
   try{await caches.delete(cacheName);state.message='一括保存分を削除しました。';}catch(_){state.message='削除できませんでした。';}finally{state.busy=false;void paint();}
+ };
+})();
+
+</script>
+<script id="stage201-art-audit">
+/* Stage201: read-only built-in recipe illustration audit. No user recipes or icon preferences are changed. */
+(()=>{
+ 'use strict';
+ const priority=new Set(["catalog278_22","catalog278_35","catalog278_76","catalog278_104","catalog278_106","catalog278_107","catalog278_111","catalog278_116","catalog278_165","catalog278_172","catalog278_173","catalog278_181","catalog278_185","catalog278_202","catalog278_246","catalog278_260","catalog278_2","catalog278_19","catalog278_30","catalog278_33","catalog278_34","catalog278_58","catalog278_59","catalog278_81","catalog278_110","catalog278_162","catalog278_166","catalog278_168","catalog278_171","catalog278_176","catalog278_177","catalog278_182","catalog278_192","catalog278_193","catalog278_199","catalog278_207","catalog278_212","catalog278_214","catalog278_215","catalog278_221","catalog278_222","catalog278_223","catalog278_224","catalog278_225","catalog278_226","catalog278_227","catalog278_234","catalog278_238","catalog278_239","catalog278_240","catalog278_242","catalog278_259","catalog278_261","catalog278_263","catalog278_264","catalog278_271","catalog278_280","catalog278_282","catalog278_289","catalog278_359","catalog278_369","catalog278_381","catalog278_386","catalog278_388","catalog278_395"]);
+ const firstBatch=new Set(["catalog278_22","catalog278_35","catalog278_76","catalog278_104","catalog278_106","catalog278_107","catalog278_111","catalog278_116","catalog278_165","catalog278_172","catalog278_173","catalog278_181","catalog278_185","catalog278_202","catalog278_246","catalog278_260"]);
+ const held=[{"key":"33:13","id":"old-0299","name":"塩辛（仮）","reason":"塩辛（仮）：料理自体の確定待ち"},{"key":"39:6","id":"old-0351","name":"パエリア","reason":"画像にはムール貝形の黒い貝が明瞭。現行はあさり指定のため自動候補を保留。"},{"key":"172:2","id":"remake-531","name":"マドレーヌ","reason":"マドレーヌ：シェル型と現行のカップ型が異なる"},{"key":"174:0","id":"remake-545","name":"味噌ラーメン","reason":"チャーシュー・煮卵・コーンの画像。現行は豚ひき肉ともやしが主体なので自動候補を保留。"},{"key":"165:7","id":"remake-480","name":"ココナッツミルク","reason":"ココナッツミルク：具入りで飲料として断定不可"},{"key":"117:6","id":"remake-095","name":"魚の煮付け","reason":"頭・尾のある丸魚。現行はかれいの切り身指定のため自動候補を保留。"},{"key":"117:7","id":"remake-096","name":"西京焼き","reason":"西京焼き：魚種の特定待ち"},{"key":"123:1","id":"remake-138","name":"厚焼き玉子","reason":"厚焼き玉子：既存玉子焼きと重複"},{"key":"124:6","id":"remake-151","name":"豚バラと大根のさっと煮","reason":"豚バラと大根のさっと煮：厚い肉の画像と薄切りのレシピが不整合"}];
+ const pageSize=30;
+ const normalize=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s　]+/g,'');
+ const e=v=>app.escapeHtml(String(v??''));
+ let rows=[],view=[],page=0;
+ const root=()=>document.getElementById('art201-root');
+ const query=()=>root()?.querySelector('[data-art201-query]')?.value||'';
+ const scope=()=>root()?.querySelector('[data-art201-status]')?.value||'missing';
+ const category=()=>root()?.querySelector('[data-art201-category]')?.value||'';
+ const sort=(a,b)=>Number(b.firstBatch)-Number(a.firstBatch)||Number(b.priority)-Number(a.priority)||a.order-b.order;
+ app.art201Rows=function(){
+  return this.catalog278Entries().map((r,order)=>{
+   const candidates=this.dishAudit270(r.title).map(x=>({key:x.key,name:x.name}));
+   const ingredients=(r.ingredients||[]).map(x=>x.name).filter(Boolean);
+   return {id:r.id,title:r.title,category:r.dishCategory||'その他',ingredients,candidates,priority:priority.has(r.id),firstBatch:firstBatch.has(r.id),order};
+  });
+ };
+ const label=r=>r.candidates.length?'対応済み':r.firstBatch?'第1便依頼済み':'第2便未照合・依頼保留';
+ const filterRows=()=>{const q=normalize(query()),s=scope(),c=category();
+  // A complete known ID selects one exact recipe, not longer IDs with the same prefix.
+  const exactId=q&&rows.find(r=>normalize(r.id)===q)?.id;
+  return rows.filter(r=>{
+  if(c&&r.category!==c)return false;
+  if(s==='missing'&&r.candidates.length||s==='linked'&&!r.candidates.length||s==='priority'&&(r.candidates.length||!r.priority)||s==='first'&&(r.candidates.length||!r.firstBatch))return false;
+  return exactId?r.id===exactId:!q||[r.title,r.id,...r.ingredients].some(v=>normalize(v).includes(q));
+ }).sort(sort);};
+ const csvCell=v=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,m=>"'"+m).replace(/"/g,'""')+'"';
+ app.art201Csv=function(list){
+  const header=['レシピID','料理名','分類','画像候補','優先度','依頼状態','候補画像キー','材料名'];
+  return '\uFEFF'+[header,...list.map(r=>[r.id,r.title,r.category,r.candidates.length?'対応済み':'未対応',r.priority?'定番優先':'通常',label(r),r.candidates.map(x=>x.key).join('|'),r.ingredients.join('、')])].map(x=>x.map(csvCell).join(',')).join('\r\n')+'\r\n';
+ };
+ app.art201Open=function(){
+  if(this.isSecurityLocked())return;
+  rows=this.art201Rows();page=0;
+  const linked=rows.filter(r=>r.candidates.length).length,missing=rows.length-linked,used=new Set(rows.flatMap(r=>r.candidates.map(x=>x.key))).size;
+  const keys=new Set(rows.flatMap(r=>r.candidates.map(x=>x.key))),holds=held.filter(h=>!keys.has(h.key));
+  const cats=[...new Set(rows.map(r=>r.category))];
+  this.openGenericModal(`<div id="art201-root" class="p-3 space-y-3 min-h-0 overflow-y-auto" style="min-height:0;overflow-y:auto;flex:1"><div class="flex items-center justify-between"><h3 class="font-bold text-lg">料理画像の対応状況</h3><button type="button" class="p-2" aria-label="閉じる" onclick="app.closeGenericModal()">✕</button></div>
+   <div class="grid grid-cols-3 gap-2 text-center"><div class="rounded-xl bg-slate-50 border p-2"><div class="text-xs">全レシピ</div><b class="text-lg" data-art201-total>${rows.length}</b></div><div class="rounded-xl bg-emerald-50 border p-2"><div class="text-xs">対応済み</div><b class="text-lg" data-art201-linked>${linked}</b></div><div class="rounded-xl bg-amber-50 border p-2"><div class="text-xs">未対応</div><b class="text-lg" data-art201-missing>${missing}</b></div></div>
+   <p class="text-xs text-slate-500">標準レシピの自動画像候補を集計しています。手動設定・個人レシピ・画像の実際の表示結果は含みません。</p>
+   <div class="grid grid-cols-2 gap-2"><label class="text-xs">表示対象<select data-art201-status class="block w-full border rounded-xl p-2 text-sm" onchange="app.art201Draw(true)"><option value="missing">未対応</option><option value="priority">定番優先</option><option value="first">第1便依頼済み</option><option value="linked">対応済み</option><option value="all">すべて</option></select></label><label class="text-xs">料理分類<select data-art201-category class="block w-full border rounded-xl p-2 text-sm" onchange="app.art201Draw(true)"><option value="">すべて</option>${cats.map(c=>'<option>'+e(c)+'</option>').join('')}</select></label></div>
+   <input data-art201-query type="search" class="w-full border rounded-xl p-2" placeholder="料理名・材料名・IDで検索" aria-label="料理名・材料名・IDで検索" oninput="app.art201Draw(true)">
+   <p class="text-xs text-slate-600">第1便16品は依頼済み。第2便の16品は原文未照合のため、その他の未対応品も新規依頼済みか未依頼か未確定です。</p>
+   <button data-art201-export type="button" class="w-full border rounded-xl py-2 font-bold" onclick="app.art201Export()">絞り込み結果をCSV出力</button>
+   <p data-art201-count class="text-xs font-bold" role="status"></p>
+   <div class="flex items-center justify-between gap-3"><button type="button" data-art201-prev class="px-4 py-2 border rounded-xl" onclick="app.art201Page(-1)">前へ</button><span data-art201-page class="text-xs"></span><button type="button" data-art201-next class="px-4 py-2 border rounded-xl" onclick="app.art201Page(1)">次へ</button></div>
+   <details class="border rounded-xl p-3"><summary class="font-bold text-sm cursor-pointer">保留・未使用の画像（${holds.length}枚）</summary><p class="text-xs text-slate-500 mt-2">全画像${this.offline199Paths().length}枚・利用候補${used}キー。保留画像は自動採用しません。</p>${holds.map(h=>`<details class="rounded-lg border p-2 mt-2"><summary class="font-bold text-xs">${e(h.name)}（${e(h.id)}）</summary><p class="text-xs mt-2">${e(h.reason)}</p><button type="button" data-art201-key="${e(h.key)}" data-art201-name="${e(h.name)}" class="border rounded-lg p-2 mt-2 text-xs" onclick="app.art201Preview(this)">画像を確認</button><div data-art201-preview class="mt-1"></div></details>`).join('')}</details><div data-art201-list class="space-y-2"></div></div>`);
+  this.art201Draw(true);
+ };
+ app.art201Draw=function(reset=false){
+  const el=root();if(!el)return;if(reset)page=0;view=filterRows();
+  const pages=Math.max(1,Math.ceil(view.length/pageSize));page=Math.max(0,Math.min(page,pages-1));const start=page*pageSize;
+  el.querySelector('[data-art201-count]').textContent=view.length+'件'+(view.length?'（'+(start+1)+'〜'+Math.min(start+pageSize,view.length)+'件表示）':'');
+  el.querySelector('[data-art201-page]').textContent=(page+1)+' / '+pages;
+  el.querySelector('[data-art201-prev]').disabled=page===0;el.querySelector('[data-art201-next]').disabled=page>=pages-1;el.querySelector('[data-art201-export]').disabled=!view.length;
+  el.querySelector('[data-art201-list]').innerHTML=view.slice(start,start+pageSize).map(r=>`<details class="border rounded-xl p-2"><summary class="cursor-pointer"><b class="text-sm">${e(r.title)}</b><span class="text-xs text-slate-500">　${e(r.category)}</span><span class="block text-xs ${r.candidates.length?'text-emerald-700':'text-amber-700'}">${e(label(r))}${!r.candidates.length&&r.priority?' ／ 定番優先':''}</span></summary><p class="text-xs text-slate-500 mt-2">${e(r.id)}</p><p class="text-xs mt-1">材料：${e(r.ingredients.join('、'))}</p>${r.candidates.map(c=>`<div class="mt-2 border-t pt-1"><span class="text-xs">${e(c.name)}（${e(c.key)}）</span><button type="button" data-art201-key="${e(c.key)}" data-art201-name="${e(c.name)}" class="block mt-1 border p-2 rounded-lg text-xs" onclick="app.art201Preview(this)">画像を確認</button><div data-art201-preview></div></div>`).join('')}</details>`).join('')||'<p class="text-sm text-slate-500">該当する料理がありません。</p>';
+ };
+ app.art201Page=function(delta){page+=delta;this.art201Draw();const el=root();if(el)el.scrollTop=0;};
+ app.art201Preview=async function(button){
+  const target=button.parentElement?.querySelector('[data-art201-preview]');if(!target||button.disabled)return;
+  button.disabled=true;target.textContent='読み込み中…';
+  try{const src=await this.art201PreviewKey(button.dataset.art201Key,button.dataset.art201Name);
+   if(!target.isConnected)return;
+   if(!src){target.textContent='画像を読み込めませんでした。通信状態を確認して再試行してください。';return;}
+   const img=document.createElement('img');img.alt='料理画像';img.className='w-32 h-32 object-contain';img.style.imageRendering='pixelated';img.src=src;target.replaceChildren(img);
+  }catch(_){if(target.isConnected)target.textContent='画像を読み込めませんでした。';}
+  finally{if(button.isConnected)button.disabled=false;}
+ };
+ app.art201Export=function(){
+  if(!root()||!view.length)return;const content=this.art201Csv(view);
+  const url=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='ouchi_recipe_料理画像対応_'+view.length+'品.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
  };
 })();
 
