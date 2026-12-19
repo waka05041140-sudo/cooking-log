@@ -1,0 +1,101 @@
+name: Stage 214 mobile grouped shopping regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage214-grouped-webkit.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare WebKit browser
+        id: setup
+        continue-on-error: true
+        run: |
+          python3 -m venv /tmp/ouchi-webkit
+          /tmp/ouchi-webkit/bin/python -m pip install playwright
+          /tmp/ouchi-webkit/bin/python -m playwright install --with-deps webkit
+      - name: Verify the Stage 211 shopping fix in iPhone-sized WebKit
+        env:
+          BROWSER_SETUP: ${{ steps.setup.outcome }}
+        run: |
+          set -e
+          cat >/tmp/stage214-webkit.py <<'PYTHON'
+          import os,sys,re,json,hashlib,subprocess,concurrent.futures,time
+          from pathlib import Path
+          root=Path.cwd();sha='dd227312a77773e8af258c6e3d9fb2400eebb28801dd1070b260cd56262b7d08'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==sha
+          outdir=root/'development/stage214-webkit';outdir.mkdir(exist_ok=True)
+          specs=[
+           ('211-grouped-shopping','stage211-grouped-shopping-fix.yml','stage211-browser.py',188),
+           ('188-shopping','stage188-shopping-integration.yml','stage188-browser.py',188),
+           ('189-cooking-stock','stage189-cooking-stock.yml','stage189-browser.py',189),
+           ('191-backup','stage191-backup.yml','stage191-browser.py',191)
+          ]
+          def extract(workflow,filename,name,stage):
+           text=(root/'.github/workflows'/workflow).read_text()
+           pattern=r"(?m)^ {10}cat >/tmp/"+re.escape(filename)+r" <<'([^']+)'\n([\s\S]*?)\n {10}\1$"
+           m=re.search(pattern,text);assert m, (workflow,filename)
+           script='\n'.join(line[10:] for line in m.group(2).splitlines())
+           script,n=re.subn(r"(?m)^expected=(?:'[^']+'|sys\.argv\[1\])$", "expected='"+sha+"'",script);assert n==1
+           script,n=re.subn(r"development/stage\d+-(?:final-verification|grouped-ingredient-verification)\.json", f'development/stage214-webkit/{name}.json',script);assert n==1
+           begin=script.index('chrome=next(');end=script.index('server.shutdown()',begin)
+           replacement="""
+          from playwright.sync_api import sync_playwright
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          console_errors=[]
+          try:
+              with sync_playwright() as pw:
+                  browser=pw.webkit.launch(headless=True)
+                  context=browser.new_context(**pw.devices['iPhone 13'])
+                  page=context.new_page()
+                  page.on('pageerror',lambda e:console_errors.append(str(e)[:300]))
+                  page.goto(f'http://127.0.0.1:{server.server_port}/__stageSTAGENUM.html',wait_until='domcontentloaded',timeout=60000)
+                  deadline=time.monotonic()+150
+                  while not finished.is_set() and time.monotonic()<deadline:
+                      page.wait_for_timeout(200)
+                  if not out:out.update(status='failed',error='WebKit fixture timed out',last_event=events[-1] if events else None)
+                  out['webkit_version']=browser.version
+                  context.close()
+                  browser.close()
+          except Exception as e:
+              out.update(status='failed',error=str(e)[:1500],last_event=events[-1] if events else None)
+          out['webkit_page_errors']=console_errors
+          """.strip().replace('STAGENUM',str(stage))+'\n'
+           script=script[:begin]+replacement+script[end:]
+           script,n=re.subn(r"(?m)^out\['viewport'\]=.*$", "out['viewport']='WebKit on Linux with Playwright iPhone 13 emulation; not a physical iPhone or live AI'",script);assert n==1
+           return script
+          def run(item):
+           name,w,f,stage=item;t=time.monotonic();report=outdir/(name+'.json');log=Path('/tmp')/('stage214-'+name+'.log');script=Path('/tmp')/('stage214-'+name+'.py')
+           try:
+            script.write_text(extract(w,f,name,stage))
+            print('START',name,flush=True)
+            with log.open('w') as out:proc=subprocess.run(['/tmp/ouchi-webkit/bin/python',str(script)],stdout=out,stderr=subprocess.STDOUT,timeout=230)
+            if not report.exists():raise RuntimeError('no report; '+log.read_text()[-1200:])
+            v=json.loads(report.read_text());passed=v.get('status')=='passed' and not v.get('errors') and not v.get('webkit_page_errors') and proc.returncode==0
+            r={'suite':name,'status':'passed' if passed else 'failed','tests':[x.get('name') for x in v.get('done',[])],'error':v.get('error'),'errors':v.get('errors',[]),'webkit_page_errors':v.get('webkit_page_errors',[]),'elapsed_seconds':round(time.monotonic()-t,1)}
+           except Exception as e:r={'suite':name,'status':'failed','tests':[],'error':str(e)[:1500]}
+           print('RESULT',json.dumps(r,ensure_ascii=False),flush=True);return r
+          if os.environ.get('BROWSER_SETUP')=='success':
+           with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:results=list(pool.map(run,specs))
+           status='passed' if all(r['status']=='passed' for r in results) else 'failed'
+          else:
+           results=[];status='environment_unavailable'
+          summary={'stage':214,'tested_stage':211,'index_sha256':sha,'status':status,'browser_setup':os.environ.get('BROWSER_SETUP'),'suites':len(results),'passed_suites':sum(r['status']=='passed' for r in results),'completed_tests':sum(len(r['tests']) for r in results),'results':results,'limitations':'Linux WebKit with iPhone 13 browser emulation, isolated fixtures; not real iOS hardware, real notification delivery, or live AI.'}
+          (root/'development/stage214-webkit-summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n')
+          print('SUMMARY',json.dumps({k:v for k,v in summary.items() if k!='results'},ensure_ascii=False),flush=True)
+          PYTHON
+          python3 /tmp/stage214-webkit.py
+          git diff --exit-code -- index.html ouchi-offline-sw.js
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add development/stage214-webkit-summary.json
+          if test -n "$(ls -A development/stage214-webkit 2>/dev/null)"; then git add development/stage214-webkit; fi
+          git commit -m "Stage 214: record mobile WebKit grouped shopping regression results"
+          git push origin HEAD:main
+          python3 -c 'import json,sys;r=json.load(open("development/stage214-webkit-summary.json"));sys.exit(0 if r["status"]=="passed" else 1)'
