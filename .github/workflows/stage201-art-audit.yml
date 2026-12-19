@@ -41,10 +41,13 @@ jobs:
             });
            };
            const label=r=>r.candidates.length?'対応済み':r.firstBatch?'第1便依頼済み':'第2便未照合・依頼保留';
-           const filterRows=()=>{const q=normalize(query()),s=scope(),c=category();return rows.filter(r=>{
+           const filterRows=()=>{const q=normalize(query()),s=scope(),c=category();
+            // A complete known ID selects one exact recipe, not longer IDs with the same prefix.
+            const exactId=q&&rows.find(r=>normalize(r.id)===q)?.id;
+            return rows.filter(r=>{
             if(c&&r.category!==c)return false;
             if(s==='missing'&&r.candidates.length||s==='linked'&&!r.candidates.length||s==='priority'&&(r.candidates.length||!r.priority)||s==='first'&&(r.candidates.length||!r.firstBatch))return false;
-            return !q||[r.title,r.id,...r.ingredients].some(v=>normalize(v).includes(q));
+            return exactId?r.id===exactId:!q||[r.title,r.id,...r.ingredients].some(v=>normalize(v).includes(q));
            }).sort(sort);};
            const csvCell=v=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,m=>"'"+m).replace(/"/g,'""')+'"';
            app.art201Csv=function(list){
@@ -174,9 +177,9 @@ jobs:
           """Verify actual failed image request, reconnect and retry on mobile-sized browser."""
           from pathlib import Path
           from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
-          import os,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
           root=Path.cwd();source=(root/'index.html').read_text()
-          expected='7226f9e7646415b33106203f90965a15d6dfd15bbd6c941d4622e460a23e4326'
+          expected=sys.argv[1]
           assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
           script=r"""
           <script id="stage201-test-only">
@@ -211,7 +214,7 @@ jobs:
              const first=names();get('next').click();eq(get('list').children.length,30,'page 2');assert(!names().some(x=>first.includes(x)),'no repeated recipes on next page');get('prev').click();eq(names().join('|'),first.join('|'),'previous page');
              select('status','priority');eq(count(),65,'priority filter');select('status','first');eq(count(),16,'first batch filter');assert(get('list').textContent.includes('第1便依頼済み'),'first status explicit');
              select('status','missing');select('category','副菜');query('小松菜のおひたし');eq(count(),1,'category and query');assert(get('list').textContent.includes('小松菜のおひたし'),'matched');
-             query('catalog278_22');eq(count(),1,'ID query');query('no_such_recipe_201');eq(count(),0,'empty query');assert(get('export').disabled,'no export empty');
+             query('catalog278_22');eq(count(),1,'ID query');assert(get('list').textContent.includes('catalog278_22'),'exact ID shown');query(' ｃａｔａｌｏｇ２７８＿２２ ');eq(count(),1,'normalized exact ID query');query('no_such_recipe_201');eq(count(),0,'empty query');assert(get('export').disabled,'no export empty');
              select('category','');query('');eq(count(),399,'all missing restored');assert(get('list').textContent.includes('第2便未照合・依頼保留'),'unconfirmed status distinct');
              return {pages:14,firstBatch:16,priority:65,combinedFilter:true,unknownRequestPreserved:true};
             });
@@ -284,14 +287,14 @@ jobs:
           print('TEST RESULT',out['status'],out.get('error',''),flush=True)
           raise SystemExit(0 if out['status']=='passed' and not out.get('errors') else 1)
           STAGE201_FILE3
-          python3 /tmp/stage201-patch.py index.html /tmp/stage201-ui.js development/stage182-missing-priority.csv development/stage182-visual-audit.tsv
-          echo '7226f9e7646415b33106203f90965a15d6dfd15bbd6c941d4622e460a23e4326  index.html' | sha256sum -c -
+          candidate_sha=$(python3 /tmp/stage201-patch.py index.html /tmp/stage201-ui.js development/stage182-missing-priority.csv development/stage182-visual-audit.tsv)
+          echo "$candidate_sha  index.html" | sha256sum -c -
           node /tmp/stage201-data.cjs /tmp/stage200-base.html >/tmp/stage201-before.log
           node /tmp/stage201-data.cjs index.html stage201 >/tmp/stage201-after.log
           diff -u <(grep '^HASH ' /tmp/stage201-before.log) <(grep '^HASH ' /tmp/stage201-after.log)
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if python3 /tmp/stage201-browser.py; then
+          if python3 /tmp/stage201-browser.py "$candidate_sha"; then
             git add index.html development/stage201-final-verification.json
             git commit -m "Stage 201: read-only artwork coverage, held previews and filtered CSV"
             git push origin HEAD:main
