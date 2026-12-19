@@ -1,0 +1,70 @@
+name: Stage 209 review ingredient groups and cooking metadata
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage209-ingredient-review.yml']
+permissions:
+  contents: write
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect duplicate ingredient context and metadata
+        run: |
+          set -e
+          echo 'e59c2f03d46fe21f44ccadae480476cf60dd6086165d26dc83e7e422d3418ffe  index.html' | sha256sum -c -
+          cat >/tmp/stage209-audit.cjs <<'AUDIT209'
+          const fs=require('fs'),vm=require('vm'),crypto=require('crypto'),path=require('path');
+          const source=fs.readFileSync('index.html','utf8');
+          const original=fs.readFileSync('.github/workflows/stage204-cooking-notifications.yml','utf8');
+          const harness=original.match(/cat >\/tmp\/stage204-data\.cjs <<'DATA204'\n([\s\S]*?)\n {10}DATA204/);
+          if(!harness)throw Error('verified harness not found');
+          const code=harness[1].split('\n').map(line=>line.slice(10)).join('\n');
+          const prefix=code.slice(0,code.indexOf('const hash=x=>'));
+          if(!prefix||!prefix.includes('const ctx=vm.createContext'))throw Error('verified harness prefix not found');
+          const auditCode="(()=>{\n const rows=app.catalog278Entries();\n return JSON.stringify({rows,foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44()});\n})()";
+          const data=JSON.parse(new Function('require','process',prefix+'\nreturn vm.runInContext('+JSON.stringify(auditCode)+',ctx);')(require,{...process,argv:['node','audit','index.html']}));
+          const rows=data.rows;
+          const examples={};const groups={},ingredientKeys={},stepKeys={},quantityTypes={},timeTypes={},timeValues={},servingsValues={},timeFlags=[],costFlags=[],stepFlags=[],duplicates=[],unknownUnit=[];
+          const add=(o,k)=>o[k]=(o[k]||0)+1;
+          const plain=x=>x==null?'':String(x).trim();
+          const norm=x=>plain(x).normalize('NFKC').replace(/\s+/g,'');
+          const knownUnits=new Set(['g','個','小さじ','ml','大さじ','枚','切れ','本','缶','玉','尾','合','適量','少々','人前','ひとつまみ','片','パック','束','株','袋']);
+          const previous=JSON.parse(fs.readFileSync('development/stage208-catalogue-review.json','utf8'));
+          const reviewIds=new Set(previous.map(r=>r.id));
+          for(const r of rows){
+           if(reviewIds.has(r.id))examples[r.id]=r;
+           add(timeTypes,typeof r.time);add(timeValues,plain(r.time));add(servingsValues,plain(r.servings));
+           const numeric=Number(r.time);if(!Number.isFinite(numeric)||numeric<=0||numeric>1440)timeFlags.push({id:r.id,title:r.title,time:r.time});
+           const cost=Number(r.estimatedCost);if(!Number.isFinite(cost)||cost<0)costFlags.push({id:r.id,title:r.title,cost:r.estimatedCost});
+           const byName=new Map();
+           for(const i of r.ingredients){
+            for(const key of Object.keys(i))add(ingredientKeys,key);
+            add(quantityTypes,typeof i.amount);
+            if(!knownUnits.has(plain(i.unit)))unknownUnit.push({id:r.id,title:r.title,name:i.name,unit:i.unit});
+            for(const key of ['group','section','part','label','heading'])if(i[key]!=null)add(groups,key+':'+plain(i[key]));
+            const k=norm(i.name);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(i);
+           }
+           for(const [name,lines] of byName)if(lines.length>1)duplicates.push({id:r.id,title:r.title,name,lines,steps:r.steps});
+           for(const [i,x] of r.steps.entries()){
+            if(typeof x==='object'&&x)for(const key of Object.keys(x))add(stepKeys,key);else add(stepKeys,typeof x);
+            for(const [key,value] of Object.entries(x||{}))if(/timer|minutes|seconds/i.test(key)&&typeof value==='number'&&(!Number.isFinite(value)||value<0))stepFlags.push({id:r.id,title:r.title,index:i+1,key,value});
+           }
+          }
+          const summary={stage:209,tested_stage:204,recipes:rows.length,ingredientKeys,stepKeys,groups,quantityTypes,timeTypes,timeValues,servingsValues,duplicateIngredientRecipes:new Set(duplicates.map(x=>x.id)).size,duplicateIngredientGroups:duplicates.length,timeFlagCount:timeFlags.length,costFlagCount:costFlags.length,stepFlagCount:stepFlags.length,unknownUnitCount:unknownUnit.length};
+          const report={summary,previousSix:examples,timeFlags,costFlags,stepFlags,unknownUnit,duplicates};
+          fs.writeFileSync('development/stage209-recipe-metadata-summary.json',JSON.stringify(summary,null,2)+'\n');
+          fs.writeFileSync('development/stage209-ingredient-group-review.json',JSON.stringify(report,null,2)+'\n');
+          console.log(JSON.stringify(summary));
+          
+          AUDIT209
+          node /tmp/stage209-audit.cjs
+          git diff --exit-code -- index.html ouchi-offline-sw.js
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add development/stage209-recipe-metadata-summary.json development/stage209-ingredient-group-review.json
+          git commit -m "Stage 209: preserve ingredient context and inspect recipe metadata"
+          git push origin HEAD:main
