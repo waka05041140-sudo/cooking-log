@@ -1,0 +1,42 @@
+{
+  "stage": 194,
+  "status": "failed",
+  "done": [
+    {
+      "name": "open_offline_games_and_scope",
+      "ms": 13906,
+      "detail": {
+        "catalogRecipes": 1254,
+        "myEligibleRecipes": 8,
+        "excludedRecipeRejected": true,
+        "localAIConnected": false
+      }
+    }
+  ],
+  "errors": [],
+  "error": "Error: Timed out: all reels stopped",
+  "stack": "Error: Timed out: all reels stopped\n    at wait (http://127.0.0.1:36115/__stage194.html:21699:163)\n    at async stopAll (http://127.0.0.1:36115/__stage194.html:21717:48)\n    at async http://127.0.0.1:36115/__stage194.html:21746:5\n    at async record (http://127.0.0.1:36115/__stage194.html:21703:98)\n    at async http://127.0.0.1:36115/__stage194.html:21741:3",
+  "chrome_log_tail": "top.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2306:2331:1219/013140.394850:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2306:2306:1219/013140.394908:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2306:2331:1219/013140.394955:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2306:2306:1219/013140.397119:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2306:2306:1219/013140.417050:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2306:2306:1219/013140.536056:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2306:2306:1219/013140.648186:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2306:2331:1219/013140.648431:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2306:2306:1219/013140.793987:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2306:2306:1219/013140.794052:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2306:2331:1219/013140.794070:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2306:2306:1219/013140.917004:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2306:2331:1219/013140.917083:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2306:2306:1219/013140.985090:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \nCreated TensorFlow Lite XNNPACK delegate for CPU.\n",
+  "base_stage": 193,
+  "index_sha256": "cdff91df0ede324170c7e5a5018fce2b48268d391671cfa85b0beea132f33964",
+  "viewport": "390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state",
+  "events": [
+    {
+      "stage": "start:open_offline_games_and_scope"
+    },
+    {
+      "stage": "pass:open_offline_games_and_scope",
+      "name": "open_offline_games_and_scope",
+      "ms": 13906,
+      "detail": {
+        "catalogRecipes": 1254,
+        "myEligibleRecipes": 8,
+        "excludedRecipeRejected": true,
+        "localAIConnected": false
+      }
+    },
+    {
+      "stage": "start:menu_slot_individual_stop_and_hold"
+    }
+  ]
+}
