@@ -1,0 +1,86 @@
+{
+  "stage": 207,
+  "tested_stage": 204,
+  "index_sha256": "e59c2f03d46fe21f44ccadae480476cf60dd6086165d26dc83e7e422d3418ffe",
+  "status": "passed",
+  "browser_setup": "success",
+  "suites": 5,
+  "passed_suites": 5,
+  "completed_tests": 23,
+  "results": [
+    {
+      "suite": "198-offline",
+      "status": "passed",
+      "tests": [
+        "install_and_control_on_repository_subpath",
+        "cache_viewed_art_and_exclude_api",
+        "offline_reload_preserves_data_and_cached_art",
+        "online_refresh_replaces_shell_preserves_offline_edit"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 14.1
+    },
+    {
+      "suite": "200-art-retry",
+      "status": "passed",
+      "tests": [
+        "temporary_failure_keeps_placeholder_and_shares_pending",
+        "reconnect_automatically_retries_visible_recipe",
+        "cooldown_expires_without_reloading",
+        "artwork_mapping_and_data_unchanged"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 13.1
+    },
+    {
+      "suite": "200-art-pack",
+      "status": "passed",
+      "tests": [
+        "opt_in_and_cancel",
+        "resume_and_validate_every_actual_image",
+        "server_error_fallback",
+        "offline_reload_and_full_images",
+        "clear_pack_only"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 13.2
+    },
+    {
+      "suite": "204-notifications",
+      "status": "passed",
+      "tests": [
+        "explicit_permission_and_manual_test",
+        "hidden_expiry_batches_and_deduplicates",
+        "extended_timer_can_notify_again_and_resume_alarm",
+        "opt_out_and_foreground_recovery"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 7.2
+    },
+    {
+      "suite": "204-timers",
+      "status": "passed",
+      "tests": [
+        "start_recipe_and_step_checks",
+        "pause_adjust_resume_timer",
+        "parallel_recipe_and_lock",
+        "timer_completion_and_selected_extension",
+        "suspend_and_restore_session_from_storage",
+        "remove_one_recipe_then_end_session"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 11.1
+    }
+  ],
+  "limitations": "Linux WebKit with iPhone 13 browser emulation, isolated fixtures; not real iOS hardware, real notification delivery, or live AI."
+}
