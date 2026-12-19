@@ -19492,12 +19492,20 @@ for(const c of [{"id": "catalog278_98", "title": "カツ丼", "step": 4, "old": 
 const isCatalog278=r=>catalog278.some(x=>x.id===r?.id);
 const prefs278=o=>o.data.settings.catalog278Preferences||{};
 const blocked278=(o,r)=>{const p=prefs278(o),excluded=Array.isArray(p.excluded)?p.excluded:[],foods=Array.isArray(p.foods)?p.foods:[];return excluded.includes(title259(r.title))||foods.some(n=>(r.ingredients||[]).some(i=>i&&!i.disabled&&o.sameIngredient(i.name,n)));};
-const pool278=(o,kind='both')=>{
- const mine=(o.data.recipes||[]).filter(r=>r&&r.id!=null&&r.title&&!o.sanitizeRecipeTags(r.tags).anniversary);
- const lib=catalog278.filter(r=>!(o.data.recipes||[]).some(x=>x.id===r.id&&o.sanitizeRecipeTags(x.tags).anniversary)).map(r=>mine.find(x=>x.id===r.id)||mine.find(x=>title259(x.title)===title259(r.title))||r).filter(r=>!blocked278(o,r));
- const rows=kind==='my'?mine:kind==='library'?lib:[...mine,...lib];
- return [...new Map(rows.filter(r=>!blocked278(o,r)).reverse().map(r=>[title259(r.title),r])).values()].reverse();
-};
+// Stage195: compute the requested recipe scope with temporary first-match maps and reuse alias lookups.
+const pool278=(o,kind='both')=>o.withIngredientRead187(()=>{
+ const records=o.data.recipes||[];
+ const mine=records.filter(r=>r&&r.id!=null&&r.title&&!o.sanitizeRecipeTags(r.tags).anniversary);
+ const blocked=new Map(),isBlocked=r=>{if(!blocked.has(r))blocked.set(r,blocked278(o,r));return blocked.get(r);};
+ let rows=mine;
+ if(kind!=='my'){
+  const privateIds=new Set(records.filter(r=>r&&o.sanitizeRecipeTags(r.tags).anniversary).map(r=>r.id));
+  const byId=new Map(),byTitle=new Map();for(const r of mine){if(!byId.has(r.id))byId.set(r.id,r);const t=title259(r.title);if(!byTitle.has(t))byTitle.set(t,r);}
+  const lib=catalog278.filter(r=>!privateIds.has(r.id)).map(r=>byId.get(r.id)||byTitle.get(title259(r.title))||r).filter(r=>!isBlocked(r));
+  rows=kind==='library'?lib:[...mine,...lib];
+ }
+ return [...new Map(rows.filter(r=>!isBlocked(r)).reverse().map(r=>[title259(r.title),r])).values()].reverse();
+});
 const catalogLabel278={my:'マイレシピ',library:'レシピ図鑑',both:'マイレシピ＋図鑑'};
 const poolKind278=o=>o._game219?.catalog278||'both';
 app.catalog278Entries=()=>JSON.parse(JSON.stringify(catalog278));
