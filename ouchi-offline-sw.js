@@ -70,3 +70,17 @@ self.addEventListener('fetch',event=>{
  if(assetPath(u)){if(r.headers.get('X-Ouchi-Offline-Pack')==='1')return;event.respondWith(fromNetworkOrCache(r,r.url,'asset'));}
  // All API requests, user uploads, other origins and non-GET requests bypass CacheStorage.
 });
+
+/* Stage 204: open/focus this app only for its own generic cooking notifications. */
+self.addEventListener('notificationclick',event=>{
+ if(event.notification?.data?.kind!=='ouchi-cook204')return;
+ event.notification.close();
+ event.waitUntil((async()=>{
+  const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  for(const client of windows){
+   try{if(within(new URL(client.url))&&typeof client.focus==='function'){await client.focus();return;}}catch(_){}
+  }
+  await self.clients.openWindow(shell);
+ })());
+});
+

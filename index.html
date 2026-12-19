@@ -13286,7 +13286,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第203段階 / V38</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第204段階 / V38</span></h2>
             ${!isLocked?`<details id="trial162-guide" class="settings-group bg-white border border-slate-200 rounded-2xl p-3 space-y-2"><summary class="font-bold text-sm cursor-pointer">実機テストの確認手順（試験版）</summary>
               <p class="text-xs text-slate-600">この版は個人用の検証段階です。AI・OCR・JANの実認識、iPhoneの永続保存は未確認です。基本機能はAIなしでも使えます。</p>
               <ol class="list-decimal pl-5 space-y-2 text-xs text-slate-700">
@@ -13301,6 +13301,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
             ${!isLocked?'<button type="button" class="cook19-settings-entry" onclick="app.openAI148()"><span class="cook24-settings-badge"><span class="ui-pixel" data-ui-pixel="chef104_official_bun" aria-hidden="true"></span></span><span><b>シェフ美のAI動作環境</b><small>端末・WebGPU・保存容量の確認（無料）</small></span><span aria-hidden="true">›</span></button>':''}
             ${!isLocked?'<button type="button" class="cook19-settings-entry" onclick="app.art201Open()"><span class="cook24-settings-badge"><span class="ui-pixel" data-ui-pixel="action_cooking" aria-hidden="true"></span></span><span><b>料理画像の対応状況</b><small>未対応・保留画像の確認と一覧出力</small></span><span aria-hidden="true">›</span></button>':''}
             <button type="button" class="cook19-settings-entry" onclick="app.offline199Open()"><span class="cook24-settings-badge"><span class="ui-pixel" data-ui-pixel="action_done" aria-hidden="true"></span></span><span><b>オフライン料理画像</b><small>料理画像を一括保存・再開・削除</small></span><span aria-hidden="true">›</span></button>
+            ${!isLocked?'<button type="button" class="cook19-settings-entry" onclick="app.openCook204Notifications()"><span class="cook24-settings-badge"><span class="ui-pixel" data-ui-pixel="cook_stopwatch" aria-hidden="true"></span></span><span><b>調理タイマーの通知</b><small>通知の許可・テスト・オン／オフ</small></span><span aria-hidden="true">›</span></button>':''}
             <button type="button" class="cook19-settings-entry" onclick="app.cook8SoundOpen()"><span class="cook24-settings-badge"><span class=ui-pixel data-ui-pixel=cook_stopwatch aria-hidden=true></span></span><span><b>調理タイマー</b><small>アラーム音・音量・鳴動時間・時間調整ボタン</small></span><span aria-hidden="true">›</span></button>
 <details class="settings-group bg-white border border-slate-200 rounded-2xl" ${this._settingsGroups?.['recipe']?'open':''} ontoggle="if(this.isConnected){app._settingsGroups=app._settingsGroups||{};app._settingsGroups['recipe']=this.open}"><summary class="flex items-center gap-3 p-3 cursor-pointer"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0" style="background:#fff1dc"><span class=ui-pixel data-ui-pixel=action_cooking aria-hidden=true></span></span><span class="flex-1 min-w-0"><span class="block font-bold text-sm text-slate-800">レシピ・材料</span><span class="block text-[11px] text-slate-500 mt-1">単位・器具・カテゴリー・数量</span></span><span class="settings-chevron text-slate-400">›</span></summary><div class="p-2 space-y-3 border-t border-slate-100">${this.renderMasterSettings()}<!-- 3. 料理カテゴリー追加・編集 -->
             <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 min-w-0">
@@ -21965,6 +21966,72 @@ a.reportNutritionRows=function(logs){if(this.nutritionMode()==='off'||!this.isPe
    box.innerHTML='<h3 class="font-bold">4. AIの応答を確認</h3><p data-ai202-connection class="text-xs text-slate-600"></p><p class="text-xs">固定した挨拶と料理の質問を2つ試します。個人記録・会話履歴・記憶は参照せず、回答を保存しません。</p><button data-ai202-run type="button" class="w-full border rounded-xl p-2 disabled:opacity-50" onclick="app.runAI202()">応答テストを開始</button><button data-ai202-cancel type="button" class="w-full border rounded-xl p-2" hidden onclick="app.cancelAI202()">中止</button><p data-ai202-status role="status" aria-live="polite" class="text-xs">未実行</p><div data-ai202-results class="space-y-2"></div><p class="text-xs text-slate-500">応答の取得を確認する試験です。回答の正確さ・iPhoneでの安定動作・オフラインでの動作を保証するものではありません。</p>';
    host.append(box);paint(this);return value;
  };
+})();
+
+</script>
+<script id="stage204-cook-notifications">
+/* Stage 204: opt-in browser notifications only when the page can process timer expiry. */
+(()=>{
+ 'use strict';
+ const key='ouchi.cook204.notification',kind='ouchi-cook204';
+ let opted=false,busy=false,last='';
+ try{opted=localStorage.getItem(key)==='1';}catch(_){}
+ const capable=()=>window.isSecureContext===true&&typeof window.Notification!=='undefined'&&typeof navigator.serviceWorker?.getRegistration==='function';
+ const permission=()=>capable()?Notification.permission:'unsupported';
+ const root=()=>document.getElementById('cook204-notifications');
+ const enabled=()=>opted&&permission()==='granted';
+ const e=(r,id)=>r?.querySelector('[data-cook204-'+id+']');
+ function paint(){
+   const r=root();if(!r)return;const p=permission();
+   e(r,'status').textContent=p==='unsupported'?'この起動環境では通知機能を利用できません。':p==='denied'?'OS・ブラウザの通知設定で許可が必要です。':p==='granted'?(opted?'アプリ内の通知設定：オン':'通知は許可済み・アプリ内設定：オフ'):'通知の許可が必要です。';
+   e(r,'on').disabled=busy||p==='unsupported'||p==='denied'||enabled();
+   e(r,'off').disabled=busy||!opted;e(r,'test').disabled=busy||!enabled();
+   e(r,'result').textContent=last;
+ }
+ function set(v){opted=v;try{localStorage.setItem(key,v?'1':'0');}catch(_){}paint();}
+ async function send(test,count=1){
+   if(!enabled())throw Error('disabled');
+   let timer;
+   try{
+     const reg=await Promise.race([navigator.serviceWorker.getRegistration(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),8000);})]);
+     if(!enabled()||!reg?.active||typeof reg.showNotification!=='function')throw Error('notification unavailable');
+     clearTimeout(timer);
+     const work=reg.showNotification(test?'おうちレシピ・通知テスト':'おうちレシピ・タイマー終了',{body:test?'通知の表示を確認してください。':(count===1?'調理タイマーが終了しました。':count+'件の調理タイマーが終了しました。')+' アプリを開いて確認してください。',tag:test?'ouchi-cook204-test':'ouchi-cook204-timer',data:{kind},renotify:!test});
+     await Promise.race([work,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),8000);})]);
+   }finally{clearTimeout(timer);}
+ }
+ app.openCook204Notifications=function(){
+   if(this.isSecurityLocked())return;
+   this.priceModal('調理タイマーの通知', '<div id="cook204-notifications" class="space-y-3"><p data-cook204-status role="status" class="font-bold text-sm"></p><button data-cook204-on type="button" class="w-full rounded-xl border p-3 bg-white font-bold disabled:opacity-50" onclick="app.enableCook204Notifications()">通知を有効にする</button><button data-cook204-off type="button" class="w-full rounded-xl border p-2 bg-white disabled:opacity-50" onclick="app.disableCook204Notifications()">通知をオフにする</button><button data-cook204-test type="button" class="w-full rounded-xl border p-2 bg-white disabled:opacity-50" onclick="app.testCook204Notifications()">試しに通知する</button><p data-cook204-result role="status" aria-live="polite" class="text-xs"></p><p class="text-xs text-slate-600">iPhoneではホーム画面に追加して起動し、通知を許可してください。ページがバックグラウンドでも動作できる場合に、終了通知を試みます。OSによってアプリが停止されると、指定時刻の通知を保証できません。再び開くと終了したタイマーを確認できます。重要な加熱時間は端末の時計アプリも併用してください。</p><p class="text-xs text-slate-500">通知に料理名や個人記録は含めません。通知の許可・設定はこのブラウザだけに適用されます。</p></div>');
+   paint();
+ };
+ app.enableCook204Notifications=async function(){
+   if(!root()||this.isSecurityLocked()||busy||!capable())return;busy=true;last='';paint();
+   try{const p=permission()==='default'?await Notification.requestPermission():permission();if(p==='granted'){set(true);last='通知が許可されました。試しに通知を送って確認してください。';}else{set(false);last='通知は許可されていません。';}}
+   catch(_){set(false);last='通知の許可を確認できませんでした。';}
+   finally{busy=false;paint();}
+ };
+ app.disableCook204Notifications=function(){if(this.isSecurityLocked()||busy)return;set(false);last='アプリ内の終了通知をオフにしました。';paint();};
+ app.testCook204Notifications=async function(){
+   if(!root()||this.isSecurityLocked()||busy||!enabled())return;busy=true;last='通知処理中…';paint();
+   try{await send(true);last='通知の送信処理が完了しました。実際の表示を端末で確認してください。';}
+   catch(_){last='通知を送信できませんでした。ホーム画面からの起動・通知許可・オンラインでの初回起動を確認してください。';}
+   finally{busy=false;paint();}
+ };
+ const draw=app.drawCookingTimers;
+ app.drawCookingTimers=function(...args){
+   const due=document.hidden&&enabled()?(this._cookTimers||[]).filter(t=>t.status==='running'&&t.end<=Date.now()&&t.notify204End!==t.end):[];
+   const result=draw.apply(this,args);
+   const done=due.filter(t=>t.status==='done');
+   if(done.length){
+     for(const t of done)t.notify204End=t.end;
+     this.persistCooking();
+     void send(false,done.length).catch(()=>{last='終了通知を送信できませんでした。アプリ内の終了表示を確認してください。';paint();});
+   }
+   return result;
+ };
+ window.addEventListener('pageshow',()=>{if(app._storageReady&&app._cookTimers?.length)app.drawCookingTimers(true);});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint();});
 })();
 
 </script>

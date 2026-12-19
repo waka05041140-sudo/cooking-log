@@ -1,0 +1,183 @@
+{
+  "stage": 204,
+  "status": "passed",
+  "done": [
+    {
+      "name": "start_recipe_and_step_checks",
+      "ms": 958,
+      "detail": {
+        "servings": 4,
+        "scaledGrams": 400,
+        "ingredientChecked": true,
+        "stepChecked": true,
+        "presetSeconds": [
+          300,
+          480
+        ]
+      }
+    },
+    {
+      "name": "pause_adjust_resume_timer",
+      "ms": 497,
+      "detail": {
+        "presetSeconds": 480,
+        "pauseFreezes": true,
+        "addedSeconds": 60,
+        "reducedSeconds": 60,
+        "manualSeconds": 360,
+        "resumeWorks": true,
+        "duplicatePrevented": true
+      }
+    },
+    {
+      "name": "parallel_recipe_and_lock",
+      "ms": 129,
+      "detail": {
+        "parallelRecipes": 2,
+        "checksIndependent": true,
+        "pausedTimerRetained": true,
+        "lockPreventsAccidentalActions": true
+      }
+    },
+    {
+      "name": "timer_completion_and_selected_extension",
+      "ms": 3537,
+      "detail": {
+        "twoTimers": true,
+        "foregroundEndDialog": true,
+        "selectedExtension": true,
+        "manualOneSecond": true,
+        "alarmAcknowledged": true,
+        "otherTimerUnaffected": true,
+        "audibleDeviceAlarmNotVerified": true
+      }
+    },
+    {
+      "name": "suspend_and_restore_session_from_storage",
+      "ms": 62,
+      "detail": {
+        "storedRecipes": 2,
+        "storedTimers": 2,
+        "activeRecipeRestored": true,
+        "checkStateRestored": true,
+        "pausedTimerRestored": true,
+        "completedTimerRestored": true
+      }
+    },
+    {
+      "name": "remove_one_recipe_then_end_session",
+      "ms": 34,
+      "detail": {
+        "declineRemovalSafe": true,
+        "onlySelectedRecipeRemoved": true,
+        "otherTimerPreserved": true,
+        "endClearsSession": true,
+        "coreRecordsUnchanged": true
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "desktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2341:2341:1219/144455.090059:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2341:2364:1219/144455.090151:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2341:2341:1219/144455.094872:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2341:2364:1219/144455.094924:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2341:2341:1219/144455.095559:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \nALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'\nALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory\nALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings\nALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory\nALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name\nALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory\nALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory\nALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default\n[2643:2643:1219/144459.695369:ERROR:media/audio/alsa/alsa_util.cc:204] PcmOpen: default,No such file or directory\nALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'\nALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory\nALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings\nALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory\nALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name\nALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory\nALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory\nALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default\n[2643:2643:1219/144459.695445:ERROR:media/audio/alsa/alsa_util.cc:204] PcmOpen: plug:default,No such file or directory\n",
+  "base_stage": 203,
+  "index_sha256": "e59c2f03d46fe21f44ccadae480476cf60dd6086165d26dc83e7e422d3418ffe",
+  "viewport": "390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state",
+  "events": [
+    {
+      "stage": "start:start_recipe_and_step_checks"
+    },
+    {
+      "stage": "pass:start_recipe_and_step_checks",
+      "name": "start_recipe_and_step_checks",
+      "ms": 958,
+      "detail": {
+        "servings": 4,
+        "scaledGrams": 400,
+        "ingredientChecked": true,
+        "stepChecked": true,
+        "presetSeconds": [
+          300,
+          480
+        ]
+      }
+    },
+    {
+      "stage": "start:pause_adjust_resume_timer"
+    },
+    {
+      "stage": "pass:pause_adjust_resume_timer",
+      "name": "pause_adjust_resume_timer",
+      "ms": 497,
+      "detail": {
+        "presetSeconds": 480,
+        "pauseFreezes": true,
+        "addedSeconds": 60,
+        "reducedSeconds": 60,
+        "manualSeconds": 360,
+        "resumeWorks": true,
+        "duplicatePrevented": true
+      }
+    },
+    {
+      "stage": "start:parallel_recipe_and_lock"
+    },
+    {
+      "stage": "pass:parallel_recipe_and_lock",
+      "name": "parallel_recipe_and_lock",
+      "ms": 129,
+      "detail": {
+        "parallelRecipes": 2,
+        "checksIndependent": true,
+        "pausedTimerRetained": true,
+        "lockPreventsAccidentalActions": true
+      }
+    },
+    {
+      "stage": "start:timer_completion_and_selected_extension"
+    },
+    {
+      "stage": "pass:timer_completion_and_selected_extension",
+      "name": "timer_completion_and_selected_extension",
+      "ms": 3537,
+      "detail": {
+        "twoTimers": true,
+        "foregroundEndDialog": true,
+        "selectedExtension": true,
+        "manualOneSecond": true,
+        "alarmAcknowledged": true,
+        "otherTimerUnaffected": true,
+        "audibleDeviceAlarmNotVerified": true
+      }
+    },
+    {
+      "stage": "start:suspend_and_restore_session_from_storage"
+    },
+    {
+      "stage": "pass:suspend_and_restore_session_from_storage",
+      "name": "suspend_and_restore_session_from_storage",
+      "ms": 62,
+      "detail": {
+        "storedRecipes": 2,
+        "storedTimers": 2,
+        "activeRecipeRestored": true,
+        "checkStateRestored": true,
+        "pausedTimerRestored": true,
+        "completedTimerRestored": true
+      }
+    },
+    {
+      "stage": "start:remove_one_recipe_then_end_session"
+    },
+    {
+      "stage": "pass:remove_one_recipe_then_end_session",
+      "name": "remove_one_recipe_then_end_session",
+      "ms": 34,
+      "detail": {
+        "declineRemovalSafe": true,
+        "onlySelectedRecipeRemoved": true,
+        "otherTimerPreserved": true,
+        "endClearsSession": true,
+        "coreRecordsUnchanged": true
+      }
+    }
+  ]
+}
