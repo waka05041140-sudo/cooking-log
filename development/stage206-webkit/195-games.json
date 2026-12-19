@@ -1,0 +1,390 @@
+{
+  "stage": 195,
+  "status": "passed",
+  "done": [
+    {
+      "name": "open_offline_games_and_scope",
+      "ms": 2348,
+      "detail": {
+        "catalogRecipes": 1254,
+        "myEligibleRecipes": 8,
+        "excludedRecipeRejected": true,
+        "localAIConnected": false
+      }
+    },
+    {
+      "name": "menu_slot_individual_stop_and_hold",
+      "ms": 4309,
+      "detail": {
+        "reels": 4,
+        "individualStop": true,
+        "uniqueCategories": true,
+        "holdPreservesRecipe": true,
+        "allPreviewsOpened": true,
+        "cancelKeepsGame": true
+      }
+    },
+    {
+      "name": "food_slot_stock_eligibility",
+      "ms": 1523,
+      "detail": {
+        "usableLots": [
+          "early",
+          "egg",
+          "tofu"
+        ],
+        "drawn": [
+          "early",
+          "egg",
+          "tofu"
+        ],
+        "matchingRecipes": 5,
+        "stockUnchanged": true
+      }
+    },
+    {
+      "name": "odd_sized_tournament_and_cancel_reset",
+      "ms": 72,
+      "detail": {
+        "participants": 5,
+        "matches": 4,
+        "uniqueParticipants": true,
+        "oddBye": true,
+        "declinedResetSafe": true,
+        "champion": "検証ご飯"
+      }
+    },
+    {
+      "name": "rpg_urgent_enemy_reward_and_persistence",
+      "ms": 866,
+      "detail": {
+        "eligibleEnemies": 1,
+        "bossHP": 140,
+        "winXP": 50,
+        "duplicateAwardPrevented": true,
+        "rewardUsesIngredient": true,
+        "stockUnchanged": true
+      }
+    },
+    {
+      "name": "close_game_and_reopen",
+      "ms": 293,
+      "detail": {
+        "animationDisposes": true,
+        "newSession": true,
+        "rpgProgressRetained": true,
+        "coreRecordsUnchanged": true
+      }
+    }
+  ],
+  "errors": [],
+  "webkit_version": "27.2",
+  "webkit_page_errors": [],
+  "base_stage": 194,
+  "index_sha256": "e59c2f03d46fe21f44ccadae480476cf60dd6086165d26dc83e7e422d3418ffe",
+  "viewport": "WebKit on Linux with Playwright iPhone 13 emulation; not a physical iPhone or live AI",
+  "events": [
+    {
+      "stage": "start:open_offline_games_and_scope"
+    },
+    {
+      "stage": "pass:open_offline_games_and_scope",
+      "name": "open_offline_games_and_scope",
+      "ms": 2348,
+      "detail": {
+        "catalogRecipes": 1254,
+        "myEligibleRecipes": 8,
+        "excludedRecipeRejected": true,
+        "localAIConnected": false
+      }
+    },
+    {
+      "stage": "start:menu_slot_individual_stop_and_hold"
+    },
+    {
+      "stage": "debug:before-stop-all",
+      "rolling": true,
+      "hidden": false,
+      "states": [
+        {
+          "i": 0,
+          "mode": "idle",
+          "elapsed": 0.5090000000000002,
+          "duration": 0.5,
+          "btn": true
+        },
+        {
+          "i": 1,
+          "mode": "spin",
+          "btn": false
+        },
+        {
+          "i": 2,
+          "mode": "spin",
+          "btn": false
+        },
+        {
+          "i": 3,
+          "mode": "spin",
+          "btn": false
+        }
+      ],
+      "finishing": false,
+      "raf": 29,
+      "last": 6912,
+      "now": 6920,
+      "stopped": [
+        0
+      ]
+    },
+    {
+      "stage": "debug:after-stop-all",
+      "rolling": true,
+      "hidden": false,
+      "states": [
+        {
+          "i": 0,
+          "mode": "idle",
+          "elapsed": 0.5090000000000002,
+          "duration": 0.5,
+          "btn": true
+        },
+        {
+          "i": 1,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.3983200000000001,
+          "btn": true
+        },
+        {
+          "i": 2,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.3983200000000001,
+          "btn": true
+        },
+        {
+          "i": 3,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.3983200000000001,
+          "btn": true
+        }
+      ],
+      "finishing": false,
+      "raf": 29,
+      "last": 6912,
+      "now": 6934,
+      "stopped": [
+        0
+      ]
+    },
+    {
+      "stage": "debug:before-stop-all",
+      "rolling": true,
+      "hidden": false,
+      "states": [
+        {
+          "i": 1,
+          "mode": "spin",
+          "btn": false
+        },
+        {
+          "i": 2,
+          "mode": "spin",
+          "btn": false
+        },
+        {
+          "i": 3,
+          "mode": "spin",
+          "btn": false
+        }
+      ],
+      "finishing": false,
+      "raf": 45,
+      "last": 0,
+      "now": 7414,
+      "stopped": []
+    },
+    {
+      "stage": "debug:after-stop-all",
+      "rolling": true,
+      "hidden": false,
+      "states": [
+        {
+          "i": 1,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.5,
+          "btn": true
+        },
+        {
+          "i": 2,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.5,
+          "btn": true
+        },
+        {
+          "i": 3,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.5,
+          "btn": true
+        }
+      ],
+      "finishing": false,
+      "raf": 45,
+      "last": 0,
+      "now": 7426,
+      "stopped": []
+    },
+    {
+      "stage": "pass:menu_slot_individual_stop_and_hold",
+      "name": "menu_slot_individual_stop_and_hold",
+      "ms": 4309,
+      "detail": {
+        "reels": 4,
+        "individualStop": true,
+        "uniqueCategories": true,
+        "holdPreservesRecipe": true,
+        "allPreviewsOpened": true,
+        "cancelKeepsGame": true
+      }
+    },
+    {
+      "stage": "start:food_slot_stock_eligibility"
+    },
+    {
+      "stage": "debug:before-stop-all",
+      "rolling": true,
+      "hidden": false,
+      "states": [
+        {
+          "i": 0,
+          "mode": "idle",
+          "elapsed": 0.5150000000000002,
+          "duration": 0.5,
+          "btn": true
+        },
+        {
+          "i": 1,
+          "mode": "spin",
+          "btn": false
+        },
+        {
+          "i": 2,
+          "mode": "spin",
+          "btn": false
+        }
+      ],
+      "finishing": false,
+      "raf": 89,
+      "last": 9885,
+      "now": 9900,
+      "stopped": [
+        0
+      ]
+    },
+    {
+      "stage": "debug:after-stop-all",
+      "rolling": true,
+      "hidden": false,
+      "states": [
+        {
+          "i": 0,
+          "mode": "idle",
+          "elapsed": 0.5150000000000002,
+          "duration": 0.5,
+          "btn": true
+        },
+        {
+          "i": 1,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.38969599999999976,
+          "btn": true
+        },
+        {
+          "i": 2,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.38969599999999976,
+          "btn": true
+        }
+      ],
+      "finishing": false,
+      "raf": 89,
+      "last": 9885,
+      "now": 9917,
+      "stopped": [
+        0
+      ]
+    },
+    {
+      "stage": "pass:food_slot_stock_eligibility",
+      "name": "food_slot_stock_eligibility",
+      "ms": 1523,
+      "detail": {
+        "usableLots": [
+          "early",
+          "egg",
+          "tofu"
+        ],
+        "drawn": [
+          "early",
+          "egg",
+          "tofu"
+        ],
+        "matchingRecipes": 5,
+        "stockUnchanged": true
+      }
+    },
+    {
+      "stage": "start:odd_sized_tournament_and_cancel_reset"
+    },
+    {
+      "stage": "pass:odd_sized_tournament_and_cancel_reset",
+      "name": "odd_sized_tournament_and_cancel_reset",
+      "ms": 72,
+      "detail": {
+        "participants": 5,
+        "matches": 4,
+        "uniqueParticipants": true,
+        "oddBye": true,
+        "declinedResetSafe": true,
+        "champion": "検証ご飯"
+      }
+    },
+    {
+      "stage": "start:rpg_urgent_enemy_reward_and_persistence"
+    },
+    {
+      "stage": "pass:rpg_urgent_enemy_reward_and_persistence",
+      "name": "rpg_urgent_enemy_reward_and_persistence",
+      "ms": 866,
+      "detail": {
+        "eligibleEnemies": 1,
+        "bossHP": 140,
+        "winXP": 50,
+        "duplicateAwardPrevented": true,
+        "rewardUsesIngredient": true,
+        "stockUnchanged": true
+      }
+    },
+    {
+      "stage": "start:close_game_and_reopen"
+    },
+    {
+      "stage": "pass:close_game_and_reopen",
+      "name": "close_game_and_reopen",
+      "ms": 293,
+      "detail": {
+        "animationDisposes": true,
+        "newSession": true,
+        "rpgProgressRetained": true,
+        "coreRecordsUnchanged": true
+      }
+    }
+  ]
+}

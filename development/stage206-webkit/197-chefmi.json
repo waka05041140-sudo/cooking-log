@@ -1,0 +1,158 @@
+{
+  "stage": 197,
+  "status": "passed",
+  "done": [
+    {
+      "name": "scoped_context_and_private_records",
+      "ms": 2277,
+      "detail": {
+        "boundedCandidates": 80,
+        "financeProtected": true,
+        "personProtected": true,
+        "privateRecipeExcluded": true,
+        "unknownNotZero": true,
+        "expiredAndZeroExcluded": true,
+        "readOnly": true,
+        "greetingNoRecordScope": true
+      }
+    },
+    {
+      "name": "local_adapter_context_and_stale_response",
+      "ms": 215,
+      "detail": {
+        "mockAdapterCalls": 2,
+        "scopedPayload": true,
+        "unrelatedNoRecordScope": true,
+        "staleProtectedResponseRejected": true,
+        "cancelPropagates": true,
+        "realModelTested": false
+      }
+    },
+    {
+      "name": "recipe_proposal_validation_and_unsaved_form",
+      "ms": 284,
+      "detail": {
+        "validProposal": true,
+        "invalidServingsRejected": true,
+        "invalidAmountRejected": true,
+        "invalidUnitRejected": true,
+        "excludedFoodRejected": true,
+        "unexpectedFieldRejected": true,
+        "unsavedDraft": true
+      }
+    },
+    {
+      "name": "explicit_shopping_and_plan_confirmation",
+      "ms": 2972,
+      "detail": {
+        "shoppingCancelled": true,
+        "confirmedShoppingQuantity": 6,
+        "duplicateRejected": true,
+        "confirmedPlanServings": 4,
+        "scaledGrams": 400,
+        "coreUnchanged": true
+      }
+    },
+    {
+      "name": "record_reply_history_without_live_stock",
+      "ms": 560,
+      "detail": {
+        "liveRecordDisplayed": true,
+        "genericHistoryOnly": true,
+        "privateDataAbsent": true,
+        "reopenNoStaleStock": true,
+        "coreUnchanged": true
+      }
+    }
+  ],
+  "errors": [],
+  "webkit_version": "27.2",
+  "webkit_page_errors": [],
+  "base_stage": 196,
+  "index_sha256": "e59c2f03d46fe21f44ccadae480476cf60dd6086165d26dc83e7e422d3418ffe",
+  "viewport": "WebKit on Linux with Playwright iPhone 13 emulation; not a physical iPhone or live AI",
+  "events": [
+    {
+      "stage": "start:scoped_context_and_private_records"
+    },
+    {
+      "stage": "pass:scoped_context_and_private_records",
+      "name": "scoped_context_and_private_records",
+      "ms": 2277,
+      "detail": {
+        "boundedCandidates": 80,
+        "financeProtected": true,
+        "personProtected": true,
+        "privateRecipeExcluded": true,
+        "unknownNotZero": true,
+        "expiredAndZeroExcluded": true,
+        "readOnly": true,
+        "greetingNoRecordScope": true
+      }
+    },
+    {
+      "stage": "start:local_adapter_context_and_stale_response"
+    },
+    {
+      "stage": "pass:local_adapter_context_and_stale_response",
+      "name": "local_adapter_context_and_stale_response",
+      "ms": 215,
+      "detail": {
+        "mockAdapterCalls": 2,
+        "scopedPayload": true,
+        "unrelatedNoRecordScope": true,
+        "staleProtectedResponseRejected": true,
+        "cancelPropagates": true,
+        "realModelTested": false
+      }
+    },
+    {
+      "stage": "start:recipe_proposal_validation_and_unsaved_form"
+    },
+    {
+      "stage": "pass:recipe_proposal_validation_and_unsaved_form",
+      "name": "recipe_proposal_validation_and_unsaved_form",
+      "ms": 284,
+      "detail": {
+        "validProposal": true,
+        "invalidServingsRejected": true,
+        "invalidAmountRejected": true,
+        "invalidUnitRejected": true,
+        "excludedFoodRejected": true,
+        "unexpectedFieldRejected": true,
+        "unsavedDraft": true
+      }
+    },
+    {
+      "stage": "start:explicit_shopping_and_plan_confirmation"
+    },
+    {
+      "stage": "pass:explicit_shopping_and_plan_confirmation",
+      "name": "explicit_shopping_and_plan_confirmation",
+      "ms": 2972,
+      "detail": {
+        "shoppingCancelled": true,
+        "confirmedShoppingQuantity": 6,
+        "duplicateRejected": true,
+        "confirmedPlanServings": 4,
+        "scaledGrams": 400,
+        "coreUnchanged": true
+      }
+    },
+    {
+      "stage": "start:record_reply_history_without_live_stock"
+    },
+    {
+      "stage": "pass:record_reply_history_without_live_stock",
+      "name": "record_reply_history_without_live_stock",
+      "ms": 560,
+      "detail": {
+        "liveRecordDisplayed": true,
+        "genericHistoryOnly": true,
+        "privateDataAbsent": true,
+        "reopenNoStaleStock": true,
+        "coreUnchanged": true
+      }
+    }
+  ]
+}

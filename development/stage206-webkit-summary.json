@@ -1,0 +1,107 @@
+{
+  "stage": 206,
+  "tested_stage": 204,
+  "index_sha256": "e59c2f03d46fe21f44ccadae480476cf60dd6086165d26dc83e7e422d3418ffe",
+  "status": "passed",
+  "browser_setup": "success",
+  "suites": 6,
+  "passed_suites": 6,
+  "completed_tests": 34,
+  "results": [
+    {
+      "suite": "187-ingredients",
+      "status": "passed",
+      "tests": [
+        "startup",
+        "my_recipes_navigation",
+        "lazy_ingredient_filter",
+        "open_catalog",
+        "equipment_filter",
+        "search_late_recipe",
+        "recipe_detail_and_servings"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 11.9
+    },
+    {
+      "suite": "188-shopping",
+      "status": "passed",
+      "tests": [
+        "startup_and_fixture",
+        "recipe_servings_and_shortage",
+        "checkout_inventory_and_purchase_record",
+        "meal_plan_scaled_and_adjusted",
+        "reserved_stock_and_shortage_picker"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 15.0
+    },
+    {
+      "suite": "191-backup",
+      "status": "passed",
+      "tests": [
+        "startup_and_isolated_photo_fixture",
+        "export_full_and_data_only_no_credentials",
+        "preview_and_cancel_import",
+        "restore_full_from_file_and_keep_existing_photos",
+        "data_only_restore_and_photo_only_restore",
+        "reject_invalid_files_and_missing_photo_cancel",
+        "undo_redo_and_concurrent_save_guard"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 14.4
+    },
+    {
+      "suite": "195-games",
+      "status": "passed",
+      "tests": [
+        "open_offline_games_and_scope",
+        "menu_slot_individual_stop_and_hold",
+        "food_slot_stock_eligibility",
+        "odd_sized_tournament_and_cancel_reset",
+        "rpg_urgent_enemy_reward_and_persistence",
+        "close_game_and_reopen"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 13.3
+    },
+    {
+      "suite": "196-report",
+      "status": "passed",
+      "tests": [
+        "fixture_and_monthly_totals",
+        "wallet_budget_known_unknown_and_visibility",
+        "nutrition_recorded_days_only",
+        "share_privacy_and_preview_image"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 6.7
+    },
+    {
+      "suite": "197-chefmi",
+      "status": "passed",
+      "tests": [
+        "scoped_context_and_private_records",
+        "local_adapter_context_and_stale_response",
+        "recipe_proposal_validation_and_unsaved_form",
+        "explicit_shopping_and_plan_confirmation",
+        "record_reply_history_without_live_stock"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 10.1
+    }
+  ],
+  "limitations": "Linux WebKit with iPhone 13 browser emulation, isolated fixtures; not real iOS hardware, real notification delivery, or live AI."
+}
