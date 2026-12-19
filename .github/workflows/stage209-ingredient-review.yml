@@ -28,7 +28,7 @@ jobs:
           const auditCode="(()=>{\n const rows=app.catalog278Entries();\n return JSON.stringify({rows,foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44()});\n})()";
           const data=JSON.parse(new Function('require','process',prefix+'\nreturn vm.runInContext('+JSON.stringify(auditCode)+',ctx);')(require,{...process,argv:['node','audit','index.html']}));
           const rows=data.rows;
-          const examples={};const groups={},ingredientKeys={},stepKeys={},quantityTypes={},timeTypes={},timeValues={},servingsValues={},timeFlags=[],costFlags=[],stepFlags=[],duplicates=[],unknownUnit=[];
+          const examples={};const groups={},ingredientKeys={},stepKeys={},quantityTypes={},timeTypes={},timeValues={},servingsValues={},timeFlags=[],costFlags=[],unspecifiedCost=[],stepFlags=[],duplicates=[],unknownUnit=[];
           const add=(o,k)=>o[k]=(o[k]||0)+1;
           const plain=x=>x==null?'':String(x).trim();
           const norm=x=>plain(x).normalize('NFKC').replace(/\s+/g,'');
@@ -38,8 +38,8 @@ jobs:
           for(const r of rows){
            if(reviewIds.has(r.id))examples[r.id]=r;
            add(timeTypes,typeof r.time);add(timeValues,plain(r.time));add(servingsValues,plain(r.servings));
-           const numeric=Number(r.time);if(!Number.isFinite(numeric)||numeric<=0||numeric>1440)timeFlags.push({id:r.id,title:r.title,time:r.time});
-           const cost=Number(r.estimatedCost);if(!Number.isFinite(cost)||cost<0)costFlags.push({id:r.id,title:r.title,cost:r.estimatedCost});
+           const match=plain(r.time).normalize('NFKC').match(/^(\d+)(?:[〜～~\-](\d+))?分$/);if(!match||Number(match[1])<=0||Number(match[2]||match[1])<Number(match[1])||Number(match[2]||match[1])>1440)timeFlags.push({id:r.id,title:r.title,time:r.time});
+           const cost=Number(r.estimatedCost);if(plain(r.estimatedCost)==='')unspecifiedCost.push(r.id);else if(!Number.isFinite(cost)||cost<0)costFlags.push({id:r.id,title:r.title,cost:r.estimatedCost});
            const byName=new Map();
            for(const i of r.ingredients){
             for(const key of Object.keys(i))add(ingredientKeys,key);
@@ -54,7 +54,7 @@ jobs:
             for(const [key,value] of Object.entries(x||{}))if(/timer|minutes|seconds/i.test(key)&&typeof value==='number'&&(!Number.isFinite(value)||value<0))stepFlags.push({id:r.id,title:r.title,index:i+1,key,value});
            }
           }
-          const summary={stage:209,tested_stage:204,recipes:rows.length,ingredientKeys,stepKeys,groups,quantityTypes,timeTypes,timeValues,servingsValues,duplicateIngredientRecipes:new Set(duplicates.map(x=>x.id)).size,duplicateIngredientGroups:duplicates.length,timeFlagCount:timeFlags.length,costFlagCount:costFlags.length,stepFlagCount:stepFlags.length,unknownUnitCount:unknownUnit.length};
+          const summary={stage:209,tested_stage:204,recipes:rows.length,ingredientKeys,stepKeys,groups,quantityTypes,timeTypes,timeValues,servingsValues,duplicateIngredientRecipes:new Set(duplicates.map(x=>x.id)).size,duplicateIngredientGroups:duplicates.length,timeFlagCount:timeFlags.length,costFlagCount:costFlags.length,unspecifiedCostCount:unspecifiedCost.length,stepFlagCount:stepFlags.length,unknownUnitCount:unknownUnit.length};
           const report={summary,previousSix:examples,timeFlags,costFlags,stepFlags,unknownUnit,duplicates};
           fs.writeFileSync('development/stage209-recipe-metadata-summary.json',JSON.stringify(summary,null,2)+'\n');
           fs.writeFileSync('development/stage209-ingredient-group-review.json',JSON.stringify(report,null,2)+'\n');
