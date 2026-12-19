@@ -1,0 +1,292 @@
+name: Stage 202 local Chefmi response diagnostics
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage202-chefmi-probe.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preserve Stage 201 and verify fixed prompts and cancellation
+        run: |
+          set -e
+          cp index.html /tmp/stage201-base.html
+          echo '30026d981e71267f4e40c01ba0789eb8b75b192aaaad8c5da886d73aa824a562  index.html' | sha256sum -c -
+          cat >/tmp/stage202-ui.js <<'UI202'
+          /* Stage 202: optional, private, end-to-end response probe for the currently attached local AI. */
+          (()=>{
+           'use strict';
+           const samples=Object.freeze([
+             {name:'日本語の挨拶',prompt:'日本語で「こんにちは」と短く返事してください。'},
+             {name:'料理の質問',prompt:'卵を使った家庭料理の名前を1つだけ、短い日本語で答えてください。'}
+           ]);
+           let job=null;
+           const root=()=>document.getElementById('ai202-probe');
+           const safe=owner=>!owner.isSecurityLocked()&&!owner.shoppingMode&&!owner._cookingState;
+           const attached=owner=>!!owner.chef114LocalStatus?.().attached;
+           const get=(r,id)=>r?.querySelector('[data-ai202-'+id+']');
+           function paint(owner){
+             const r=root();if(!r)return;
+             const local=attached(owner),running=!!job;
+             get(r,'run').disabled=!safe(owner)||!local||running;
+             get(r,'cancel').hidden=!running;
+             get(r,'connection').textContent=local?'端末内AIアダプター接続済み（実際の応答は下で確認）':'未接続。先に上の手順で端末内AIを有効にしてください。';
+           }
+           function cancel(owner){
+             if(!job)return;
+             job.ctl.abort();
+             if(root()===job.root&&safe(owner))get(job.root,'status').textContent='応答テストを中止しました。';
+           }
+           app.cancelAI202=function(){cancel(this);};
+           app.runAI202=async function(){
+             const r=root();if(!r||job||!safe(this)||!attached(this))return;
+             const ctl=new AbortController(),j={ctl,root:r};job=j;paint(this);
+             const status=get(r,'status'),list=get(r,'results');list.replaceChildren();
+             const active=()=>job===j&&!ctl.signal.aborted&&root()===r&&r.isConnected&&safe(this)&&attached(this);
+             let complete=0;
+             try{
+               for(const sample of samples){
+                 if(!active())return;
+                 const row=document.createElement('div'),label=document.createElement('p'),answer=document.createElement('p');
+                 row.className='rounded-lg border bg-white p-2 space-y-1';label.className='font-bold text-xs';label.textContent=sample.name;
+                 answer.className='text-sm break-words whitespace-pre-wrap';answer.textContent='応答を待っています…';
+                 row.append(label,answer);list.append(row);status.textContent=(complete+1)+' / '+samples.length+' 件を確認中…';
+                 const t=performance.now();
+                 try{
+                   // Deliberately use the low-level local adapter, not chat/history/record-context paths.
+                   const result=await this.chef114RunLocal([{role:'user',text:sample.prompt}],ctl.signal,45000);
+                   if(!active())return;
+                   if(result?.status!=='ok'||typeof result.text!=='string'||!result.text.trim())throw new Error('empty response');
+                   const seconds=((performance.now()-t)/1000).toFixed(1);
+                   label.textContent=sample.name+'：応答あり（'+seconds+'秒）';
+                   answer.textContent=result.text.slice(0,500);complete++;
+                 }catch(_){
+                   if(!active())return;
+                   label.textContent=sample.name+'：応答未取得';
+                   answer.textContent='応答を取得できませんでした。時間切れ・実行状態・モデルの状態を確認してください。';
+                   status.textContent=complete+' / '+samples.length+' 件の応答を取得。もう一度テストできます。';
+                   return;
+                 }
+               }
+               if(active())status.textContent='2 / 2 件の応答を取得しました。回答の内容を確認してください。';
+             }finally{if(job===j)job=null;paint(this);}
+           };
+           const reg=app.chef114RegisterLocal;
+           app.chef114RegisterLocal=function(...args){cancel(this);const result=reg.apply(this,args);paint(this);return result;};
+           const open=app.openGenericModal,close=app.closeGenericModal;
+           app.openGenericModal=function(...args){cancel(this);return open.apply(this,args);};
+           app.closeGenericModal=function(...args){cancel(this);return close.apply(this,args);};
+           document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel(app);});
+           const refresh=app.refreshAI149;
+           app.refreshAI149=async function(...args){try{return await refresh.apply(this,args);}finally{paint(this);}};
+           const modelPanel=app.openAI149;
+           app.openAI149=function(...args){
+             const value=modelPanel.apply(this,args),host=document.getElementById('ai149-root');
+             if(!host||!safe(this)||root())return value;
+             const box=document.createElement('section');box.id='ai202-probe';box.className='border rounded-xl p-3 space-y-2 bg-white';
+             box.innerHTML='<h3 class="font-bold">4. AIの応答を確認</h3><p data-ai202-connection class="text-xs text-slate-600"></p><p class="text-xs">固定した挨拶と料理の質問を2つ試します。個人記録・会話履歴・記憶は参照せず、回答を保存しません。</p><button data-ai202-run type="button" class="w-full border rounded-xl p-2 disabled:opacity-50" onclick="app.runAI202()">応答テストを開始</button><button data-ai202-cancel type="button" class="w-full border rounded-xl p-2" hidden onclick="app.cancelAI202()">中止</button><p data-ai202-status role="status" aria-live="polite" class="text-xs">未実行</p><div data-ai202-results class="space-y-2"></div><p class="text-xs text-slate-500">応答の取得を確認する試験です。回答の正確さ・iPhoneでの安定動作・オフラインでの動作を保証するものではありません。</p>';
+             host.append(box);paint(this);return value;
+           };
+          })();
+          UI202
+          cat >/tmp/stage202-patch.py <<'PATCH202'
+          from pathlib import Path
+          import hashlib,sys
+          p=Path('index.html');s=p.read_text(encoding='utf-8')
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='30026d981e71267f4e40c01ba0789eb8b75b192aaaad8c5da886d73aa824a562'
+          assert s.count('第201段階 / V38')==1 and s.count('</body>')==1
+          assert 'id="stage202-ai-probe"' not in s
+          s=s.replace('第201段階 / V38','第202段階 / V38',1)
+          s=s.replace('</body>','<script id="stage202-ai-probe">\n'+Path('/tmp/stage202-ui.js').read_text()+'\n</script>\n</body>',1)
+          p.write_bytes(s.encode('utf-8'));print(hashlib.sha256(p.read_bytes()).hexdigest())
+          PATCH202
+          cat >/tmp/stage202-data.cjs <<'DATA202'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').slice(-5).join('\n'));process.exit(1)}
+          }
+          const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const result=vm.runInContext(`(()=>{
+          const rows=app.catalog278Entries();
+          const before=JSON.stringify(rows);
+          if(rows.length!==1254||new Set(rows.map(r=>r.id)).size!==1254)throw Error('catalog count');
+          rows[0].title='test';if(rows[0].ingredients?.[0])rows[0].ingredients[0].name='test';
+          if(JSON.stringify(app.catalog278Entries())!==before)throw Error('catalog copy independence');
+          return {recipes:app.catalog278Entries(),foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44(),settings:app.data.settings};
+          })()`,ctx);
+          for(const [key,value] of Object.entries(result))console.log('HASH',key,hash(value),Array.isArray(value)?value.length:'');
+          const aliasTest=vm.runInContext(`(()=>{
+          const saved=app.data.settings;
+          app.data.settings={...saved,ingredientAliases:[['特別な食材','別名食材']],foodFacts:[{name:'特別な食材',marker:'manual'}]};
+          const rows=[{name:'別名食材',marker:'skip'},{name:'試験用材料',marker:'first'},{name:'試験用材料',marker:'duplicate'},{name:'豆腐',marker:'existing'}],added=[];
+          if(app.stage184AddFoodFacts)app.stage184AddFoodFacts(rows,added);
+          else for(const f of rows){if(!app.foodFacts(f.name).name){app.builtinFoodFacts.push(f);added.push(f.name);}}
+          if(app.foodFacts('別名食材').marker!=='manual'||app.foodFacts('試験用材料').marker!=='first'||added.length!==1||added[0]!=='試験用材料')throw Error('food lookup precedence');
+          return {added,alias:app.foodFacts('別名食材'),newFact:app.foodFacts('試験用材料'),existing:app.foodFacts('豆腐')};
+          })()`,ctx);
+          console.log('HASH aliasTest',hash(aliasTest));const artRows=vm.runInContext(`app.catalog278Entries().map(r=>({id:r.id,title:r.title,candidates:app.dishAudit270(r.title).map(x=>x.key)}))`,ctx);
+          console.log('HASH artworkAudit',hash(artRows));
+          console.log('ARTWORK',JSON.stringify({recipes:artRows.length,linked:artRows.filter(x=>x.candidates.length).length,missing:artRows.filter(x=>!x.candidates.length).length,used:new Set(artRows.flatMap(x=>x.candidates)).size,paths:vm.runInContext('app.offline199Paths().length',ctx)}));
+          if(process.argv[2].includes('test201')||process.argv[3]==='stage201'){
+           const rows=vm.runInContext('app.art201Rows()',ctx);
+           const missing=rows.filter(x=>!x.candidates.length),first=missing.filter(x=>x.firstBatch),priority=missing.filter(x=>x.priority);
+           if(rows.length!==1254||missing.length!==399||first.length!==16||priority.length!==65)throw Error('incorrect audit counts');
+           console.log('AUDIT201',JSON.stringify({rows:rows.length,missing:missing.length,priority:priority.length,firstBatch:first.length,uniqueTitles:new Set(rows.map(x=>x.title)).size}));
+           console.log('AUDIT201 CSV',vm.runInContext('app.art201Csv(app.art201Rows().filter(r=>r.firstBatch)).trimEnd().split("\\r\\n").length',ctx));
+          }
+          DATA202
+          cat >/tmp/stage202-browser.py <<'BROWSER202'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected=sys.argv[1]
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          
+          <script id="stage202-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>{if(e.message)errors.push(String(e.message).slice(0,200));});
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async(stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,d,ms=20000)=>{const t=performance.now();while(performance.now()-t<ms){if(fn())return;await sleep(40);}throw Error('timeout '+d);};
+           const assert=(v,d)=>{if(!v)throw Error(d);};const eq=(a,b,d)=>assert(a===b,d+': '+JSON.stringify({a,b}));
+           const record=async(name,fn)=>{await post('start:'+name);const t=performance.now(),detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           const root=()=>document.getElementById('ai202-probe'),get=k=>root()?.querySelector('[data-ai202-'+k+']');
+           const attach=generate=>app.chef114RegisterLocal({version:1,execution:'on-device',generate});
+           const snapshot=()=>JSON.stringify({inventory:app.data.inventory,recipes:app.data.recipes,logs:app.data.calendarLogs,shopping:app.data.shoppingList,purchases:app.purchaseRecords(),history:app.getChefHistory112(),memory:app.getChefMemory110()});
+           try{
+             await wait(()=>typeof app!=='undefined'&&app._storageReady===true,'app ready',30000);
+             let before,calls=[],deferred,secret='STAGE202-PRIVATE-FIXTURE';
+             await record('unconnected_status_and_no_automatic_inference',async()=>{
+               app.chef114RegisterLocal(null);app.data.inventory.push({id:'stage202-private',name:secret,amount:5,unit:'個',expiry:app.localDay()});
+               before=snapshot();app.openAI149();await wait(()=>root()&&get('run'),'model panel');
+               eq(get('run').disabled,true,'disabled without adapter');assert(get('connection').textContent.includes('未接続'),'unconnected status');
+               await app.runAI202();eq(get('status').textContent,'未実行','no false inference');eq(snapshot(),before,'unchanged');
+               assert(app.renderSettingsTab().includes('第202段階'),'stage label');
+               return {unconnectedDisabled:true,noAutomaticInference:true,recordsUnchanged:true};
+             });
+             await record('two_fixed_local_requests_no_private_context_or_history',async()=>{
+               attach(async(p,{signal})=>{calls.push(JSON.parse(JSON.stringify(p)));assert(!signal.aborted,'active signal');return calls.length===1?'こんにちは！':'卵焼き <img src=x onerror=alert(1)>';});
+               await wait(()=>!get('run').disabled,'active adapter enabled');get('run').click();
+               await wait(()=>get('status').textContent.includes('2 / 2 件の応答を取得'),'two results');
+               eq(calls.length,2,'two generations');assert(calls.every(p=>p.messages.length===1&&p.messages[0].role==='user'&&!Object.hasOwn(p,'context')),'no context and single prompt');
+               assert(!JSON.stringify(calls).includes(secret),'private stock not sent');assert(calls[0].messages[0].content.includes('こんにちは')&&calls[1].messages[0].content.includes('卵'),'fixed prompts');
+               assert(get('results').textContent.includes('こんにちは！')&&get('results').textContent.includes('卵焼き'),'answers visible');
+               assert(!get('results').querySelector('img'),'response as literal text');eq(snapshot(),before,'no records or history changes');
+               return {fixedRequests:2,privateContextExcluded:true,responseRenderedAsText:true,recordsUnchanged:true,realModelTested:false};
+             });
+             await record('failure_does_not_claim_success_and_can_retry',async()=>{
+               let n=0;attach(async()=>{if(++n===1)return 'こんにちは';throw Error('simulated local failure');});
+               get('run').click();await wait(()=>get('status').textContent.includes('1 / 2 件の応答を取得')&&!get('run').disabled,'partial failure');
+               assert(get('results').textContent.includes('応答未取得'),'failure shown');assert(!get('status').textContent.includes('2 / 2 件'),'not all passed');
+               attach(async()=> 'こんにちは');get('run').click();await wait(()=>get('status').textContent.includes('2 / 2 件の応答を取得'),'retry');
+               eq(snapshot(),before,'unchanged');return {partialFailureShown:true,retry:true,unchanged:true};
+             });
+             await record('stop_and_ignore_late_response',async()=>{
+               deferred=null;attach((p,{signal})=>new Promise(resolve=>{deferred={signal,resolve};}));get('run').click();
+               await wait(()=>deferred&&!get('cancel').hidden,'cancel ready');get('cancel').click();
+               await wait(()=>deferred.signal.aborted&&!get('run').disabled,'canceled and ready');deferred.resolve('LATE_PRIVATE_RESULT');await sleep(100);
+               assert(get('status').textContent.includes('中止'),'cancel status');assert(!get('results').textContent.includes('LATE_PRIVATE_RESULT'),'late result ignored');
+               eq(snapshot(),before,'unchanged');return {abortPropagated:true,lateResponseIgnored:true,unchanged:true};
+             });
+             await record('modal_close_and_disconnection_cancel',async()=>{
+               deferred=null;attach((p,{signal})=>new Promise(resolve=>{deferred={signal,resolve};}));get('run').click();
+               await wait(()=>deferred,'pending before close');app.closeGenericModal();await wait(()=>!root()&&deferred.signal.aborted,'closed and canceled');deferred.resolve('STALE_RESULT');await sleep(100);
+               app.openAI149();await wait(()=>root()&&!get('run').disabled,'reopened');assert(!get('results').textContent.includes('STALE_RESULT'),'no previous result');
+               app.chef114RegisterLocal(null);await wait(()=>get('run').disabled,'detached disabled');assert(get('connection').textContent.includes('未接続'),'detach status');
+               app.closeGenericModal();eq(snapshot(),before,'records unchanged');
+               return {closeCanceled:true,reopenNoStaleResult:true,disconnectedDisabled:true,recordsUnchanged:true};
+             });
+             await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage202.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage202-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage202.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=202;out['base_stage']=201;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local mock adapter; not physical iPhone or actual Qwen inference'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage202-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          BROWSER202
+          node --check /tmp/stage202-ui.js
+          candidate_sha=$(python3 /tmp/stage202-patch.py)
+          echo "$candidate_sha  index.html" | sha256sum -c -
+          node /tmp/stage202-data.cjs /tmp/stage201-base.html stage201 >/tmp/stage202-before.log
+          node /tmp/stage202-data.cjs index.html stage201 >/tmp/stage202-after.log
+          diff -u <(grep '^HASH ' /tmp/stage202-before.log) <(grep '^HASH ' /tmp/stage202-after.log)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python3 /tmp/stage202-browser.py "$candidate_sha"
+          if python3 -c 'import json,sys;r=json.load(open("development/stage202-final-verification.json"));sys.exit(0 if r["status"]=="passed" and not r["errors"] else 1)'; then
+            git add index.html development/stage202-final-verification.json
+            git commit -m "Stage 202: isolated local AI response probe and cancellation"
+            git push origin HEAD:main
+          else
+            git restore index.html
+            git add development/stage202-final-verification.json
+            git commit -m "Stage 202: record verification failure; retain stage 201"
+            git push origin HEAD:main
+            exit 1
+          fi
