@@ -1,10 +1,10 @@
 {
   "stage": 202,
-  "status": "failed",
+  "status": "passed",
   "done": [
     {
       "name": "unconnected_status_and_no_automatic_inference",
-      "ms": 36,
+      "ms": 62,
       "detail": {
         "unconnectedDisabled": true,
         "noAutomaticInference": true,
@@ -39,14 +39,22 @@
         "lateResponseIgnored": true,
         "unchanged": true
       }
+    },
+    {
+      "name": "modal_close_and_disconnection_cancel",
+      "ms": 142,
+      "detail": {
+        "closeCanceled": true,
+        "reopenNoStaleResult": true,
+        "disconnectedDisabled": true,
+        "recordsUnchanged": true
+      }
     }
   ],
   "errors": [],
-  "error": "Error: timeout closed and canceled",
-  "stack": "Error: timeout closed and canceled\n    at wait (http://127.0.0.1:38093/__stage202.html:21962:130)\n    at async http://127.0.0.1:38093/__stage202.html:22005:78\n    at async record (http://127.0.0.1:38093/__stage202.html:21964:91)\n    at async http://127.0.0.1:38093/__stage202.html:22003:4",
-  "chrome_log_tail": "top.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2179:1219/040707.358752:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2155:2155:1219/040707.358788:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2179:1219/040707.359416:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2155:2155:1219/040707.360443:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2155:1219/040707.364485:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2155:1219/040707.418423:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2155:1219/040707.429865:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2179:1219/040707.431319:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2155:2155:1219/040707.443336:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2155:2155:1219/040707.452421:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2179:1219/040707.453191:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2155:2155:1219/040707.507899:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2179:1219/040707.508238:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2155:2155:1219/040707.524711:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \nCreated TensorFlow Lite XNNPACK delegate for CPU.\n",
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2199:2223:1219/040820.576123:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2199:2199:1219/040820.576188:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2199:2223:1219/040820.576332:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2199:2199:1219/040820.577819:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2199:2199:1219/040820.580475:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2199:2199:1219/040820.604385:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2199:2199:1219/040820.606353:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2199:2223:1219/040820.606674:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2199:2199:1219/040820.624042:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2199:2199:1219/040820.624091:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2199:2223:1219/040820.624107:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2199:2199:1219/040820.664857:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2199:2223:1219/040820.664941:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2199:2199:1219/040820.686166:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
   "base_stage": 201,
-  "index_sha256": "3fef8dc297246f5a50605794d801b0c6c79ce12b76566041129b5b43fa58b2c6",
+  "index_sha256": "02c29207395cb331c38193e0b83fb45baac383cbfdbfb4ee0d5162907cb87414",
   "viewport": "390x844 headless Chrome fresh profile, local mock adapter; not physical iPhone or actual Qwen inference",
   "events": [
     {
@@ -55,7 +63,7 @@
     {
       "stage": "pass:unconnected_status_and_no_automatic_inference",
       "name": "unconnected_status_and_no_automatic_inference",
-      "ms": 36,
+      "ms": 62,
       "detail": {
         "unconnectedDisabled": true,
         "noAutomaticInference": true,
@@ -105,6 +113,17 @@
     },
     {
       "stage": "start:modal_close_and_disconnection_cancel"
+    },
+    {
+      "stage": "pass:modal_close_and_disconnection_cancel",
+      "name": "modal_close_and_disconnection_cancel",
+      "ms": 142,
+      "detail": {
+        "closeCanceled": true,
+        "reopenNoStaleResult": true,
+        "disconnectedDisabled": true,
+        "recordsUnchanged": true
+      }
     }
   ]
 }
