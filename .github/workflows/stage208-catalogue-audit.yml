@@ -1,0 +1,95 @@
+name: Stage 208 built-in recipe data audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage208-catalogue-audit.yml']
+permissions:
+  contents: write
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit built-in recipes without changing app data
+        run: |
+          set -e
+          echo 'e59c2f03d46fe21f44ccadae480476cf60dd6086165d26dc83e7e422d3418ffe  index.html' | sha256sum -c -
+          cat >/tmp/stage208-audit.cjs <<'AUDIT208'
+          const fs=require('fs'),vm=require('vm'),crypto=require('crypto'),path=require('path');
+          const source=fs.readFileSync('index.html','utf8');
+          const original=fs.readFileSync('.github/workflows/stage204-cooking-notifications.yml','utf8');
+          const harness=original.match(/cat >\/tmp\/stage204-data\.cjs <<'DATA204'\n([\s\S]*?)\n {10}DATA204/);
+          if(!harness)throw Error('verified harness not found');
+          const code=harness[1].split('\n').map(line=>line.slice(10)).join('\n');
+          const prefix=code.slice(0,code.indexOf('const hash=x=>'));
+          if(!prefix||!prefix.includes('const ctx=vm.createContext'))throw Error('verified harness prefix not found');
+          const auditCode="(()=>{\n const rows=app.catalog278Entries();\n return JSON.stringify({rows,foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44()});\n})()";
+          const data=JSON.parse(new Function('require','process',prefix+'\nreturn vm.runInContext('+JSON.stringify(auditCode)+',ctx);')(require,{...process,argv:['node','audit','index.html']}));
+          const rows=data.rows;
+          const issues=[], counts={},categories={},fields={},units={},titles=new Map(),ids=new Map();
+          const plain=x=>x==null?'':String(x).trim();
+          const norm=x=>plain(x).normalize('NFKC').replace(/\s+/g,'').replace(/[。、，．！!？?・「」『』（）()★☆]/g,'');
+          const issue=(r,kind,detail,severity='review')=>{issues.push({id:r.id,title:r.title,kind,severity,detail});counts[kind]=(counts[kind]||0)+1};
+          const addCount=(obj,k)=>{obj[k]=(obj[k]||0)+1};
+          const textOf=x=>typeof x==='string'?x:x?.text??x?.description??x?.body??'';
+          const empty=x=>!plain(x);
+          const placeholder=/(?:\b(?:TODO|TBD|undefined|NaN)\b|未入力|仮レシピ|要編集|ここに入力)/i;
+          for(const r of rows){
+           for(const key of Object.keys(r))addCount(fields,key);
+           const title=plain(r.title), id=plain(r.id);
+           if(!title)issue(r,'missing_title','料理名が空','structural');
+           if(!id)issue(r,'missing_id','レシピIDが空','structural');
+           if(ids.has(id))issue(r,'duplicate_id',{other:ids.get(id)},'structural');else ids.set(id,title);
+           const t=norm(title);if(titles.has(t))issue(r,'normalized_title_collision',{otherId:titles.get(t).id,otherTitle:titles.get(t).title});else titles.set(t,{id,title});
+           const cat=plain(r.dishCategory??r.category??'');addCount(categories,cat||'(空)');
+           if(!cat)issue(r,'missing_category','カテゴリが空','structural');
+           const sv=Number(r.servings);if(!Number.isFinite(sv)||sv<=0)issue(r,'invalid_servings',{servings:r.servings},'structural');
+           if(!Array.isArray(r.ingredients)||!r.ingredients.length){issue(r,'missing_ingredients','材料がない','structural');}
+           else{
+            const ing=new Map();
+            for(let i=0;i<r.ingredients.length;i++){
+             const x=r.ingredients[i], n=plain(x?.name), a=plain(x?.amount), u=plain(x?.unit);
+             addCount(units,u||'(単位なし)');
+             if(!n)issue(r,'blank_ingredient',{index:i+1,ingredient:x},'structural');
+             if(n&&placeholder.test(n))issue(r,'placeholder_ingredient',{index:i+1,name:n});
+             if(!a&&!u)issue(r,'missing_quantity_and_unit',{index:i+1,name:n});
+             if(a&&/^[+-]?\d+(?:\.\d+)?$/.test(a)&&Number(a)<=0)issue(r,'nonpositive_quantity',{index:i+1,name:n,amount:a,unit:u});
+             if(placeholder.test(a)||placeholder.test(u))issue(r,'placeholder_quantity',{index:i+1,name:n,amount:a,unit:u});
+             const key=norm(n)+'|'+norm(a)+'|'+norm(u);if(n&&ing.has(key))issue(r,'same_ingredient_quantity_twice',{first:ing.get(key),second:i+1,name:n,amount:a,unit:u});else ing.set(key,i+1);
+            }
+           }
+           if(!Array.isArray(r.steps)||!r.steps.length){issue(r,'missing_steps','手順がない','structural');}
+           else{
+            const steps=new Map();
+            for(let i=0;i<r.steps.length;i++){
+             const step=r.steps[i],txt=plain(textOf(step)),key=norm(txt);
+             if(!txt)issue(r,'blank_step',{index:i+1,step},'structural');
+             if(placeholder.test(txt))issue(r,'placeholder_step',{index:i+1,text:txt});
+             if(key&&steps.has(key))issue(r,'exact_duplicate_step',{first:steps.get(key),second:i+1,text:txt});
+             else steps.set(key,i+1);
+             const sentences=txt.split(/[。！？\n]/).map(norm).filter(x=>x.length>=8);
+             if(new Set(sentences).size!==sentences.length)issue(r,'exact_repeated_sentence',{index:i+1,text:txt});
+             const tips=[step?.tip,step?.tips,step?.point,step?.note,step?.memo].flat().filter(x=>typeof x==='string');
+             for(const tip of tips){const n=norm(tip);if(n.length>=12&&key.includes(n))issue(r,'step_tip_wholly_repeated',{index:i+1,tip,text:txt})}
+            }
+            const globalTips=[r.tip,r.tips,r.point,r.notes,r.memo].flat().filter(x=>typeof x==='string');
+            for(const tip of globalTips){const n=norm(tip);if(n.length>=12&&[...steps.keys()].some(s=>s.includes(n)))issue(r,'global_tip_wholly_repeated',{tip});}
+           }
+           if(placeholder.test(title))issue(r,'placeholder_title',title);
+          }
+          const severity={structural:issues.filter(x=>x.severity==='structural').length,review:issues.filter(x=>x.severity==='review').length};
+          const report={stage:208,tested_stage:204,index_sha256:crypto.createHash('sha256').update(source).digest('hex'),recipes:rows.length,unique_ids:ids.size,unique_normalized_titles:titles.size,food_facts:Array.isArray(data.foodFacts)?data.foodFacts.length:null,nutrition_facts:Array.isArray(data.nutritionFacts)?data.nutritionFacts.length:null,fields,categories,units,issue_counts:counts,affected_recipes:new Set(issues.map(x=>x.id)).size,severity,notes:['Built-in data only; no live user records.','Review flags are candidates, not confirmed mistakes.','No recipe or safety instruction changed; do not assume same repeated quantities are mistakes.']};
+          fs.writeFileSync('development/stage208-catalogue-summary.json',JSON.stringify(report,null,2)+'\n');
+          fs.writeFileSync('development/stage208-catalogue-review.json',JSON.stringify(issues,null,2)+'\n');
+          console.log('CATALOGUE SUMMARY',JSON.stringify(report));
+          if(rows.length!==1254||ids.size!==1254)process.exitCode=1;
+          AUDIT208
+          node /tmp/stage208-audit.cjs
+          git diff --exit-code -- index.html ouchi-offline-sw.js
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add development/stage208-catalogue-summary.json development/stage208-catalogue-review.json
+          git commit -m "Stage 208: audit built-in recipe structures and review candidates"
+          git push origin HEAD:main
