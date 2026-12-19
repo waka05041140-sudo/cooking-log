@@ -79,8 +79,8 @@ jobs:
            const reg=app.chef114RegisterLocal;
            app.chef114RegisterLocal=function(...args){cancel(this);const result=reg.apply(this,args);paint(this);return result;};
            const open=app.openGenericModal,close=app.closeGenericModal;
-           app.openGenericModal=function(...args){cancel(this);return open.apply(this,args);};
-           app.closeGenericModal=function(...args){cancel(this);return close.apply(this,args);};
+           app.openGenericModal=function(...args){cancel(this);root()?.remove();return open.apply(this,args);};
+           app.closeGenericModal=function(...args){cancel(this);root()?.remove();return close.apply(this,args);};
            document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel(app);});
            const refresh=app.refreshAI149;
            app.refreshAI149=async function(...args){try{return await refresh.apply(this,args);}finally{paint(this);}};
