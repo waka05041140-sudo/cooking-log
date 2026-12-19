@@ -1,0 +1,160 @@
+name: Stage 197 Chefmi adapter protection and proposals
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage197-chefmi-protection.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Chefmi with disposable local adapter and confirmation UI
+        run: |
+          set -e
+          cat >/tmp/stage197-browser.py <<'PYTHON'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected='dad5eef5bff8e84724a7e3fac1839f73889bca4d5cc3ae2e179292499d9269ed'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage197-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async (stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=12000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const visible=el=>!!(el&&el.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+           const textButton=(text,root=document)=>[...root.querySelectorAll('button')].find(b=>visible(b)&&b.textContent.trim()===text);
+           const record=async (name,fn)=>{await post('start:'+name);const t=performance.now();const detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           try{
+            let today,recipe,publicSnapshot,privateName,adapterCalls=[],deferred,context;
+            const clone=x=>JSON.parse(JSON.stringify(x));
+            const equal=(a,b,desc)=>assert(a===b,desc+': '+JSON.stringify({a,b}));
+            const core=()=>JSON.stringify({inventory:app.data.inventory,logs:app.data.calendarLogs,recipes:app.data.recipes,purchases:app.purchaseRecords()});
+            const root=()=>app._chef104?.root;
+            const send=async text=>{const r=root();assert(r?.isConnected,'chat open');const i=r.querySelector('#chef104-input');i.value=text;i.dispatchEvent(new Event('input',{bubbles:true}));r.querySelector('#chef104-send').click();await wait(()=>app._chef104&&!app._chef104.busy,'chat returned');};
+            const choose=(t)=>{const b=textButton(t,root());assert(b&&!b.disabled,'choice '+t);b.click();};
+            const rejected=async(fn,desc)=>{let error;try{await fn();}catch(e){error=e;}assert(error,desc);return String(error.message||error);};
+            const attach=generate=>app.chef114RegisterLocal({version:1,execution:'on-device',generate});
+            await record('scoped_context_and_private_records',async()=>{
+              await wait(()=>typeof app!=='undefined'&&app._storageReady===true&&document.querySelector('#main-container')?.textContent.includes('レシピを追加'),'initial screen',30000);
+              equal(app.catalog278Entries().length,1254,'catalog');today=app.localDay();const base=app.catalog278Entries()[0];
+              recipe={...base,id:'stage197-public',title:'検証豆腐料理',servings:2,dishCategory:'主菜',ingredients:[{name:'豆腐',amount:'200',unit:'g'}],steps:[{text:'豆腐を焼く。'}],tags:{},mainImageId:null};privateName='非公開の検証記念料理';
+              const secret={...base,id:'stage197-private',title:privateName,tags:{anniversary:true}};
+              app.data.recipes=[recipe,secret];app.data.inventory=[{id:'stage197-tofu',name:'豆腐',amount:300,unit:'g',expiry:today},{id:'stage197-expired',name:'期限切れ検証食材',amount:100,unit:'g',expiry:'2000-01-01'},{id:'stage197-zero',name:'数量ゼロ検証食材',amount:0,unit:'g'},{id:'stage197-unknown',name:'白菜',amount:'不明',unit:'g'}];app.data.shoppingList=[];app.data.calendarLogs=[];app.data.settings.mealPlans=[];app.data.settings.leftovers=[];app.data.settings.purchaseRecords=[];
+              app.data.settings.catalog278Preferences={foods:['トマト'],excluded:[]};app.data.settings.financePrivacy={amounts:true,lock:false,requirePin:false};app._financeReveal=true;app.data.settings.personCategories=['非公開の検証人物'];app.data.settings.personUseLock=true;app.data.settings.personPasscode='2468';app.personUnlocked=true;app.annivUnlocked=true;app.data.settings.nutritionMode='pfc';app.data.settings.chefCall109={mode:'chef',name:''};app.data.settings.chefHistory112=[];app.saveState(true);
+              const re=app.chef142Context('冷蔵庫の食材と料理、今日の献立、栄養と食費を教えて');
+              equal(re.records.expenses.blocked,true,'money protected even temporary reveal');equal(re.records.nutrition.blocked,true,'person password protected even unlock');assert(!re.permissions.writeActions.length,'no direct write');
+              assert(re.records.inventory.rows.some(x=>x.name==='豆腐'&&x.amount===300),'known stock');assert(re.records.inventory.rows.some(x=>x.name==='白菜'&&x.amount===null),'unknown stock is not zero');assert(!re.records.inventory.rows.some(x=>x.name.includes('検証食材')),'expired/zero excluded');
+              const json=JSON.stringify(re);assert(!json.includes(privateName)&&!json.includes('非公開の検証人物')&&!json.includes('2468'),'private titles, names and PIN not passed');assert(re.catalogCandidates.length<=80,'bounded catalog candidate list');assert(re.catalogCandidates.every(r=>!r.ingredients.some(n=>app.sameIngredient(n,'トマト'))),'excluded food absent from candidates');const greeting=app.chef142Context('おはよう');equal(Object.keys(greeting.records).length,0,'unrelated greeting no records');
+              publicSnapshot=core();return {boundedCandidates:re.catalogCandidates.length,financeProtected:true,personProtected:true,privateRecipeExcluded:true,unknownNotZero:true,expiredAndZeroExcluded:true,readOnly:true,greetingNoRecordScope:true};
+            });
+            await record('local_adapter_context_and_stale_response',async()=>{
+              assert(!app.chef114LocalStatus().attached,'no real model bundled');await rejected(async()=>app.chef114RegisterLocal({version:1,execution:'remote',generate(){return 'invalid';}}),'reject remote adapter');
+              const mock=async(payload,opts)=>{adapterCalls.push({payload:clone(payload),signal:opts.signal});return '検証用のローカル応答です。';};
+              assert(attach(mock),'test adapter attached');const a=await app.chef142RunChat([{role:'user',text:'冷蔵庫の食材を教えて'}],new AbortController().signal,10000);
+              equal(a.status,'ok','mock response');equal(a.recordContext,true,'record response flagged');assert(adapterCalls[0].payload.context.records.inventory,'inventory scope passed');assert(!adapterCalls[0].payload.context.records.expenses,'no irrelevant finance scope');
+              const b=await app.chef142RunChat([{role:'user',text:'こんにちは'}],new AbortController().signal,10000);equal(b.recordContext,false,'unrelated response not marked sensitive');equal(Object.keys(adapterCalls[1].payload.context.records).length,0,'greeting no record payload');
+              attach((payload,{signal})=>new Promise(resolve=>{deferred={resolve,signal,payload};}));
+              app.data.settings.financePrivacy.amounts=false;const pending=app.chef142RunChat([{role:'user',text:'食費を教えて'}],new AbortController().signal,10000).then(x=>({x}),e=>({error:String(e)}));
+              await wait(()=>deferred,'delayed test inference');assert(!deferred.payload.context.records.expenses.blocked,'initial expense accessible');
+              app.data.settings.financePrivacy.amounts=true;deferred.resolve('古い金額の応答');const r=await pending;assert(r.error&&r.error.includes('変更'),'old response invalidated when privacy changes');
+              deferred=null;const ctl=new AbortController();const canceled=app.chef142RunChat([{role:'user',text:'こんにちは'}],ctl.signal,10000).then(x=>({x}),e=>({error:String(e)}));await wait(()=>deferred,'pending cancellation');ctl.abort();const c=await canceled;assert(c.error&&deferred.signal.aborted,'abort propagates');
+              equal(core(),publicSnapshot,'adapter has not changed records');return {mockAdapterCalls:2,scopedPayload:true,unrelatedNoRecordScope:true,staleProtectedResponseRejected:true,cancelPropagates:true,realModelTested:false};
+            });
+            await record('recipe_proposal_validation_and_unsaved_form',async()=>{
+              const d={title:'検証新規豆腐料理',servings:2,dishCategory:'主菜',time:'10分',scenes:['いつでも'],seasons:['通年'],ingredients:[{name:'豆腐',amount:'200',unit:'g'}],steps:[{text:'豆腐を切って焼く。'}]};
+              const parse=x=>app.game258ParseRecipe('CHEF_RECIPE:'+JSON.stringify(x));const valid=parse(d);assert(valid?.ok,'valid recipe parsed');
+              assert(!parse({...d,servings:0})?.ok,'invalid servings');assert(!parse({...d,ingredients:[{...d.ingredients[0],amount:'-10'}]})?.ok,'negative quantity rejected');assert(!parse({...d,ingredients:[{...d.ingredients[0],unit:'検証未登録単位'}]})?.ok,'invalid unit rejected');assert(!parse({...d,ingredients:[{name:'トマト',amount:'100',unit:'g'}]})?.ok,'excluded food rejected');assert(!parse({...d,price:100})?.ok,'unexpected field rejected');
+              app.game258TransferRecipe(valid);assert(app._draftRecipe&&app._draftRecipe.title===d.title,'draft opened');equal(app._draftRecipe.servings,2,'draft serving');equal(app._draftRecipe.ingredients[0].amount,'200','draft amount');equal(core(),publicSnapshot,'proposal has not saved recipe');
+              app.closeGenericModal();app._draftRecipe=null;
+              return {validProposal:true,invalidServingsRejected:true,invalidAmountRejected:true,invalidUnitRejected:true,excludedFoodRejected:true,unexpectedFieldRejected:true,unsavedDraft:true};
+            });
+            await record('explicit_shopping_and_plan_confirmation',async()=>{
+              app.chef114RegisterLocal(null);app.data.settings.financePrivacy={lock:false,amounts:false,requirePin:false};app.data.settings.personPasscode='';app.data.settings.personUseLock=false;app.openChef104();await wait(()=>root()?.querySelector('#chef104-send'),'chat opened');
+              await send('買い物に追加：卵 6 個');assert(root().textContent.includes('こちらの内容で追加しますか'),'confirmation');equal(app.data.shoppingList.length,0,'no write before confirmation');choose('キャンセル');equal(app.data.shoppingList.length,0,'cancel safe');
+              await send('買い物に追加：卵 6 個');choose('追加する');equal(app.data.shoppingList.length,1,'shopping written once');equal(app.data.shoppingList[0].name,'卵','shopping name');equal(Number(app.data.shoppingList[0].amount),6,'shopping quantity');
+              await send('買い物に追加：卵 6 個');equal(app.data.shoppingList.length,1,'duplicate blocked');assert(!textButton('追加する',root()),'no duplicate confirmation');
+              await send('献立に追加：今日 夜 検証豆腐料理 4人分');equal(app.getMealPlans().length,0,'no plan before confirmation');choose('追加する');equal(app.getMealPlans().length,1,'plan saved');const plan=app.getMealPlans()[0];equal(Number(plan.servings),4,'servings preserved');equal(Number(plan.adjustedIngredients[0].amount),400,'quantity scaled');
+              equal(core(),publicSnapshot,'inventory, cooking log, purchases, recipes unchanged by proposals');
+              return {shoppingCancelled:true,confirmedShoppingQuantity:6,duplicateRejected:true,confirmedPlanServings:4,scaledGrams:400,coreUnchanged:true};
+            });
+            await record('record_reply_history_without_live_stock',async()=>{
+              await send('在庫を確認');assert(root().textContent.includes('豆腐')&&root().textContent.includes('300'),'live inventory visible');const history=app.getChefHistory112();assert(history.length>0,'history saved');const answer=history.filter(r=>r.role==='assistant').at(-1)?.text||'';assert(!answer.includes('300')&&!answer.includes('豆腐')&&answer.includes('記録内容は履歴に保存しません'),'record data not persisted in reply');
+              const h=JSON.stringify(history);assert(!h.includes(privateName)&&!h.includes('2468'),'private fixture fields absent from history');
+              app.closeChef227();assert(!root(),'chat closed');app.openChef104();assert(root()?.isConnected,'chat reopened');assert(!root().textContent.includes('豆腐：300'),'old live inventory values absent after reopen');
+              app.closeChef227();equal(core(),publicSnapshot,'history does not modify core');return {liveRecordDisplayed:true,genericHistoryOnly:true,privateDataAbsent:true,reopenNoStaleStock:true,coreUnchanged:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage197.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage197-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage197.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=197;out['base_stage']=196;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage197-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          PYTHON
+          python3 /tmp/stage197-browser.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git diff --exit-code -- index.html
+          git add development/stage197-final-verification.json
+          git commit -m "Stage 197: verify Chefmi context, proposals and history"
+          git push origin HEAD:main
+          python3 -c 'import json,sys;r=json.load(open("development/stage197-final-verification.json"));sys.exit(0 if r["status"]=="passed" and not r["errors"] else 1)'
