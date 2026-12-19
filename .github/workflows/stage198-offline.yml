@@ -1,0 +1,308 @@
+name: Stage 198 offline shell and safe public artwork cache
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage198-offline.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify real offline reload and updated shell on reconnect
+        run: |
+          set -e
+          cp index.html /tmp/stage197-base.html
+          test ! -e ouchi-offline-sw.js
+          test ! -e ouchi-recipe.webmanifest
+          cat >/tmp/stage198-patch.py <<'STAGE198_EOF'
+          from pathlib import Path
+          import sys,hashlib,re
+          p=Path(sys.argv[1]);raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='dad5eef5bff8e84724a7e3fac1839f73889bca4d5cc3ae2e179292499d9269ed'
+          s=raw.decode()
+          old='  <title>おうちレシピ＆在庫管理</title>'
+          new=old+'''
+            <link rel="manifest" href="./ouchi-recipe.webmanifest" />
+            <script id="stage198-offline">
+            (()=>{if(!window.isSecureContext||!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;
+              const register=()=>{navigator.serviceWorker.register('./ouchi-offline-sw.js',{scope:'./'}).catch(()=>{});};
+              if(document.readyState==='complete')register();else window.addEventListener('load',register,{once:true});
+            })();
+            </script>'''
+          assert s.count(old)==1
+          s=s.replace(old,new)
+          # Every artwork URI, and existing code, unchanged.
+          art=lambda t:re.findall(r'data:[^;,\s]+;base64,[A-Za-z0-9+/=]+',t)
+          assert art(raw.decode())==art(s)
+          assert s.replace(new,old)==raw.decode()
+          p.write_bytes(s.encode()); print(hashlib.sha256(p.read_bytes()).hexdigest())
+          STAGE198_EOF
+          cat >ouchi-offline-sw.js <<'STAGE198_EOF'
+          /* Stage198: public app shell and previously viewed artwork only. No account or API cache. */
+          'use strict';
+          const scope=new URL(self.registration.scope);
+          const shell=new URL('index.html',scope).href;
+          const prefix='ouchi-recipe-offline:'+scope.href+':';
+          const shellCache=prefix+'shell-v1';
+          const imageCache=prefix+'art-v1';
+          const assetLimit=160;
+          const within=url=>url.origin===scope.origin&&url.pathname.startsWith(scope.pathname);
+          const shellPath=url=>within(url)&&(url.pathname===scope.pathname||url.pathname===new URL(shell).pathname);
+          const assetPath=url=>{
+           if(!within(url))return false;
+           const p=url.pathname.slice(scope.pathname.length);
+           return /^(?:ouchi-recipe-icon\.png|ouchi-recipe\.webmanifest|ouchi-sheet-\d+[a-z]?\.(?:png|jpe?g|webp)|recipe-art\/(?:approved|remake)\/[A-Za-z0-9_-]+\.(?:png|jpe?g|webp))$/i.test(p);
+          };
+          const publicResponse=(response,kind)=>{
+           if(!response?.ok||response.type==='opaque'||!response.url)return false;
+           const url=new URL(response.url),type=response.headers.get('content-type')||'';
+           return kind==='shell'?shellPath(url)&&/^text\/html(?:;|$)/i.test(type):assetPath(url)&&(/^(?:image\/|application\/manifest\+json|application\/json)/i.test(type)||url.pathname.endsWith('.webmanifest')&&/^application\/octet-stream/i.test(type));
+          };
+          async function installShell(){
+           const result=await fetch(shell,{cache:'reload',credentials:'omit'});
+           if(!publicResponse(result,'shell'))throw Error('Offline shell unavailable');
+           const cache=await caches.open(shellCache);
+           await cache.put(shell,result);
+          }
+          self.addEventListener('install',event=>event.waitUntil(installShell().then(()=>self.skipWaiting())));
+          self.addEventListener('activate',event=>event.waitUntil((async()=>{
+           for(const key of await caches.keys())if(key.startsWith(prefix)&&key!==shellCache&&key!==imageCache)await caches.delete(key);
+           await self.clients.claim();
+          })()));
+          async function keep(cacheName,key,response,kind){
+           if(!publicResponse(response,kind))return;
+           try{
+            const c=await caches.open(cacheName);await c.put(key,response.clone());
+            if(kind==='asset'){const keys=await c.keys();if(keys.length>assetLimit)await Promise.all(keys.slice(0,keys.length-assetLimit).map(k=>c.delete(k)));}
+           }catch(_){/* Quota or private-mode failure must not block the network response. */}
+          }
+          async function fromNetworkOrCache(request,key,kind){
+           const name=kind==='shell'?shellCache:imageCache;
+           try{
+            const response=await fetch(request,{cache:'no-cache'});
+            await keep(name,key,response,kind);
+            return response;
+           }catch(error){
+            const cache=await caches.open(name);const old=await cache.match(key);
+            if(old)return old;
+            throw error;
+           }
+          }
+          self.addEventListener('fetch',event=>{
+           const r=event.request;if(r.method!=='GET')return;
+           const u=new URL(r.url);
+           if(r.mode==='navigate'&&shellPath(u)){event.respondWith(fromNetworkOrCache(r,shell,'shell'));return;}
+           if(assetPath(u)){event.respondWith(fromNetworkOrCache(r,r.url,'asset'));}
+           // All API requests, user uploads, other origins and non-GET requests bypass CacheStorage.
+          });
+          STAGE198_EOF
+          cat >ouchi-recipe.webmanifest <<'STAGE198_EOF'
+          {
+            "name": "おうちレシピ",
+            "short_name": "おうちレシピ",
+            "lang": "ja",
+            "start_url": "./",
+            "scope": "./",
+            "display": "standalone",
+            "background_color": "#fff8eb",
+            "theme_color": "#fff8eb",
+            "icons": [
+              {"src": "./ouchi-recipe-icon.png", "sizes": "256x256", "type": "image/png", "purpose": "any"}
+            ]
+          }
+          STAGE198_EOF
+          cat >/tmp/stage198-data.cjs <<'STAGE198_EOF'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').slice(-5).join('\n'));process.exit(1)}
+          }
+          const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const result=vm.runInContext(`(()=>{
+          const rows=app.catalog278Entries();
+          const before=JSON.stringify(rows);
+          if(rows.length!==1254||new Set(rows.map(r=>r.id)).size!==1254)throw Error('catalog count');
+          rows[0].title='test';if(rows[0].ingredients?.[0])rows[0].ingredients[0].name='test';
+          if(JSON.stringify(app.catalog278Entries())!==before)throw Error('catalog copy independence');
+          return {recipes:app.catalog278Entries(),foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44(),settings:app.data.settings};
+          })()`,ctx);
+          for(const [key,value] of Object.entries(result))console.log('HASH',key,hash(value),Array.isArray(value)?value.length:'');
+          const aliasTest=vm.runInContext(`(()=>{
+          const saved=app.data.settings;
+          app.data.settings={...saved,ingredientAliases:[['特別な食材','別名食材']],foodFacts:[{name:'特別な食材',marker:'manual'}]};
+          const rows=[{name:'別名食材',marker:'skip'},{name:'試験用材料',marker:'first'},{name:'試験用材料',marker:'duplicate'},{name:'豆腐',marker:'existing'}],added=[];
+          if(app.stage184AddFoodFacts)app.stage184AddFoodFacts(rows,added);
+          else for(const f of rows){if(!app.foodFacts(f.name).name){app.builtinFoodFacts.push(f);added.push(f.name);}}
+          if(app.foodFacts('別名食材').marker!=='manual'||app.foodFacts('試験用材料').marker!=='first'||added.length!==1||added[0]!=='試験用材料')throw Error('food lookup precedence');
+          return {added,alias:app.foodFacts('別名食材'),newFact:app.foodFacts('試験用材料'),existing:app.foodFacts('豆腐')};
+          })()`,ctx);
+          console.log('HASH aliasTest',hash(aliasTest));
+          STAGE198_EOF
+          cat >/tmp/stage198-browser.py <<'STAGE198_EOF'
+          """Verify real service worker navigation, public art caching and storage continuity in disposable Chrome."""
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal,socket
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected='5a913ab87f0eeddf700d1d658e03a5213d4295de2fcd99b9beaf8e76041f665e'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          assert (root/'ouchi-offline-sw.js').exists() and (root/'ouchi-recipe.webmanifest').exists()
+          for asset in ['ouchi-recipe-icon.png','recipe-art/approved/old-0001.png','recipe-art/remake/001.png']:
+           assert (root/asset).is_file(),asset
+          script=r'''
+          <script id="stage198-test-only">
+          (async()=>{
+           const done=JSON.parse(sessionStorage.getItem('stage198_done')||'[]'),errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async (stage,extra={})=>{const r=await fetch('/cooking-log/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});if(!r.ok)throw Error('test channel');};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=20000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const equal=(a,b,desc)=>assert(a===b,desc+': '+JSON.stringify({a,b}));
+           const record=async(name,fn)=>{await post('start:'+name);const t=performance.now();const detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);sessionStorage.setItem('stage198_done',JSON.stringify(done));await post('pass:'+name,row);};
+           const assets=['./ouchi-recipe-icon.png?v=43','./recipe-art/approved/old-0001.png','./recipe-art/remake/001.png'];
+           const hash=async response=>{assert(response.ok,'asset status');const bytes=await response.arrayBuffer();return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');};
+           const offline=async value=>{await post('network-mode',{offline:value});};
+           const phase=sessionStorage.getItem('stage198_phase')||'initial';
+           try{
+           await wait(()=>typeof app!=='undefined'&&app._storageReady===true&&document.querySelector('#main-container')?.textContent.includes('レシピを追加'),'app startup',35000);
+           equal(app.catalog278Entries().length,1254,'catalog unchanged');
+           const find=()=>app.data.inventory.find(x=>x.id==='stage198-fixture');
+           if(phase==='initial'){
+            await record('install_and_control_on_repository_subpath',async()=>{
+             assert('serviceWorker' in navigator,'SW supported');await navigator.serviceWorker.ready;await wait(()=>navigator.serviceWorker.controller,'service worker controls page',35000);
+             const reg=await navigator.serviceWorker.getRegistration();assert(reg.scope.endsWith('/cooking-log/'),'repo-relative scope');
+             const prefix='ouchi-recipe-offline:'+reg.scope+':';const shellName=prefix+'shell-v1',assetName=prefix+'art-v1';
+             const c=await caches.open(shellName);const cached=await c.match(new URL('./index.html',location.href).href);assert(cached&&cached.ok,'public shell cached');
+             const manifest=await (await fetch('./ouchi-recipe.webmanifest')).json();equal(manifest.display,'standalone','manifest standalone');equal(manifest.start_url,'./','relative launch');
+             await caches.open(assetName);
+             return {registered:true,scope:reg.scope.endsWith('/cooking-log/'),shellCached:true,manifestStandalone:true};
+            });
+            await record('cache_viewed_art_and_exclude_api',async()=>{
+             const digests=[];for(const path of assets)digests.push(await hash(await fetch(path)));sessionStorage.setItem('stage198_art',JSON.stringify(digests));
+             const r=await fetch('./api/chef-session');assert(r.ok,'fixture API network response');assert((await r.json()).privateFixture===true,'fixture API accessible online');
+             const reg=await navigator.serviceWorker.getRegistration(),prefix='ouchi-recipe-offline:'+reg.scope+':';
+             for(const k of await caches.keys()){if(!k.startsWith(prefix))continue;const c=await caches.open(k);const keys=await c.keys();assert(!keys.some(x=>x.url.includes('/api/')),'API excluded from cache');}
+             const cache=await caches.open(prefix+'art-v1');for(const path of assets)assert(await cache.match(new URL(path,location.href).href),'previously viewed artwork cached');
+             app.data.inventory.push({id:'stage198-fixture',name:'豆腐',amount:300,unit:'g',expiry:app.localDay()});app.saveState(true);
+             equal(Number(find().amount),300,'disposable test stock saved');
+             return {viewedPublicAssets:assets.length,apiNotCached:true,stockFixtureSaved:true};
+            });
+            sessionStorage.setItem('stage198_phase','offline');await offline(true);location.reload();return;
+           }
+           if(phase==='offline'){
+            await record('offline_reload_preserves_data_and_cached_art',async()=>{
+             assert(navigator.serviceWorker.controller,'controlled offline navigation');equal(Number(find()?.amount),300,'saved stock survives offline reload');equal(app.catalog278Entries().length,1254,'all catalog records available offline');
+             const previous=JSON.parse(sessionStorage.getItem('stage198_art'));for(let i=0;i<assets.length;i++)equal(await hash(await fetch(assets[i])),previous[i],'cached art bytes unchanged');
+             let failed=false;try{await fetch('./api/chef-session');}catch(_){failed=true;}assert(failed,'API not reproduced while disconnected');
+             failed=false;try{await fetch('./recipe-art/approved/old-0001.png?v=uncached');}catch(_){failed=true;}assert(failed,'unviewed version not guessed');
+             find().amount=250;app.saveState(true);equal(Number(find().amount),250,'offline storage edited');
+             return {offlineReload:true,catalogRecipes:1254,stockRecovered:true,cachedArtIdentical:true,apiOfflineFails:true,uncachedArtNotGuessed:true,offlineEditSaved:true};
+            });
+            sessionStorage.setItem('stage198_phase','online2');await offline(false);location.reload();return;
+           }
+           if(phase==='online2'){
+            await record('online_refresh_replaces_shell_preserves_offline_edit',async()=>{
+             equal(document.documentElement.dataset.stage198Server,'updated','latest network shell loaded');equal(Number(find()?.amount),250,'offline edit survived reconnect');
+             const reg=await navigator.serviceWorker.getRegistration(),c=await caches.open('ouchi-recipe-offline:'+reg.scope+':shell-v1');
+             const cached=await c.match(new URL('./index.html',location.href).href);assert((await cached.text()).includes('data-stage198-server="updated"'),'new network shell cached');
+             return {freshNetworkShell:true,cachedShellUpdated:true,offlineEditPreserved:true};
+            });
+            await post('done',{status:'passed',done,errors});return;
+           }
+           throw Error('unknown test phase');
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          events=[];finished=threading.Event();out={};network={'offline':False,'version':'initial'}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k):super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a):pass
+              def do_GET(self):
+                  p=self.path.split('?')[0]
+                  if not p.startswith('/cooking-log/'):self.send_error(404);return
+                  # Disconnect static/API requests at the TCP connection while keeping the test control endpoint available.
+                  if network['offline']:
+                      try:self.connection.shutdown(socket.SHUT_RDWR)
+                      except OSError:pass
+                      self.connection.close();return
+                  if p in ['/cooking-log/','/cooking-log/index.html']:
+                      body=source.replace('<html lang="ja">','<html lang="ja" data-stage198-server="'+network['version']+'">').replace('</body>',script+'</body>').encode()
+                      self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(body);return
+                  if p=='/cooking-log/api/chef-session':
+                      b=b'{"privateFixture":true}';self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(b);return
+                  self.path='/'+self.path[len('/cooking-log/'):]
+                  super().do_GET()
+              def do_POST(self):
+                  if self.path!='/cooking-log/__test_event':self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event);print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  if event.get('stage')=='network-mode':
+                      network['offline']=event['offline']
+                      if not event['offline']:network['version']='updated'
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done':out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome:raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage198-chrome-',ignore_cleanup_errors=True) as profile,tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/cooking-log/index.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline:break
+                  if not out:out.update(status='failed',error='Offline test did not complete before timeout',last_event=events[-1] if events else None)
+              finally:
+                  try:os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError:pass
+                  try:proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired:pass
+                  try:os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError:pass
+                  proc.wait(timeout=5)
+              stderr.seek(0);out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown();out['stage']=198;out['base_stage']=197;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome, real service worker and TCP disconnection for static/API GET requests; fresh test profile only'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage198-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          STAGE198_EOF
+          python3 /tmp/stage198-patch.py index.html
+          echo '5a913ab87f0eeddf700d1d658e03a5213d4295de2fcd99b9beaf8e76041f665e  index.html' | sha256sum -c -
+          node --check ouchi-offline-sw.js
+          python3 -m json.tool ouchi-recipe.webmanifest >/dev/null
+          node /tmp/stage198-data.cjs /tmp/stage197-base.html >/tmp/stage198-before.log
+          node /tmp/stage198-data.cjs index.html >/tmp/stage198-after.log
+          diff -u <(grep '^HASH ' /tmp/stage198-before.log) <(grep '^HASH ' /tmp/stage198-after.log)
+          python3 /tmp/stage198-browser.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if python3 -c 'import json,sys;r=json.load(open("development/stage198-final-verification.json"));sys.exit(0 if r["status"]=="passed" and not r["errors"] else 1)'; then
+            git add index.html ouchi-offline-sw.js ouchi-recipe.webmanifest development/stage198-final-verification.json
+            git commit -m "Stage 198: offline public shell and previously viewed artwork cache"
+            git push origin HEAD:main
+          else
+            git restore index.html
+            rm -f ouchi-offline-sw.js ouchi-recipe.webmanifest
+            git add development/stage198-final-verification.json
+            git commit -m "Stage 198: record offline regression failure; keep previous app"
+            git push origin HEAD:main
+            exit 1
+          fi
