@@ -1,0 +1,155 @@
+{
+  "stage": 188,
+  "status": "passed",
+  "done": [
+    {
+      "name": "startup_and_fixture",
+      "ms": 1304,
+      "detail": {
+        "catalog": 1254,
+        "fixtureRecipe": "第188段階テスト料理",
+        "usableChickenGrams": 100,
+        "expiredChickenGrams": 300,
+        "eggCount": 4
+      }
+    },
+    {
+      "name": "recipe_servings_and_shortage",
+      "ms": 1333,
+      "detail": {
+        "servings": 4,
+        "neededChickenGrams": 400,
+        "shortageGrams": 300,
+        "eggsAdded": 0,
+        "manual320ThenReset300": true,
+        "confirmedShoppingRows": 1
+      }
+    },
+    {
+      "name": "checkout_inventory_and_purchase_record",
+      "ms": 1160,
+      "detail": {
+        "checkedBeforeStockUpdate": true,
+        "stockBeforeGrams": 100,
+        "stockAfterGrams": 400,
+        "shoppingRows": 0,
+        "purchaseRecords": 1,
+        "noDuplicate": true
+      }
+    },
+    {
+      "name": "meal_plan_scaled_and_adjusted",
+      "ms": 1237,
+      "detail": {
+        "originalTwoServingsGrams": 200,
+        "scaledFourServingsGrams": 400,
+        "adjustedGrams": 350,
+        "decreaseGrams": 50,
+        "planCount": 1,
+        "stockUnchanged": true
+      }
+    },
+    {
+      "name": "reserved_stock_and_shortage_picker",
+      "ms": 1153,
+      "detail": {
+        "plans": 2,
+        "zeroStockFirst": "玉ねぎ",
+        "reservedChickenGrams": 350,
+        "secondPlanChickenShortage": 150,
+        "secondPlanEggShortage": 2,
+        "plannedShoppingRows": 2,
+        "remainingShortage": 0,
+        "stockUnchanged": true
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2109:2109:1219/144811.190201:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2109:2158:1219/144811.190368:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2109:2158:1219/144811.190399:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2109:2109:1219/144811.193124:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2109:2109:1219/144811.245388:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2109:2109:1219/144811.545695:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2109:2109:1219/144811.559297:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2109:2158:1219/144811.559662:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2109:2109:1219/144811.656691:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2109:2109:1219/144811.660852:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2109:2158:1219/144811.660978:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2109:2109:1219/144811.812018:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2109:2158:1219/144811.812306:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2109:2109:1219/144811.902839:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "base_stage": 187,
+  "index_sha256": "e59c2f03d46fe21f44ccadae480476cf60dd6086165d26dc83e7e422d3418ffe",
+  "viewport": "390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state",
+  "events": [
+    {
+      "stage": "start:startup_and_fixture"
+    },
+    {
+      "stage": "pass:startup_and_fixture",
+      "name": "startup_and_fixture",
+      "ms": 1304,
+      "detail": {
+        "catalog": 1254,
+        "fixtureRecipe": "第188段階テスト料理",
+        "usableChickenGrams": 100,
+        "expiredChickenGrams": 300,
+        "eggCount": 4
+      }
+    },
+    {
+      "stage": "start:recipe_servings_and_shortage"
+    },
+    {
+      "stage": "pass:recipe_servings_and_shortage",
+      "name": "recipe_servings_and_shortage",
+      "ms": 1333,
+      "detail": {
+        "servings": 4,
+        "neededChickenGrams": 400,
+        "shortageGrams": 300,
+        "eggsAdded": 0,
+        "manual320ThenReset300": true,
+        "confirmedShoppingRows": 1
+      }
+    },
+    {
+      "stage": "start:checkout_inventory_and_purchase_record"
+    },
+    {
+      "stage": "pass:checkout_inventory_and_purchase_record",
+      "name": "checkout_inventory_and_purchase_record",
+      "ms": 1160,
+      "detail": {
+        "checkedBeforeStockUpdate": true,
+        "stockBeforeGrams": 100,
+        "stockAfterGrams": 400,
+        "shoppingRows": 0,
+        "purchaseRecords": 1,
+        "noDuplicate": true
+      }
+    },
+    {
+      "stage": "start:meal_plan_scaled_and_adjusted"
+    },
+    {
+      "stage": "pass:meal_plan_scaled_and_adjusted",
+      "name": "meal_plan_scaled_and_adjusted",
+      "ms": 1237,
+      "detail": {
+        "originalTwoServingsGrams": 200,
+        "scaledFourServingsGrams": 400,
+        "adjustedGrams": 350,
+        "decreaseGrams": 50,
+        "planCount": 1,
+        "stockUnchanged": true
+      }
+    },
+    {
+      "stage": "start:reserved_stock_and_shortage_picker"
+    },
+    {
+      "stage": "pass:reserved_stock_and_shortage_picker",
+      "name": "reserved_stock_and_shortage_picker",
+      "ms": 1153,
+      "detail": {
+        "plans": 2,
+        "zeroStockFirst": "玉ねぎ",
+        "reservedChickenGrams": 350,
+        "secondPlanChickenShortage": 150,
+        "secondPlanEggShortage": 2,
+        "plannedShoppingRows": 2,
+        "remainingShortage": 0,
+        "stockUnchanged": true
+      }
+    }
+  ]
+}

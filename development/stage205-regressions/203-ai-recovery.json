@@ -1,0 +1,155 @@
+{
+  "stage": 203,
+  "status": "passed",
+  "done": [
+    {
+      "name": "normal_activation_and_release",
+      "ms": 3,
+      "detail": {
+        "activation": true,
+        "oneLoad": true,
+        "oneUnload": true,
+        "retryAllowed": true,
+        "realInference": false
+      }
+    },
+    {
+      "name": "wrong_smoke_response_is_rejected_and_recoverable",
+      "ms": 4,
+      "detail": {
+        "badGreetingRejected": true,
+        "cleanupConfirmed": true,
+        "retrySucceeded": true
+      }
+    },
+    {
+      "name": "unload_timeout_does_not_hold_ui_or_reopen_engine",
+      "ms": 12001,
+      "detail": {
+        "reloadAdvice": true,
+        "detached": true,
+        "duplicateBlocked": true,
+        "recordsUnchanged": true,
+        "unloadDeadlineMs": 12001
+      }
+    },
+    {
+      "name": "abort_during_stalled_model_reload",
+      "ms": 193,
+      "detail": {
+        "reloadAdvice": true,
+        "detached": true,
+        "duplicateBlocked": true,
+        "recordsUnchanged": true,
+        "oneCleanup": true,
+        "lateReloadIgnored": true
+      }
+    },
+    {
+      "name": "automatic_timeout_during_stalled_smoke_test",
+      "ms": 1352,
+      "detail": {
+        "reloadAdvice": true,
+        "detached": true,
+        "duplicateBlocked": true,
+        "recordsUnchanged": true,
+        "automaticTimeout": true,
+        "lateSmokeIgnored": true,
+        "fixtureEnableTimeoutMs": 1200
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "top.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5987:6010:1219/144910.358403:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[5987:5987:1219/144910.358636:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5987:6010:1219/144910.358679:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[5987:5987:1219/144910.359127:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5987:5987:1219/144910.360747:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5987:5987:1219/144910.397948:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5987:5987:1219/144910.400039:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5987:6010:1219/144910.401388:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[5987:5987:1219/144910.412939:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[5987:5987:1219/144910.421374:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5987:6010:1219/144910.421537:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[5987:5987:1219/144910.444083:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5987:6010:1219/144910.444261:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[5987:5987:1219/144910.457100:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \nCreated TensorFlow Lite XNNPACK delegate for CPU.\n",
+  "base_stage": 202,
+  "index_sha256": "e59c2f03d46fe21f44ccadae480476cf60dd6086165d26dc83e7e422d3418ffe",
+  "viewport": "390x844 headless Chrome fresh profile, mock WebLLM engine; shortened activation timeout only in fixture, real 12s unload deadline; not physical iPhone or actual Qwen inference",
+  "events": [
+    {
+      "stage": "start:normal_activation_and_release"
+    },
+    {
+      "stage": "pass:normal_activation_and_release",
+      "name": "normal_activation_and_release",
+      "ms": 3,
+      "detail": {
+        "activation": true,
+        "oneLoad": true,
+        "oneUnload": true,
+        "retryAllowed": true,
+        "realInference": false
+      }
+    },
+    {
+      "stage": "start:wrong_smoke_response_is_rejected_and_recoverable"
+    },
+    {
+      "stage": "pass:wrong_smoke_response_is_rejected_and_recoverable",
+      "name": "wrong_smoke_response_is_rejected_and_recoverable",
+      "ms": 4,
+      "detail": {
+        "badGreetingRejected": true,
+        "cleanupConfirmed": true,
+        "retrySucceeded": true
+      }
+    },
+    {
+      "stage": "start:unload_timeout_does_not_hold_ui_or_reopen_engine"
+    },
+    {
+      "stage": "pass:unload_timeout_does_not_hold_ui_or_reopen_engine",
+      "name": "unload_timeout_does_not_hold_ui_or_reopen_engine",
+      "ms": 12001,
+      "detail": {
+        "reloadAdvice": true,
+        "detached": true,
+        "duplicateBlocked": true,
+        "recordsUnchanged": true,
+        "unloadDeadlineMs": 12001
+      }
+    },
+    {
+      "stage": "checkpoint",
+      "phase": "normal",
+      "errors": []
+    },
+    {
+      "stage": "start:abort_during_stalled_model_reload"
+    },
+    {
+      "stage": "pass:abort_during_stalled_model_reload",
+      "name": "abort_during_stalled_model_reload",
+      "ms": 193,
+      "detail": {
+        "reloadAdvice": true,
+        "detached": true,
+        "duplicateBlocked": true,
+        "recordsUnchanged": true,
+        "oneCleanup": true,
+        "lateReloadIgnored": true
+      }
+    },
+    {
+      "stage": "checkpoint",
+      "phase": "reload",
+      "errors": []
+    },
+    {
+      "stage": "start:automatic_timeout_during_stalled_smoke_test"
+    },
+    {
+      "stage": "pass:automatic_timeout_during_stalled_smoke_test",
+      "name": "automatic_timeout_during_stalled_smoke_test",
+      "ms": 1352,
+      "detail": {
+        "reloadAdvice": true,
+        "detached": true,
+        "duplicateBlocked": true,
+        "recordsUnchanged": true,
+        "automaticTimeout": true,
+        "lateSmokeIgnored": true,
+        "fixtureEnableTimeoutMs": 1200
+      }
+    }
+  ]
+}

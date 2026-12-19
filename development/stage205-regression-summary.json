@@ -1,0 +1,262 @@
+{
+  "stage": 205,
+  "tested_stage": 204,
+  "index_sha256": "e59c2f03d46fe21f44ccadae480476cf60dd6086165d26dc83e7e422d3418ffe",
+  "suites": 15,
+  "passed_suites": 15,
+  "completed_tests": 85,
+  "status": "passed",
+  "results": [
+    {
+      "suite": "187-ingredients",
+      "status": "passed",
+      "completed_tests": 7,
+      "tests": [
+        "startup",
+        "my_recipes_navigation",
+        "lazy_ingredient_filter",
+        "open_catalog",
+        "equipment_filter",
+        "search_late_recipe",
+        "recipe_detail_and_servings"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 14.9,
+      "report": "development/stage205-regressions/187-ingredients.json"
+    },
+    {
+      "suite": "188-shopping",
+      "status": "passed",
+      "completed_tests": 5,
+      "tests": [
+        "startup_and_fixture",
+        "recipe_servings_and_shortage",
+        "checkout_inventory_and_purchase_record",
+        "meal_plan_scaled_and_adjusted",
+        "reserved_stock_and_shortage_picker"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 18.5,
+      "report": "development/stage205-regressions/188-shopping.json"
+    },
+    {
+      "suite": "189-cooking-stock",
+      "status": "passed",
+      "completed_tests": 8,
+      "tests": [
+        "startup_and_plan_fixture",
+        "cancel_and_reject_overdraw",
+        "complete_plan_and_persist",
+        "edit_without_quantity_change",
+        "edit_increase_and_short_stock",
+        "edit_decrease_and_restore_difference",
+        "delete_and_restore_actual_ledger",
+        "direct_recipe_skip_and_edit_delta"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 17.2,
+      "report": "development/stage205-regressions/189-cooking-stock.json"
+    },
+    {
+      "suite": "190-leftovers",
+      "status": "passed",
+      "completed_tests": 7,
+      "tests": [
+        "startup_and_cooked_batch",
+        "register_leftover_and_capacity",
+        "reservation_dates_and_fractional_default",
+        "reservation_completion_no_rebilling",
+        "edit_consumption_and_discard",
+        "source_and_batch_delete_protected",
+        "reserve_and_cancel_remaining"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 8.3,
+      "report": "development/stage205-regressions/190-leftovers.json"
+    },
+    {
+      "suite": "191-backup",
+      "status": "passed",
+      "completed_tests": 7,
+      "tests": [
+        "startup_and_isolated_photo_fixture",
+        "export_full_and_data_only_no_credentials",
+        "preview_and_cancel_import",
+        "restore_full_from_file_and_keep_existing_photos",
+        "data_only_restore_and_photo_only_restore",
+        "reject_invalid_files_and_missing_photo_cancel",
+        "undo_redo_and_concurrent_save_guard"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 10.7,
+      "report": "development/stage205-regressions/191-backup.json"
+    },
+    {
+      "suite": "192-picker",
+      "status": "passed",
+      "completed_tests": 9,
+      "tests": [
+        "startup_and_plan_fixture",
+        "cancel_and_reject_overdraw",
+        "complete_plan_and_persist",
+        "edit_without_quantity_change",
+        "edit_increase_and_short_stock",
+        "edit_decrease_and_restore_difference",
+        "delete_and_restore_actual_ledger",
+        "direct_recipe_skip_and_edit_delta",
+        "material_picker_search_and_live_code"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 12.3,
+      "report": "development/stage205-regressions/192-picker.json"
+    },
+    {
+      "suite": "195-games",
+      "status": "passed",
+      "completed_tests": 6,
+      "tests": [
+        "open_offline_games_and_scope",
+        "menu_slot_individual_stop_and_hold",
+        "food_slot_stock_eligibility",
+        "odd_sized_tournament_and_cancel_reset",
+        "rpg_urgent_enemy_reward_and_persistence",
+        "close_game_and_reopen"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 8.1,
+      "report": "development/stage205-regressions/195-games.json"
+    },
+    {
+      "suite": "196-report",
+      "status": "passed",
+      "completed_tests": 4,
+      "tests": [
+        "fixture_and_monthly_totals",
+        "wallet_budget_known_unknown_and_visibility",
+        "nutrition_recorded_days_only",
+        "share_privacy_and_preview_image"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 4.1,
+      "report": "development/stage205-regressions/196-report.json"
+    },
+    {
+      "suite": "197-chefmi",
+      "status": "passed",
+      "completed_tests": 5,
+      "tests": [
+        "scoped_context_and_private_records",
+        "local_adapter_context_and_stale_response",
+        "recipe_proposal_validation_and_unsaved_form",
+        "explicit_shopping_and_plan_confirmation",
+        "record_reply_history_without_live_stock"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 8.7,
+      "report": "development/stage205-regressions/197-chefmi.json"
+    },
+    {
+      "suite": "198-offline",
+      "status": "passed",
+      "completed_tests": 4,
+      "tests": [
+        "install_and_control_on_repository_subpath",
+        "cache_viewed_art_and_exclude_api",
+        "offline_reload_preserves_data_and_cached_art",
+        "online_refresh_replaces_shell_preserves_offline_edit"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 6.9,
+      "report": "development/stage205-regressions/198-offline.json"
+    },
+    {
+      "suite": "200-art-retry",
+      "status": "passed",
+      "completed_tests": 4,
+      "tests": [
+        "temporary_failure_keeps_placeholder_and_shares_pending",
+        "reconnect_automatically_retries_visible_recipe",
+        "cooldown_expires_without_reloading",
+        "artwork_mapping_and_data_unchanged"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 8.1,
+      "report": "development/stage205-regressions/200-art-retry.json"
+    },
+    {
+      "suite": "200-art-pack",
+      "status": "passed",
+      "completed_tests": 5,
+      "tests": [
+        "opt_in_and_cancel",
+        "resume_and_validate_every_actual_image",
+        "server_error_fallback",
+        "offline_reload_and_full_images",
+        "clear_pack_only"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 12.5,
+      "report": "development/stage205-regressions/200-art-pack.json"
+    },
+    {
+      "suite": "201-art-audit",
+      "status": "passed",
+      "completed_tests": 4,
+      "tests": [
+        "audit_matches_current_catalogue_and_ledger",
+        "filters_pagination_and_no_duplicate_request_status",
+        "actual_art_preview_and_held_not_adopted",
+        "filtered_csv_exact_and_personal_data_unchanged"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 5.1,
+      "report": "development/stage205-regressions/201-art-audit.json"
+    },
+    {
+      "suite": "202-ai-probe",
+      "status": "passed",
+      "completed_tests": 5,
+      "tests": [
+        "unconnected_status_and_no_automatic_inference",
+        "two_fixed_local_requests_no_private_context_or_history",
+        "failure_does_not_claim_success_and_can_retry",
+        "stop_and_ignore_late_response",
+        "modal_close_and_disconnection_cancel"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 4.4,
+      "report": "development/stage205-regressions/202-ai-probe.json"
+    },
+    {
+      "suite": "203-ai-recovery",
+      "status": "passed",
+      "completed_tests": 5,
+      "tests": [
+        "normal_activation_and_release",
+        "wrong_smoke_response_is_rejected_and_recoverable",
+        "unload_timeout_does_not_hold_ui_or_reopen_engine",
+        "abort_during_stalled_model_reload",
+        "automatic_timeout_during_stalled_smoke_test"
+      ],
+      "error": null,
+      "errors": [],
+      "elapsed_seconds": 19.9,
+      "report": "development/stage205-regressions/203-ai-recovery.json"
+    }
+  ],
+  "limitations": "Isolated headless Chromium fixtures; simulated AI/notification engines where specified; not actual iPhone, live AI, or real personal records."
+}

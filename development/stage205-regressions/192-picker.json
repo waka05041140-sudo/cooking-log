@@ -1,0 +1,265 @@
+{
+  "stage": 192,
+  "status": "passed",
+  "done": [
+    {
+      "name": "startup_and_plan_fixture",
+      "ms": 2011,
+      "detail": {
+        "recipeCount": 1254,
+        "plannedServings": 2,
+        "earlyGrams": 150,
+        "laterGrams": 350,
+        "expiredGrams": 200,
+        "eggs": 3
+      }
+    },
+    {
+      "name": "cancel_and_reject_overdraw",
+      "ms": 709,
+      "detail": {
+        "cancelKeptInventory": true,
+        "expiredExcluded": true,
+        "overdraw151Rejected": true,
+        "planStillExists": true,
+        "firstAllocation": 150,
+        "secondAllocation": 50
+      }
+    },
+    {
+      "name": "complete_plan_and_persist",
+      "ms": 537,
+      "detail": {
+        "remainingChickenGrams": 300,
+        "remainingEggs": 1,
+        "ledgerChickenGrams": 200,
+        "ledgerEggs": 2,
+        "planRemoved": true,
+        "unboughtRowPreserved": true,
+        "duplicatePrevented": true,
+        "persisted": true
+      }
+    },
+    {
+      "name": "edit_without_quantity_change",
+      "ms": 450,
+      "detail": {
+        "stockUnchanged": true,
+        "recordCount": 1,
+        "memoPersisted": true
+      }
+    },
+    {
+      "name": "edit_increase_and_short_stock",
+      "ms": 1648,
+      "detail": {
+        "additionalChickenGrams": 100,
+        "additionalEggs": 1,
+        "recordedEggs": 4,
+        "actualDeductedEggs": 3,
+        "remainingEggs": 0,
+        "noNegativeStock": true
+      }
+    },
+    {
+      "name": "edit_decrease_and_restore_difference",
+      "ms": 1279,
+      "detail": {
+        "returnedChickenGrams": 200,
+        "returnedEggs": 2,
+        "remainingChickenGrams": 400,
+        "remainingEggs": 2,
+        "ledgerChickenGrams": 100,
+        "ledgerEggs": 1
+      }
+    },
+    {
+      "name": "delete_and_restore_actual_ledger",
+      "ms": 483,
+      "detail": {
+        "deleted": true,
+        "restoredChickenGrams": 100,
+        "restoredEggs": 1,
+        "originalUsableStockRestored": true,
+        "expiredUnchanged": true,
+        "repeatedRestorePrevented": true
+      }
+    },
+    {
+      "name": "direct_recipe_skip_and_edit_delta",
+      "ms": 2056,
+      "detail": {
+        "skippedOriginalDeduction": true,
+        "editOnlyAdditionalGrams": 100,
+        "deleteWithoutRestore": true,
+        "stockPreservedByChoice": true,
+        "persisted": true
+      }
+    },
+    {
+      "name": "material_picker_search_and_live_code",
+      "ms": 708,
+      "detail": {
+        "options": 1308,
+        "openMs": 98,
+        "rebuildMs": 80,
+        "barcodeOldRemoved": true,
+        "barcodeNewFound": true,
+        "searchSelected": "レトルト麻婆豆腐の素",
+        "addedIngredient": true,
+        "temporaryLookupReleased": true
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3102:3102:1219/144834.246514:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3102:3125:1219/144834.246553:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3102:3125:1219/144834.246738:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3102:3102:1219/144834.248297:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3102:3102:1219/144834.249332:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3102:3102:1219/144834.277649:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3102:3102:1219/144834.277958:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3102:3125:1219/144834.280274:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3102:3102:1219/144834.303865:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3102:3102:1219/144834.303927:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[3102:3125:1219/144834.304534:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3102:3102:1219/144834.321788:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3102:3125:1219/144834.321932:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3102:3102:1219/144834.330989:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "base_stage": 191,
+  "index_sha256": "e59c2f03d46fe21f44ccadae480476cf60dd6086165d26dc83e7e422d3418ffe",
+  "viewport": "390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state",
+  "events": [
+    {
+      "stage": "start:startup_and_plan_fixture"
+    },
+    {
+      "stage": "pass:startup_and_plan_fixture",
+      "name": "startup_and_plan_fixture",
+      "ms": 2011,
+      "detail": {
+        "recipeCount": 1254,
+        "plannedServings": 2,
+        "earlyGrams": 150,
+        "laterGrams": 350,
+        "expiredGrams": 200,
+        "eggs": 3
+      }
+    },
+    {
+      "stage": "start:cancel_and_reject_overdraw"
+    },
+    {
+      "stage": "pass:cancel_and_reject_overdraw",
+      "name": "cancel_and_reject_overdraw",
+      "ms": 709,
+      "detail": {
+        "cancelKeptInventory": true,
+        "expiredExcluded": true,
+        "overdraw151Rejected": true,
+        "planStillExists": true,
+        "firstAllocation": 150,
+        "secondAllocation": 50
+      }
+    },
+    {
+      "stage": "start:complete_plan_and_persist"
+    },
+    {
+      "stage": "pass:complete_plan_and_persist",
+      "name": "complete_plan_and_persist",
+      "ms": 537,
+      "detail": {
+        "remainingChickenGrams": 300,
+        "remainingEggs": 1,
+        "ledgerChickenGrams": 200,
+        "ledgerEggs": 2,
+        "planRemoved": true,
+        "unboughtRowPreserved": true,
+        "duplicatePrevented": true,
+        "persisted": true
+      }
+    },
+    {
+      "stage": "start:edit_without_quantity_change"
+    },
+    {
+      "stage": "pass:edit_without_quantity_change",
+      "name": "edit_without_quantity_change",
+      "ms": 450,
+      "detail": {
+        "stockUnchanged": true,
+        "recordCount": 1,
+        "memoPersisted": true
+      }
+    },
+    {
+      "stage": "start:edit_increase_and_short_stock"
+    },
+    {
+      "stage": "pass:edit_increase_and_short_stock",
+      "name": "edit_increase_and_short_stock",
+      "ms": 1648,
+      "detail": {
+        "additionalChickenGrams": 100,
+        "additionalEggs": 1,
+        "recordedEggs": 4,
+        "actualDeductedEggs": 3,
+        "remainingEggs": 0,
+        "noNegativeStock": true
+      }
+    },
+    {
+      "stage": "start:edit_decrease_and_restore_difference"
+    },
+    {
+      "stage": "pass:edit_decrease_and_restore_difference",
+      "name": "edit_decrease_and_restore_difference",
+      "ms": 1279,
+      "detail": {
+        "returnedChickenGrams": 200,
+        "returnedEggs": 2,
+        "remainingChickenGrams": 400,
+        "remainingEggs": 2,
+        "ledgerChickenGrams": 100,
+        "ledgerEggs": 1
+      }
+    },
+    {
+      "stage": "start:delete_and_restore_actual_ledger"
+    },
+    {
+      "stage": "pass:delete_and_restore_actual_ledger",
+      "name": "delete_and_restore_actual_ledger",
+      "ms": 483,
+      "detail": {
+        "deleted": true,
+        "restoredChickenGrams": 100,
+        "restoredEggs": 1,
+        "originalUsableStockRestored": true,
+        "expiredUnchanged": true,
+        "repeatedRestorePrevented": true
+      }
+    },
+    {
+      "stage": "start:direct_recipe_skip_and_edit_delta"
+    },
+    {
+      "stage": "pass:direct_recipe_skip_and_edit_delta",
+      "name": "direct_recipe_skip_and_edit_delta",
+      "ms": 2056,
+      "detail": {
+        "skippedOriginalDeduction": true,
+        "editOnlyAdditionalGrams": 100,
+        "deleteWithoutRestore": true,
+        "stockPreservedByChoice": true,
+        "persisted": true
+      }
+    },
+    {
+      "stage": "start:material_picker_search_and_live_code"
+    },
+    {
+      "stage": "pass:material_picker_search_and_live_code",
+      "name": "material_picker_search_and_live_code",
+      "ms": 708,
+      "detail": {
+        "options": 1308,
+        "openMs": 98,
+        "rebuildMs": 80,
+        "barcodeOldRemoved": true,
+        "barcodeNewFound": true,
+        "searchSelected": "レトルト麻婆豆腐の素",
+        "addedIngredient": true,
+        "temporaryLookupReleased": true
+      }
+    }
+  ]
+}

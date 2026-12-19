@@ -1,0 +1,203 @@
+{
+  "stage": 191,
+  "status": "passed",
+  "done": [
+    {
+      "name": "startup_and_isolated_photo_fixture",
+      "ms": 1365,
+      "detail": {
+        "catalog": 1254,
+        "personalRecipes": 1,
+        "inventoryRows": 1,
+        "shoppingRows": 1,
+        "calendarRows": 1,
+        "indexedDbPhoto": true,
+        "fixtureOnly": true
+      }
+    },
+    {
+      "name": "export_full_and_data_only_no_credentials",
+      "ms": 772,
+      "detail": {
+        "fullPhotoCount": 1,
+        "fullFilename": "ouchi-recipe-backup-full-with-photos.json",
+        "dataOnlyFilename": "ouchi-recipe-backup-data-only.json",
+        "version": 14,
+        "credentialsExcluded": true,
+        "storedDataUnchanged": true
+      }
+    },
+    {
+      "name": "preview_and_cancel_import",
+      "ms": 780,
+      "detail": {
+        "previewValidated": true,
+        "previewNoChanges": true,
+        "declinedRestoreNoChanges": true
+      }
+    },
+    {
+      "name": "restore_full_from_file_and_keep_existing_photos",
+      "ms": 1827,
+      "detail": {
+        "recipeRestored": true,
+        "inventoryRestored": true,
+        "calendarRestored": true,
+        "shoppingRestored": true,
+        "photoRestored": true,
+        "extraPhotoPreserved": true,
+        "localCredentialsPreserved": true,
+        "pendingMarkerCleared": true
+      }
+    },
+    {
+      "name": "data_only_restore_and_photo_only_restore",
+      "ms": 1340,
+      "detail": {
+        "dataOnlyRestoresText": true,
+        "dataOnlyPreservesPhotos": true,
+        "photoOnlyAddsImage": true,
+        "photoOnlyPreservesText": true
+      }
+    },
+    {
+      "name": "reject_invalid_files_and_missing_photo_cancel",
+      "ms": 836,
+      "detail": {
+        "futureVersionRejected": true,
+        "invalidRecordRejected": true,
+        "corruptPhotoRejected": true,
+        "missingPhotoCancellationSafe": true,
+        "priorRecordsPreserved": true,
+        "priorPhotosPreserved": true
+      }
+    },
+    {
+      "name": "undo_redo_and_concurrent_save_guard",
+      "ms": 969,
+      "detail": {
+        "undoRestored": true,
+        "redoRestored": true,
+        "credentialsPreserved": true,
+        "otherTabWriteProtected": true,
+        "photoPreserved": true
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2913:2913:1219/144829.078347:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2913:2913:1219/144829.078480:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2913:2936:1219/144829.078539:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2913:2936:1219/144829.078709:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2913:2913:1219/144829.081217:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2913:2913:1219/144829.091781:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2913:2913:1219/144829.091984:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2913:2936:1219/144829.092025:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2913:2913:1219/144829.093345:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2913:2913:1219/144829.094042:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2913:2936:1219/144829.094073:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2913:2913:1219/144829.095578:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2913:2936:1219/144829.096544:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2913:2913:1219/144829.096755:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "base_stage": 190,
+  "index_sha256": "e59c2f03d46fe21f44ccadae480476cf60dd6086165d26dc83e7e422d3418ffe",
+  "viewport": "390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state",
+  "events": [
+    {
+      "stage": "start:startup_and_isolated_photo_fixture"
+    },
+    {
+      "stage": "pass:startup_and_isolated_photo_fixture",
+      "name": "startup_and_isolated_photo_fixture",
+      "ms": 1365,
+      "detail": {
+        "catalog": 1254,
+        "personalRecipes": 1,
+        "inventoryRows": 1,
+        "shoppingRows": 1,
+        "calendarRows": 1,
+        "indexedDbPhoto": true,
+        "fixtureOnly": true
+      }
+    },
+    {
+      "stage": "start:export_full_and_data_only_no_credentials"
+    },
+    {
+      "stage": "pass:export_full_and_data_only_no_credentials",
+      "name": "export_full_and_data_only_no_credentials",
+      "ms": 772,
+      "detail": {
+        "fullPhotoCount": 1,
+        "fullFilename": "ouchi-recipe-backup-full-with-photos.json",
+        "dataOnlyFilename": "ouchi-recipe-backup-data-only.json",
+        "version": 14,
+        "credentialsExcluded": true,
+        "storedDataUnchanged": true
+      }
+    },
+    {
+      "stage": "start:preview_and_cancel_import"
+    },
+    {
+      "stage": "pass:preview_and_cancel_import",
+      "name": "preview_and_cancel_import",
+      "ms": 780,
+      "detail": {
+        "previewValidated": true,
+        "previewNoChanges": true,
+        "declinedRestoreNoChanges": true
+      }
+    },
+    {
+      "stage": "start:restore_full_from_file_and_keep_existing_photos"
+    },
+    {
+      "stage": "pass:restore_full_from_file_and_keep_existing_photos",
+      "name": "restore_full_from_file_and_keep_existing_photos",
+      "ms": 1827,
+      "detail": {
+        "recipeRestored": true,
+        "inventoryRestored": true,
+        "calendarRestored": true,
+        "shoppingRestored": true,
+        "photoRestored": true,
+        "extraPhotoPreserved": true,
+        "localCredentialsPreserved": true,
+        "pendingMarkerCleared": true
+      }
+    },
+    {
+      "stage": "start:data_only_restore_and_photo_only_restore"
+    },
+    {
+      "stage": "pass:data_only_restore_and_photo_only_restore",
+      "name": "data_only_restore_and_photo_only_restore",
+      "ms": 1340,
+      "detail": {
+        "dataOnlyRestoresText": true,
+        "dataOnlyPreservesPhotos": true,
+        "photoOnlyAddsImage": true,
+        "photoOnlyPreservesText": true
+      }
+    },
+    {
+      "stage": "start:reject_invalid_files_and_missing_photo_cancel"
+    },
+    {
+      "stage": "pass:reject_invalid_files_and_missing_photo_cancel",
+      "name": "reject_invalid_files_and_missing_photo_cancel",
+      "ms": 836,
+      "detail": {
+        "futureVersionRejected": true,
+        "invalidRecordRejected": true,
+        "corruptPhotoRejected": true,
+        "missingPhotoCancellationSafe": true,
+        "priorRecordsPreserved": true,
+        "priorPhotosPreserved": true
+      }
+    },
+    {
+      "stage": "start:undo_redo_and_concurrent_save_guard"
+    },
+    {
+      "stage": "pass:undo_redo_and_concurrent_save_guard",
+      "name": "undo_redo_and_concurrent_save_guard",
+      "ms": 969,
+      "detail": {
+        "undoRestored": true,
+        "redoRestored": true,
+        "credentialsPreserved": true,
+        "otherTabWriteProtected": true,
+        "photoPreserved": true
+      }
+    }
+  ]
+}
