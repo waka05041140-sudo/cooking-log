@@ -1,10 +1,11 @@
-/* Stage198: public app shell and previously viewed artwork only. No account or API cache. */
+/* Stage199: public app shell and previously viewed artwork and optional public dish pack. No account or API cache. */
 'use strict';
 const scope=new URL(self.registration.scope);
 const shell=new URL('index.html',scope).href;
 const prefix='ouchi-recipe-offline:'+scope.href+':';
 const shellCache=prefix+'shell-v1';
 const imageCache=prefix+'art-v1';
+const packCache=prefix+'pack-v1';
 const assetLimit=160;
 const within=url=>url.origin===scope.origin&&url.pathname.startsWith(scope.pathname);
 const shellPath=url=>within(url)&&(url.pathname===scope.pathname||url.pathname===new URL(shell).pathname);
@@ -26,7 +27,7 @@ async function installShell(){
 }
 self.addEventListener('install',event=>event.waitUntil(installShell().then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- for(const key of await caches.keys())if(key.startsWith(prefix)&&key!==shellCache&&key!==imageCache)await caches.delete(key);
+ for(const key of await caches.keys())if(key.startsWith(prefix)&&key!==shellCache&&key!==imageCache&&key!==packCache)await caches.delete(key);
  await self.clients.claim();
 })()));
 async function keep(cacheName,key,response,kind){
@@ -36,14 +37,28 @@ async function keep(cacheName,key,response,kind){
   if(kind==='asset'){const keys=await c.keys();if(keys.length>assetLimit)await Promise.all(keys.slice(0,keys.length-assetLimit).map(k=>c.delete(k)));}
  }catch(_){/* Quota or private-mode failure must not block the network response. */}
 }
+self.addEventListener('message',event=>{
+ if(event.data==='ouchi-pack-v1')event.ports[0]?.postMessage('ouchi-pack-v1');
+});
+async function fallback(key,kind,name){
+ if(kind==='asset'){
+  const pack=await caches.open(packCache),pinned=await pack.match(key);
+  if(pinned)return pinned;
+ }
+ return (await caches.open(name)).match(key);
+}
 async function fromNetworkOrCache(request,key,kind){
  const name=kind==='shell'?shellCache:imageCache;
  try{
   const response=await fetch(request,{cache:'no-cache'});
+  if(response.status>=500){const old=await fallback(key,kind,name);if(old)return old;}
+  if(kind==='asset'&&publicResponse(response,kind)){
+   try{const pack=await caches.open(packCache);if(await pack.match(key)){await pack.put(key,response.clone());return response;}}catch(_){}
+  }
   await keep(name,key,response,kind);
   return response;
  }catch(error){
-  const cache=await caches.open(name);const old=await cache.match(key);
+  const old=await fallback(key,kind,name);
   if(old)return old;
   throw error;
  }
@@ -52,6 +67,6 @@ self.addEventListener('fetch',event=>{
  const r=event.request;if(r.method!=='GET')return;
  const u=new URL(r.url);
  if(r.mode==='navigate'&&shellPath(u)){event.respondWith(fromNetworkOrCache(r,shell,'shell'));return;}
- if(assetPath(u)){event.respondWith(fromNetworkOrCache(r,r.url,'asset'));}
+ if(assetPath(u)){if(r.headers.get('X-Ouchi-Offline-Pack')==='1')return;event.respondWith(fromNetworkOrCache(r,r.url,'asset'));}
  // All API requests, user uploads, other origins and non-GET requests bypass CacheStorage.
 });
