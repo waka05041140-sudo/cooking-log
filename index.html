@@ -13286,7 +13286,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第199段階 / V38</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第200段階 / V38</span></h2>
             ${!isLocked?`<details id="trial162-guide" class="settings-group bg-white border border-slate-200 rounded-2xl p-3 space-y-2"><summary class="font-bold text-sm cursor-pointer">実機テストの確認手順（試験版）</summary>
               <p class="text-xs text-slate-600">この版は個人用の検証段階です。AI・OCR・JANの実認識、iPhoneの永続保存は未確認です。基本機能はAIなしでも使えます。</p>
               <ol class="list-decimal pl-5 space-y-2 text-xs text-slate-700">
@@ -16119,14 +16119,17 @@ function exactRecipe270(name){const text=normalize(name);const remake=icons.get(
 
   // Keep pending work shared. Evict only settled entries, never active loads.
   class SettledCache251 extends Map {
-    constructor(limit){super();this.limit=limit;this.pending=new Set();}
-    get(key){if(!super.has(key))return undefined;const value=super.get(key);super.delete(key);super.set(key,value);return value;}
-    set(key,value){super.set(key,value);this.pending.add(key);
-      const done=()=>{if(super.get(key)===value){this.pending.delete(key);this.trim();}};
-      Promise.resolve(value).then(done,done);this.trim();return this;
+    constructor(limit){super();this.limit=limit;this.pending=new Set();this.failures=new Map();}
+    delete(key){this.pending.delete(key);this.failures.delete(key);return super.delete(key);}
+    has(key){const until=this.failures.get(key);if(until!==undefined&&Date.now()>=until)this.delete(key);return super.has(key);}
+    get(key){if(!this.has(key))return undefined;const value=super.get(key);super.delete(key);super.set(key,value);return value;}
+    set(key,value){super.set(key,value);this.failures.delete(key);this.pending.add(key);
+      const done=result=>{if(super.get(key)===value){this.pending.delete(key);if(!result)this.failures.set(key,Date.now()+3000);this.trim();}};
+      Promise.resolve(value).then(done,()=>done(null));this.trim();return this;
     }
+    retryFailures(){for(const key of [...this.failures.keys()])this.delete(key);}
     trim(){let settled=this.size-this.pending.size;if(settled<=this.limit)return;
-      for(const key of this.keys()){if(this.pending.has(key))continue;super.delete(key);if(--settled<=this.limit)break;}
+      for(const key of this.keys()){if(this.pending.has(key))continue;this.delete(key);if(--settled<=this.limit)break;}
     }
   }
   const sheetPromises = new SettledCache251(8);
@@ -16141,12 +16144,13 @@ function exactRecipe270(name){const text=normalize(name);const remake=icons.get(
   const sheetLoadLimit254 = 3;
   function pumpSheetLoads254() {
     while (sheetLoads254 < sheetLoadLimit254 && sheetLoadQueue254.length) {
-      const {path, resolve} = sheetLoadQueue254.shift();
+      const {path, resolve, direct} = sheetLoadQueue254.shift();
       sheetLoads254++;
-      let img, finished=false;
+      let img, timer, finished=false;
       const finish = value => {
         if(finished)return;
         finished=true;
+        clearTimeout(timer);
         if(img){img.onload=null;img.onerror=null;}
         sheetLoads254--;
         resolve(value);
@@ -16154,15 +16158,16 @@ function exactRecipe270(name){const text=normalize(name);const remake=icons.get(
       };
       try {
         img=new Image();
-        img.onload=()=>finish(img.naturalWidth>=4&&img.naturalHeight>=4&&(img.naturalWidth===img.naturalHeight||path==='./ouchi-sheet-84.webp'||(/^\.\/remake128-\d{2}\.(?:png|jpeg|jpg)$/i.test(path)&&img.naturalWidth%4===0&&img.naturalHeight%2===0))?img:null);
+        img.onload=()=>finish(img.naturalWidth>=4&&img.naturalHeight>=4&&(direct||img.naturalWidth===img.naturalHeight||path==='./ouchi-sheet-84.webp'||(/^\.\/remake128-\d{2}\.(?:png|jpeg|jpg)$/i.test(path)&&img.naturalWidth%4===0&&img.naturalHeight%2===0))?img:null);
         img.onerror=()=>finish(null);
+        timer=setTimeout(()=>{finish(null);if(img)img.src='';},15000);
         img.src=path;
       } catch { finish(null); }
     }
   }
-  function loadImage(path) {
+  function loadImage(path,direct=false) {
     return new Promise(resolve => {
-      sheetLoadQueue254.push({path,resolve});
+      sheetLoadQueue254.push({path,resolve,direct});
       pumpSheetLoads254();
     });
   }
@@ -16347,7 +16352,7 @@ function exactRecipe270(name){const text=normalize(name);const remake=icons.get(
   function tile(icon) {
     if (!tilePromises.has(icon.key)) tilePromises.set(icon.key, (async () => {
       if(icon.directPath129){
-        const image=await new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=icon.directPath129;});
+        const image=await loadImage(icon.directPath129,true);
         if(!image)return '';
         const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
         try{const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);const frame=ctx.getImageData(0,0,canvas.width,canvas.height);clearBackground(frame);ctx.putImageData(frame,0,0);return canvas.toDataURL('image/png');}finally{canvas.width=0;canvas.height=0;}
@@ -16529,6 +16534,15 @@ function exactRecipe270(name){const text=normalize(name);const remake=icons.get(
     if(nodes.size)decorate(nodes);
   }).observe(main, {childList:true, subtree:true});
   decorate();
+  // Retry transient failures without refreshing personal records or changing icon choices.
+  app.offline200RetryArtwork=()=>{
+    sheetPromises.retryFailures();tilePromises.retryFailures();
+    for(const slot of main.querySelectorAll('button.px-icon-slot[data-px-kind]')){
+      const meta=slots.get(slot);if(meta&&!meta.displayed)void update(slot);
+    }
+    if(picker.open&&activeSlot)void drawPicker();
+  };
+  window.addEventListener('online',app.offline200RetryArtwork);
   const shared191 = {"緑豆春雨": "乾燥春雨", "普通春雨": "乾燥春雨", "じゃがいも春雨": "乾燥春雨", "さつまいも春雨": "乾燥春雨", "えんどう豆春雨": "乾燥春雨", "米酢": "お酢", "穀物酢": "お酢", "上白糖": "砂糖", "薄力粉": "小麦粉", "本みりん": "みりん", "再仕込み醤油": "醤油", "甘口醤油": "醤油", "めんつゆ（ストレート）": "めんつゆ", "めんつゆ（2倍濃縮）": "めんつゆ", "めんつゆ（3倍濃縮）": "めんつゆ", "めんつゆ（4倍濃縮）": "めんつゆ", "白米": "お米", "無洗米": "お米", "スパゲッティ": "パスタ", "鶏むね肉（皮つき）": "鶏むね肉", "鶏むね肉（皮なし）": "鶏むね肉", "鶏もも肉（皮つき）": "鶏もも肉", "鶏もも肉（皮なし）": "鶏もも肉", "大根（皮つき）": "大根", "にんじん（皮つき）": "にんじん", "じゃがいも（皮つき）": "じゃがいも", "男爵いも": "じゃがいも", "さつまいも（皮つき）": "さつまいも", "紅はるか": "さつまいも", "温州みかん（早生）": "みかん", "温州みかん（普通）": "みかん", "グリーンキウイ": "キウイ", "りんご（皮つき）": "りんご", "ふじりんご": "りんご", "しいたけ（菌床栽培）": "しいたけ", "しいたけ（原木栽培）": "しいたけ", "赤玉卵": "生卵", "白玉卵": "生卵", "小粒納豆": "納豆", "大粒納豆": "納豆", "極小粒納豆": "納豆", "普通牛乳": "牛乳", "ギリシャヨーグルト（無糖）": "ギリシャヨーグルト", "ギリシャヨーグルト（加糖）": "ギリシャヨーグルト", "全脂無糖ヨーグルト": "ヨーグルト", "ツナ水煮缶（ライト）": "ツナ水煮缶", "ツナ水煮缶（ホワイト）": "ツナ水煮缶", "ツナ油漬け缶（ライト）": "ツナ油漬け缶", "ツナ油漬け缶（ホワイト）": "ツナ油漬け缶", "真昆布": "昆布", "利尻昆布": "昆布", "日高昆布": "昆布", "羅臼昆布": "昆布", "がごめ昆布": "昆布", "オレンジジュース（ストレート）": "オレンジジュース", "オレンジジュース（濃縮還元）": "オレンジジュース", "りんごジュース（ストレート）": "りんごジュース", "りんごジュース（濃縮還元）": "りんごジュース"};
   function auditIcon191(name) {
     const exact = [...new Set(byKind.ingredient.filter(x=>x.term===normalize(name)).map(x=>x.icon))];
@@ -21749,7 +21763,7 @@ a.reportNutritionRows=function(logs){if(this.nutritionMode()==='off'||!this.isPe
    if(!await ready()){state.message='保存機能がまだ準備できていません。オンラインでアプリを開き直してください。';return;}
    if(controller.signal.aborted||!shown())return;
    const targets=urls(),cache=await caches.open(cacheName),existing=new Set((await cache.keys()).map(r=>r.url)),missing=targets.filter(u=>!existing.has(u));
-   let next=0,failed=0,done=targets.length-missing.length,since=0,quota=false;
+   let next=0,failed=0,done=targets.length-missing.length,since=0,quota=false;const initialSaved=done;
    const worker=async()=>{while(next<missing.length&&!controller.signal.aborted&&shown()){
     const url=missing[next++];try{
      const response=await fetch(url,{credentials:'omit',redirect:'error',cache:'reload',headers:{'X-Ouchi-Offline-Pack':'1'},signal:controller.signal});
@@ -21761,6 +21775,7 @@ a.reportNutritionRows=function(logs){if(this.nutritionMode()==='off'||!this.isPe
    }};
    state.message='画像を保存しています…';void paint();
    await Promise.all(Array.from({length:4},worker));
+   if(done>initialSaved)app.offline200RetryArtwork?.();
    const s=await status();
    state.message=quota?'空き容量が不足しています。保存済み分は保持しました。':controller.signal.aborted||!shown()?'一時停止しました。保存済み分から再開できます。':s.saved===s.total?'料理画像の一括保存が完了しました。':failed+'枚を取得できませんでした。通信を確認して再開してください。';
   }catch(_){state.message='保存できませんでした。通信と空き容量を確認してください。';}
