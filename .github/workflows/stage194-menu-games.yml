@@ -52,7 +52,7 @@ jobs:
             const mode=t=>{press('ゲーム切替 ▾');press(t);};
             const spin=()=>{const b=game().overlay.querySelector('.slot261-start');assert(b&&!b.disabled,'spin button');b.click();assert(game().rolling,'spinning');};
             const stopOne=async i=>{const b=game().overlay.querySelector('[data-stop264="'+i+'"]');assert(b&&!b.disabled,'individual stop '+i);b.click();await wait(()=>!game().rolling||game().stopped261?.has(i),'reel '+i+' stops',20000);};
-            const stopAll=async()=>{press('すべてのリールを止める');await wait(()=>!game().rolling,'all reels stopped',20000);};
+            const stopAll=async()=>{const describe=()=>({rolling:game().rolling,hidden:document.hidden,states:game().reels264?.states.map(x=>({i:x.i,mode:x.mode,elapsed:x.elapsed,duration:x.duration,btn:x.button.disabled})),finishing:game().reels264?.finishing,raf:game().reels264?.raf,last:game().reels264?.last,now:performance.now(),stopped:[...(game().stopped261||[])]});await post('debug:before-stop-all',describe());press('すべてのリールを止める');await post('debug:after-stop-all',describe());try{await wait(()=>!game().rolling,'all reels stopped',20000);}catch(e){await post('debug:timeout-stop-all',describe());throw e;}};
             const confirmValue=(fn,value)=>{const old=window.confirm;window.confirm=()=>value;try{return fn();}finally{window.confirm=old;}};
             await record('open_offline_games_and_scope',async()=>{
               await wait(()=>typeof app!=='undefined'&&app._storageReady===true&&document.querySelector('#main-container')?.textContent.includes('レシピを追加'),'initial screen',30000);
