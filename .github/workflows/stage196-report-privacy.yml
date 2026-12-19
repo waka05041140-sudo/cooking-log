@@ -1,0 +1,160 @@
+name: Stage 196 cooking reports and budget privacy browser regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage196-report-privacy.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify report totals, wallet, recorded-day nutrition, private sharing
+        run: |
+          set -e
+          cat >/tmp/stage196-browser.py <<'PYTHON'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected='dad5eef5bff8e84724a7e3fac1839f73889bca4d5cc3ae2e179292499d9269ed'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage196-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async (stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=12000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const visible=el=>!!(el&&el.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+           const textButton=(text,root=document)=>[...root.querySelectorAll('button')].find(b=>visible(b)&&b.textContent.trim()===text);
+           const record=async (name,fn)=>{await post('start:'+name);const t=performance.now();const detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           try{
+            let today,month,prior,previous,after,period,core,known;
+            const equal=(a,b,desc)=>assert(a===b,desc+': '+JSON.stringify({a,b}));
+            const near=(a,b,desc)=>assert(Number.isFinite(a)&&Math.abs(a-b)<1e-6,desc+': '+a+' vs '+b);
+            const modal=()=>document.getElementById('generic-modal');
+            const click=(t,root=document)=>{const b=textButton(t,root);assert(b,'visible button '+t);assert(!b.disabled,'enabled '+t);b.click();};
+            await record('fixture_and_monthly_totals',async()=>{
+              await wait(()=>typeof app!=='undefined'&&app._storageReady===true&&document.querySelector('#main-container')?.textContent.includes('レシピを追加'),'initial screen',30000);
+              equal(app.catalog278Entries().length,1254,'catalog');
+              today=app.localDay();month=today.slice(0,7);prior=app.reportAddDays126(today,-1);previous=app.reportAddDays126(today,-2);after=app.reportAddDays126(today,1);period=app.reportRange126(previous,today);
+              const a=app.catalog278Entries()[0],b=app.catalog278Entries()[1];
+              const r={...a,id:'stage196-public',title:'公開検証料理',tags:{},servings:2},secret={...b,id:'stage196-private',title:'秘密の検証料理',tags:{anniversary:true},servings:2};
+              app.data.recipes=[r,secret];app.data.settings.mealPlans=[];app.data.inventory=[];app.data.shoppingList=[];app.data.settings.leftovers=[];
+              app.data.settings.personCategories=['テスト人物'];app.data.settings.hidePersonCategory=false;app.data.settings.personUseLock=false;app.data.settings.nutritionMode='pfc';
+              app.data.settings.financePrivacy={lock:false,amounts:false,requirePin:false};app.data.settings.cookingReport={report:true,money:true,mealReference:1000,targetName:'検証目標品',targetPrice:500,targetUnit:'個',targetView:'items'};
+              app.data.settings.foodBudget={monthly:2000,overrides:{}};app.data.settings.chefModes113={...app.getChefModes113(),expenses:'normal'};
+              const m=(id,date,recipe,extra)=>({id:'stage196-'+id,date,mealTime:'夜',dishTitle:recipe.title,recipeId:recipe.id,servings:2,adjustedIngredients:[{name:'豆腐',amount:100,unit:'g'}],stockLedger:[],personRatings:{},arrangements:[],...extra});
+              app.data.calendarLogs=[
+                m('cooked',today,r,{actualCost:300,actualCostKind:'manual',nutritionSnapshot:{kcal:800,p:40,f:20,c:80,missing:{}},nutritionPortions:[{person:'テスト人物',portions:1}]}),
+                m('private',prior,secret,{actualCost:400,actualCostKind:'manual'}),
+                m('partial',previous,r,{actualCost:'',materialCostSnapshot:{complete:false,rows:[{cost:100},{cost:null}]}}),
+                m('external',prior,r,{externalMeal:true,servings:1,actualCost:1200,externalNutrition:{kcal:500,p:20,f:15,c:65},nutritionPortions:[{person:'テスト人物',portions:1}]}),
+                m('leftover',today,r,{leftoverId:'test-leftover',actualCost:1000}),
+                m('future',after,r,{actualCost:9000,actualCostKind:'manual'})
+              ];app.annivUnlocked=false;
+              const buy=(id,date,name,price,expenseClass='food',kind='purchase')=>({id:'stage196-'+id,date,name,amount:1,unit:'個',price,expenseClass,kind,store:'検証店舗'});
+              app.data.settings.purchaseRecords=[buy('food',today,'豆腐',300),buy('food2',prior,'卵',500),buy('equipment',today,'フライパン',1000,'equipment'),buy('observed',today,'卵',900,'food','observed'),buy('future',after,'豆腐',9999)];
+              // Disposable, deliberately incomplete report fixtures are only placed in memory.
+              core=JSON.stringify({inventory:app.data.inventory,shopping:app.data.shoppingList,logs:app.data.calendarLogs,recipes:app.data.recipes,purchases:app.purchaseRecords()});
+              const x=app.cookingReportSummary(period);equal(x.cooked,3,'cooked count');equal(x.left,1,'leftovers');equal(x.external,1,'external');equal(x.logs.length,5,'exclude future');near(x.rate,.8,'cooking rate');equal(x.cost,800,'materials cost known and partial');equal(x.partial,1,'one unknown cooking cost');equal(x.comparisons.length,2,'complete cost comparisons only');equal(x.difference,3300,'reference comparison, not household savings');
+              equal(x.totals.food.known,800,'food purchases only');equal(x.totals.external.known,1200,'external cost');equal(x.totals.foodTotal.known,2000,'food total');equal(x.totals.spending.known,3000,'kitchen expense excludes cooking cost');equal(x.totals.meal.known,800,'cooking material cost separate');
+              assert(!JSON.stringify(x.recipes).includes(secret.title),'private recipe title hidden');assert(x.recipes.some(r=>r.title==='ロック中のレシピ'),'private placeholder');
+              return {cooked:3,leftover:1,external:1,rate:80,foodPurchases:800,foodTotal:2000,kitchenTotal:3000,cookingCostSeparate:800,partialCost:1,comparison:3300,futureExcluded:true,privateTitleHidden:true};
+            });
+            await record('wallet_budget_known_unknown_and_visibility',async()=>{
+              app.switchTab('reportHub');await wait(()=>visible(document.getElementById('wallet228')),'wallet card');let card=document.getElementById('wallet228');const hp=()=>document.querySelector('#wallet228 [role="progressbar"]');
+              equal(hp().getAttribute('aria-valuenow'),'60','HP = 60% (800/2000 spent)');assert(card.textContent.includes('1,200'),'remaining 1,200');assert(card.textContent.includes('3 回'),'cooked count');
+              const missing={id:'stage196-missing',date:today,name:'豆腐',amount:1,unit:'個',price:'',expenseClass:'food',kind:'purchase'};app.data.settings.purchaseRecords.push(missing);app.renderPreserveScroll();card=document.getElementById('wallet228');assert(card.textContent.includes('未確定')&&!hp(),'missing price makes HP uncertain');
+              app.data.settings.purchaseRecords.pop();app.data.settings.foodBudget.overrides[month]=400;app.renderPreserveScroll();card=document.getElementById('wallet228');equal(hp().getAttribute('aria-valuenow'),'0','overbudget HP clamped');assert(card.textContent.includes('予算超過'),'overbudget message');delete app.data.settings.foodBudget.overrides[month];
+              app.data.settings.financePrivacy.amounts=true;app._financeReveal=false;app.renderPreserveScroll();assert(!document.getElementById('wallet228'),'wallet not shown with amount privacy');app.data.settings.financePrivacy.amounts=false;app.renderPreserveScroll();assert(document.getElementById('wallet228'),'wallet restored');
+              return {walletHP:60,remaining:1200,unknownPriceUncertain:true,overBudgetClamp:true,amountPrivacy:true};
+            });
+            await record('nutrition_recorded_days_only',async()=>{
+              const n=app.nutrition23Summary('テスト人物',previous,after);equal(n.elapsed,3,'future not elapsed');equal(n.dates.length,2,'only recorded dates');equal(n.unrecorded,1,'unrecorded not zero');near(n.total.kcal,900,'portion scaled plus external meal');const avg=app.reportNutritionRows(app.cookingReportSummary(period).logs)[0].summary.find(x=>x.unit==='kcal');equal(avg.count,2,'two valid calorie days');near(avg.avg,450,'mean only recorded days');
+              app.data.settings.nutritionMode='off';equal(app.reportNutritionRows(app.cookingReportSummary(period).logs).length,0,'nutrition hidden off');app.data.settings.nutritionMode='pfc';
+              return {recordedDays:2,elapsedDays:3,unrecordedDays:1,totalFixtureKcal:900,averageFixtureKcal:450,nutritionOffHides:true};
+            });
+            await record('share_privacy_and_preview_image',async()=>{
+              app._reportScope126='month';app._reportPeriod=month;app.openCookingReport();await wait(()=>app.reportShare141IsOpen(),'share controls');
+              const base=app.reportShareFacts141({format:'story',date:false,money:false,goal:false});equal(base.date,'','date absent by default');equal(base.money,false,'money omitted');equal(base.difference,null,'difference omitted');equal(base.conversion,null,'target omitted');assert(!JSON.stringify(base).includes('秘密の検証料理')&&!JSON.stringify(base).includes('テスト人物')&&!JSON.stringify(base).includes('検証店舗'),'anonymous share');
+              const m=app.reportShareFacts141({format:'post',date:true,money:true,goal:true});assert(m.money&&m.difference&&m.conversion,'opt-in money and goal');equal(m.conversion.name,'検証目標品','opt-in target label');near(m.conversion.number,6.6,'configured target conversion');
+              click('画像プレビューを作る',modal());await wait(()=>app._report141Ready,'actual PNG generated',20000);const c=document.querySelector('#report141-preview canvas');assert(c&&c.width===1080&&c.height===1920,'story dimensions');assert(app._report141Ready.blob.type==='image/png'&&app._report141Ready.blob.size>1000,'PNG nonempty');
+              const format=document.getElementById('report141-format');format.value='post';format.dispatchEvent(new Event('change',{bubbles:true}));assert(!app._report141Ready&&document.getElementById('report141-save').disabled,'changing setting invalidates old image');click('画像プレビューを作る',modal());await wait(()=>app._report141Ready,'post PNG generated',20000);const p=document.querySelector('#report141-preview canvas');equal(p.height,1350,'4:5 post dimensions');
+              app.data.settings.financePrivacy.amounts=true;app._financeReveal=false;const protectedFacts=app.reportShareFacts141({format:'post',money:true,goal:true,date:true});assert(!protectedFacts.money&&!protectedFacts.difference&&!protectedFacts.conversion,'privacy overrides opt in');
+              const aiFacts=app.report146Context({format:'post',date:true,money:true,goal:true});equal(aiFacts.comparison,null,'protected financial info not sent to AI context');
+              app.data.settings.financePrivacy.amounts=false;app.closeGenericModal();
+              equal(JSON.stringify({inventory:app.data.inventory,shopping:app.data.shoppingList,logs:app.data.calendarLogs,recipes:app.data.recipes,purchases:app.purchaseRecords()}),core,'report views safe');
+              return {anonymousDefault:true,explicitMoneyOptIn:true,story:[1080,1920],post:[1080,1350],pngCreated:true,oldPreviewInvalidated:true,privacyOverridesSharing:true,aiContextPrivate:true,coreUnchanged:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage196.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage196-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage196.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=196;out['base_stage']=195;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage196-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          PYTHON
+          python3 /tmp/stage196-browser.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git diff --exit-code -- index.html
+          git add development/stage196-final-verification.json
+          git commit -m "Stage 196: verify reports, budget and PNG privacy"
+          git push origin HEAD:main
+          python3 -c 'import json,sys;r=json.load(open("development/stage196-final-verification.json"));sys.exit(0 if r["status"]=="passed" and not r["errors"] else 1)'
