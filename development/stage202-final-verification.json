@@ -1,0 +1,110 @@
+{
+  "stage": 202,
+  "status": "failed",
+  "done": [
+    {
+      "name": "unconnected_status_and_no_automatic_inference",
+      "ms": 36,
+      "detail": {
+        "unconnectedDisabled": true,
+        "noAutomaticInference": true,
+        "recordsUnchanged": true
+      }
+    },
+    {
+      "name": "two_fixed_local_requests_no_private_context_or_history",
+      "ms": 42,
+      "detail": {
+        "fixedRequests": 2,
+        "privateContextExcluded": true,
+        "responseRenderedAsText": true,
+        "recordsUnchanged": true,
+        "realModelTested": false
+      }
+    },
+    {
+      "name": "failure_does_not_claim_success_and_can_retry",
+      "ms": 81,
+      "detail": {
+        "partialFailureShown": true,
+        "retry": true,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "stop_and_ignore_late_response",
+      "ms": 181,
+      "detail": {
+        "abortPropagated": true,
+        "lateResponseIgnored": true,
+        "unchanged": true
+      }
+    }
+  ],
+  "errors": [],
+  "error": "Error: timeout closed and canceled",
+  "stack": "Error: timeout closed and canceled\n    at wait (http://127.0.0.1:38093/__stage202.html:21962:130)\n    at async http://127.0.0.1:38093/__stage202.html:22005:78\n    at async record (http://127.0.0.1:38093/__stage202.html:21964:91)\n    at async http://127.0.0.1:38093/__stage202.html:22003:4",
+  "chrome_log_tail": "top.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2179:1219/040707.358752:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2155:2155:1219/040707.358788:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2179:1219/040707.359416:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2155:2155:1219/040707.360443:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2155:1219/040707.364485:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2155:1219/040707.418423:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2155:1219/040707.429865:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2179:1219/040707.431319:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2155:2155:1219/040707.443336:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2155:2155:1219/040707.452421:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2179:1219/040707.453191:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2155:2155:1219/040707.507899:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2155:2179:1219/040707.508238:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2155:2155:1219/040707.524711:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \nCreated TensorFlow Lite XNNPACK delegate for CPU.\n",
+  "base_stage": 201,
+  "index_sha256": "3fef8dc297246f5a50605794d801b0c6c79ce12b76566041129b5b43fa58b2c6",
+  "viewport": "390x844 headless Chrome fresh profile, local mock adapter; not physical iPhone or actual Qwen inference",
+  "events": [
+    {
+      "stage": "start:unconnected_status_and_no_automatic_inference"
+    },
+    {
+      "stage": "pass:unconnected_status_and_no_automatic_inference",
+      "name": "unconnected_status_and_no_automatic_inference",
+      "ms": 36,
+      "detail": {
+        "unconnectedDisabled": true,
+        "noAutomaticInference": true,
+        "recordsUnchanged": true
+      }
+    },
+    {
+      "stage": "start:two_fixed_local_requests_no_private_context_or_history"
+    },
+    {
+      "stage": "pass:two_fixed_local_requests_no_private_context_or_history",
+      "name": "two_fixed_local_requests_no_private_context_or_history",
+      "ms": 42,
+      "detail": {
+        "fixedRequests": 2,
+        "privateContextExcluded": true,
+        "responseRenderedAsText": true,
+        "recordsUnchanged": true,
+        "realModelTested": false
+      }
+    },
+    {
+      "stage": "start:failure_does_not_claim_success_and_can_retry"
+    },
+    {
+      "stage": "pass:failure_does_not_claim_success_and_can_retry",
+      "name": "failure_does_not_claim_success_and_can_retry",
+      "ms": 81,
+      "detail": {
+        "partialFailureShown": true,
+        "retry": true,
+        "unchanged": true
+      }
+    },
+    {
+      "stage": "start:stop_and_ignore_late_response"
+    },
+    {
+      "stage": "pass:stop_and_ignore_late_response",
+      "name": "stop_and_ignore_late_response",
+      "ms": 181,
+      "detail": {
+        "abortPropagated": true,
+        "lateResponseIgnored": true,
+        "unchanged": true
+      }
+    },
+    {
+      "stage": "start:modal_close_and_disconnection_cancel"
+    }
+  ]
+}
