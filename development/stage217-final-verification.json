@@ -1,0 +1,283 @@
+{
+  "stage": 217,
+  "status": "passed",
+  "done": [
+    {
+      "name": "webgpu_unavailable_no_download",
+      "ms": 2,
+      "detail": {
+        "libraryRequests": 0
+      }
+    },
+    {
+      "name": "null_gpu_adapter_no_download",
+      "ms": 2,
+      "detail": {
+        "libraryRequests": 0
+      }
+    },
+    {
+      "name": "shader_f16_unavailable_no_download",
+      "ms": 1,
+      "detail": {
+        "libraryRequests": 0
+      }
+    },
+    {
+      "name": "adapter_error_no_download",
+      "ms": 1,
+      "detail": {
+        "libraryRequests": 0
+      }
+    },
+    {
+      "name": "adapter_timeout_and_late_result_ignored",
+      "ms": 551,
+      "detail": {
+        "libraryRequests": 0,
+        "shortenedFixtureTimeout": true
+      }
+    },
+    {
+      "name": "cancel_gpu_check_and_late_result_ignored",
+      "ms": 142,
+      "detail": {
+        "libraryRequests": 0
+      }
+    },
+    {
+      "name": "declined_connection_no_download",
+      "ms": 0,
+      "detail": {
+        "libraryRequests": 0
+      }
+    },
+    {
+      "name": "normal_activation_and_release",
+      "ms": 3,
+      "detail": {
+        "activation": true,
+        "oneLoad": true,
+        "oneUnload": true,
+        "retryAllowed": true,
+        "realInference": false
+      }
+    },
+    {
+      "name": "wrong_smoke_response_is_rejected_and_recoverable",
+      "ms": 3,
+      "detail": {
+        "badGreetingRejected": true,
+        "cleanupConfirmed": true,
+        "retrySucceeded": true
+      }
+    },
+    {
+      "name": "unload_timeout_does_not_hold_ui_or_reopen_engine",
+      "ms": 12002,
+      "detail": {
+        "reloadAdvice": true,
+        "detached": true,
+        "duplicateBlocked": true,
+        "recordsUnchanged": true,
+        "unloadDeadlineMs": 12001
+      }
+    },
+    {
+      "name": "abort_during_stalled_model_reload",
+      "ms": 193,
+      "detail": {
+        "reloadAdvice": true,
+        "detached": true,
+        "duplicateBlocked": true,
+        "recordsUnchanged": true,
+        "oneCleanup": true,
+        "lateReloadIgnored": true
+      }
+    },
+    {
+      "name": "automatic_timeout_during_stalled_smoke_test",
+      "ms": 1353,
+      "detail": {
+        "reloadAdvice": true,
+        "detached": true,
+        "duplicateBlocked": true,
+        "recordsUnchanged": true,
+        "automaticTimeout": true,
+        "lateSmokeIgnored": true,
+        "fixtureEnableTimeoutMs": 1200
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "top.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2334:2334:1221/115338.955782:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2334:2358:1221/115338.955802:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2334:2358:1221/115338.955855:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2334:2334:1221/115338.958956:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2334:2334:1221/115338.964229:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2334:2334:1221/115339.004266:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2334:2334:1221/115339.007430:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2334:2358:1221/115339.008663:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2334:2334:1221/115339.026084:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2334:2334:1221/115339.026139:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2334:2358:1221/115339.026496:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2334:2334:1221/115339.047726:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2334:2358:1221/115339.047831:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2334:2334:1221/115339.063438:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \nCreated TensorFlow Lite XNNPACK delegate for CPU.\n",
+  "base_stage": 211,
+  "index_sha256": "b9e554795c12a48857055515e3fe297c0ab476391c4065e46514660e1c550f80",
+  "viewport": "390x844 headless Chrome fresh profile, mock WebLLM engine; shortened GPU check and activation timeout only in fixture, real 12s unload deadline; not physical iPhone or actual Qwen inference",
+  "events": [
+    {
+      "stage": "start:webgpu_unavailable_no_download"
+    },
+    {
+      "stage": "pass:webgpu_unavailable_no_download",
+      "name": "webgpu_unavailable_no_download",
+      "ms": 2,
+      "detail": {
+        "libraryRequests": 0
+      }
+    },
+    {
+      "stage": "start:null_gpu_adapter_no_download"
+    },
+    {
+      "stage": "pass:null_gpu_adapter_no_download",
+      "name": "null_gpu_adapter_no_download",
+      "ms": 2,
+      "detail": {
+        "libraryRequests": 0
+      }
+    },
+    {
+      "stage": "start:shader_f16_unavailable_no_download"
+    },
+    {
+      "stage": "pass:shader_f16_unavailable_no_download",
+      "name": "shader_f16_unavailable_no_download",
+      "ms": 1,
+      "detail": {
+        "libraryRequests": 0
+      }
+    },
+    {
+      "stage": "start:adapter_error_no_download"
+    },
+    {
+      "stage": "pass:adapter_error_no_download",
+      "name": "adapter_error_no_download",
+      "ms": 1,
+      "detail": {
+        "libraryRequests": 0
+      }
+    },
+    {
+      "stage": "start:adapter_timeout_and_late_result_ignored"
+    },
+    {
+      "stage": "pass:adapter_timeout_and_late_result_ignored",
+      "name": "adapter_timeout_and_late_result_ignored",
+      "ms": 551,
+      "detail": {
+        "libraryRequests": 0,
+        "shortenedFixtureTimeout": true
+      }
+    },
+    {
+      "stage": "start:cancel_gpu_check_and_late_result_ignored"
+    },
+    {
+      "stage": "pass:cancel_gpu_check_and_late_result_ignored",
+      "name": "cancel_gpu_check_and_late_result_ignored",
+      "ms": 142,
+      "detail": {
+        "libraryRequests": 0
+      }
+    },
+    {
+      "stage": "start:declined_connection_no_download"
+    },
+    {
+      "stage": "pass:declined_connection_no_download",
+      "name": "declined_connection_no_download",
+      "ms": 0,
+      "detail": {
+        "libraryRequests": 0
+      }
+    },
+    {
+      "stage": "start:normal_activation_and_release"
+    },
+    {
+      "stage": "pass:normal_activation_and_release",
+      "name": "normal_activation_and_release",
+      "ms": 3,
+      "detail": {
+        "activation": true,
+        "oneLoad": true,
+        "oneUnload": true,
+        "retryAllowed": true,
+        "realInference": false
+      }
+    },
+    {
+      "stage": "start:wrong_smoke_response_is_rejected_and_recoverable"
+    },
+    {
+      "stage": "pass:wrong_smoke_response_is_rejected_and_recoverable",
+      "name": "wrong_smoke_response_is_rejected_and_recoverable",
+      "ms": 3,
+      "detail": {
+        "badGreetingRejected": true,
+        "cleanupConfirmed": true,
+        "retrySucceeded": true
+      }
+    },
+    {
+      "stage": "start:unload_timeout_does_not_hold_ui_or_reopen_engine"
+    },
+    {
+      "stage": "pass:unload_timeout_does_not_hold_ui_or_reopen_engine",
+      "name": "unload_timeout_does_not_hold_ui_or_reopen_engine",
+      "ms": 12002,
+      "detail": {
+        "reloadAdvice": true,
+        "detached": true,
+        "duplicateBlocked": true,
+        "recordsUnchanged": true,
+        "unloadDeadlineMs": 12001
+      }
+    },
+    {
+      "stage": "checkpoint",
+      "phase": "normal",
+      "errors": []
+    },
+    {
+      "stage": "start:abort_during_stalled_model_reload"
+    },
+    {
+      "stage": "pass:abort_during_stalled_model_reload",
+      "name": "abort_during_stalled_model_reload",
+      "ms": 193,
+      "detail": {
+        "reloadAdvice": true,
+        "detached": true,
+        "duplicateBlocked": true,
+        "recordsUnchanged": true,
+        "oneCleanup": true,
+        "lateReloadIgnored": true
+      }
+    },
+    {
+      "stage": "checkpoint",
+      "phase": "reload",
+      "errors": []
+    },
+    {
+      "stage": "start:automatic_timeout_during_stalled_smoke_test"
+    },
+    {
+      "stage": "pass:automatic_timeout_during_stalled_smoke_test",
+      "name": "automatic_timeout_during_stalled_smoke_test",
+      "ms": 1353,
+      "detail": {
+        "reloadAdvice": true,
+        "detached": true,
+        "duplicateBlocked": true,
+        "recordsUnchanged": true,
+        "automaticTimeout": true,
+        "lateSmokeIgnored": true,
+        "fixtureEnableTimeoutMs": 1200
+      }
+    }
+  ]
+}

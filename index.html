@@ -13286,7 +13286,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第211段階 / V39</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第217段階 / V40</span></h2>
             ${!isLocked?`<details id="trial162-guide" class="settings-group bg-white border border-slate-200 rounded-2xl p-3 space-y-2"><summary class="font-bold text-sm cursor-pointer">実機テストの確認手順（試験版）</summary>
               <p class="text-xs text-slate-600">この版は個人用の検証段階です。AI・OCR・JANの実認識、iPhoneの永続保存は未確認です。基本機能はAIなしでも使えます。</p>
               <ol class="list-decimal pl-5 space-y-2 text-xs text-slate-700">
@@ -18672,26 +18672,51 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)app.clearRe
   const adapter150={version:1,execution:'on-device',generate:generate150};
   function paint150(){const root=root150();if(!root)return;const get=k=>root.querySelector('#ai150-'+k);if(!get('init'))return;
     get('init').disabled=recovery203||!!lib150||init150||!!busy;get('enable').disabled=recovery203||!lib150||selected!==id150||!!busy||enabling150||attached150||generating150;
-    get('disable').disabled=recovery203||!attached150||generating150||enabling150;get('state').textContent=recovery203?recoveryMessage203:stalled159?'AI中止処理が未完了／続く場合はページを再読み込み':attached150?'端末内AI有効（試験版）':enabling150?'AIを初期化・確認中…':lib150?'実行ライブラリ接続済み／会話AIは未有効化':init150?'ライブラリ読み込み中…':'未接続（任意）';
+    get('disable').disabled=recovery203||!attached150||generating150||enabling150;get('state').textContent=recovery203?recoveryMessage203:stalled159?'AI中止処理が未完了／続く場合はページを再読み込み':attached150?'端末内AI有効（試験版）':enabling150?'AIを初期化・確認中…':lib150?'実行ライブラリ接続済み／会話AIは未有効化':init150?'GPU・ライブラリ確認中…':'未接続（任意）';
     if(get('reload'))get('reload').hidden=!(recovery203||stalled159);if(recovery203||enabling150||init150){root.querySelector('#ai149-select').disabled=true;root.querySelector('#ai149-install').disabled=true;root.querySelector('#ai149-remove').disabled=true;}
   }
   const oldRefresh150=app.refreshAI149;
   app.refreshAI149=async function(){const p=oldRefresh150.call(this);paint150();await p;paint150();};
   const oldSelect150=app.selectAI149;
   app.selectAI149=function(id){if(init150||enabling150||generating150)return;oldSelect150.call(this,id);};
+  // Stage217: local capability check before CDN request, not an inference test.
+  let initCtl217=null;
   app.initAI150=async function(){
     if(!access(this)||!root150()||init150||lib150||busy)return;
-    if(!window.isSecureContext||!navigator.gpu){this.showToast('HTTPSとWebGPU対応端末が必要です');return;}
-    if(!confirm('外部配布元（jsDelivr）から試験用WebLLMを読み込みます。会話を送るクラウドAIではありません。軽量候補（0.8B）に切り替えて接続しますか？'))return;
-    const initialRoot=root150();init150=true;paint150();
+    const fail=msg=>{diag302(msg);this.showToast(msg);};
+    if(!window.isSecureContext||typeof navigator.gpu?.requestAdapter!=='function'){
+      fail('この起動環境はWebGPUに対応していません。モデルはダウンロードされません。');return;
+    }
+    if(!confirm('端末のGPUを先に確認し、対応している場合だけ外部配布元（jsDelivr）から試験用WebLLMを読み込みます。会話を送るクラウドAIではありません。接続しますか？'))return;
+    const initialRoot=root150(),ctl=new AbortController();initCtl217=ctl;init150=true;paint150();
+    const active=()=>!ctl.signal.aborted&&access(this)&&root150()===initialRoot&&initialRoot.isConnected&&!document.hidden;
+    let rejectStop;const stop=new Promise((_,reject)=>{rejectStop=reject;});
+    const onAbort=()=>rejectStop(new Error('接続を中止しました'));
+    ctl.signal.addEventListener('abort',onAbort,{once:true});
+    const wait=(work,ms,msg)=>readDeadline159(Promise.race([work,stop]),ms,msg);
+    let phase='gpu';
     try{
-      const lib=await readDeadline159(import('https://esm.run/@mlc-ai/web-llm@0.2.89'),30000,'AI実行ライブラリの読み込みが時間切れになりました');
+      diag302('端末のGPUを確認中（モデル未ダウンロード）');
+      const adapter=await wait(Promise.resolve().then(()=>navigator.gpu.requestAdapter()),8000,'GPU確認時間超過');
+      if(!active())return;
+      if(!adapter){fail('利用できるGPUが見つかりません。モデルはダウンロードされません。');return;}
+      if(adapter.features?.has('shader-f16')!==true){fail('このGPUは現在のAIモデルに必要な半精度演算（shader-f16）に対応していません。モデルはダウンロードされません。');return;}
+      phase='library';diag302('GPUの半精度演算に対応・実行ライブラリを読み込み中');
+      const lib=await wait(import('https://esm.run/@mlc-ai/web-llm@0.2.89'),30000,'AI実行ライブラリの読み込みが時間切れになりました');
       if(!lib.prebuiltAppConfig?.model_list?.some(m=>m.model_id===model150)||!['MLCEngine','hasModelInCache','deleteModelAllInfoInCache'].every(k=>typeof lib[k]==='function'))throw new Error('ライブラリが対応していません');
-      if(!access(this)||root150()!==initialRoot)return;
+      if(!active())return;
       config150={...lib.prebuiltAppConfig,cacheBackend:'cache'};lib150=lib;
       this.ai149RegisterModelManager(manager150);select(id150);const sel=root150()?.querySelector('#ai149-select');if(sel)sel.value=id150;
-    }catch(e){lib150=null;config150=null;this.showToast('AI実行ライブラリを読み込めませんでした。通信を確認して再試行してください。');}
-    finally{init150=false;this.refreshAI149();}
+      diag302('GPUの半精度演算・実行ライブラリ確認済み（AIの応答は未確認）');
+    }catch(e){
+      lib150=null;config150=null;
+      if(active())fail(phase==='gpu'?(e?.message==='GPU確認時間超過'?'GPUの確認が時間切れになりました。再試行してください。':'GPUを確認できませんでした。再試行してください。'):'AI実行ライブラリを読み込めませんでした。通信を確認して再試行してください。');
+    }finally{
+      ctl.signal.removeEventListener('abort',onAbort);
+      if(ctl.signal.aborted&&root150()===initialRoot&&initialRoot.isConnected)diag302('AI接続を中止（モデル未ダウンロード）');
+      if(initCtl217===ctl)initCtl217=null;
+      init150=false;this.refreshAI149();
+    }
   };
   let enableCtl150=null;
   app.enableAI150=async function(){
@@ -18712,7 +18737,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)app.clearRe
     finally{clearTimeout(timer);enableCtl150=null;enabling150=false;this.refreshAI149();}
   };
   app.disableAI150=async function(){if(!access(this)||!attached150||generating150||enabling150)return;enabling150=true;this.chef114RegisterLocal(null);attached150=false;paint150();try{await unload150();}catch(_){this.showToast('AIの解放に失敗しました。ページを再読み込みしてください');}finally{enabling150=false;this.refreshAI149();}};
-  const cancelEnable150=()=>{if(enableCtl150){enableCtl150.abort();try{engine150?.interruptGenerate();}catch(_){}}};
+  const cancelEnable150=()=>{initCtl217?.abort();if(enableCtl150){enableCtl150.abort();try{engine150?.interruptGenerate();}catch(_){}}};
   const open150=app.openGenericModal, close150=app.closeGenericModal;
   app.openGenericModal=function(...a){cancelEnable150();return open150.apply(this,a);};
   app.closeGenericModal=function(...a){cancelEnable150();return close150.apply(this,a);};
@@ -18720,7 +18745,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)app.clearRe
   const openModels150=app.openAI149;
   app.openAI149=function(){openModels150.call(this);const root=root150();if(!root)return;
     const box=document.createElement('div');box.className='border rounded-xl p-3 space-y-2 bg-white';
-    box.innerHTML=`<p class="font-bold">実験版：WebLLM 0.2.89</p><p class="text-xs">まずは Qwen3.5 0.8B のみ。配布モデル約447MB、実行ファイルを含め約500MBを目安に確保してください。実行メモリは別途必要です。通信料に注意してください。CDNのコードを利用する試験版です。会話の推論は端末内で行う設計ですが、オフライン・実機動作は未検証です。</p><p id="ai150-state" role="status" class="text-sm"></p><button id="ai150-reload" type="button" hidden class="w-full border rounded-xl p-2 font-bold" onclick="app.reloadAI203()">ページを再読み込み</button><p id="ai302-diagnostic" class="text-xs"></p><p id="ai302-progress" class="text-xs"></p><p class="text-xs">試作302：初期化設定を試作300と同じ4096に戻しました。直近の処理段階のみ端末内に保存します。途中で画面が落ちた場合、この表示を確認してください。</p><button id="ai150-init" type="button" class="w-full border rounded-xl p-2 disabled:opacity-50" onclick="app.initAI150()">1. 実行ライブラリを接続</button><p class="text-xs">2. 下のダウンロードでモデルを保存</p><button id="ai150-enable" type="button" class="w-full border rounded-xl p-2 disabled:opacity-50" onclick="app.enableAI150()">3. 応答をテストしてAIを有効にする</button><button id="ai150-disable" type="button" class="w-full border rounded-xl p-2 disabled:opacity-50" onclick="app.disableAI150()">AIを停止（モデルは残す）</button><button type="button" class="w-full border rounded-xl p-2" onclick="app.ai149Cancel();app.cancelAI150()">AI初期化・ダウンロードを中止</button><p class="text-xs">再読み込み後は再接続・有効化が必要です。モデルの保存はブラウザによって消去されることがあります。</p><p class="text-xs"><a href="https://github.com/mlc-ai/web-llm" target="_blank" rel="noopener noreferrer">WebLLM（MLC AI）</a> ／ <a href="https://huggingface.co/mlc-ai/Qwen3.5-0.8B-q4f16_1-MLC" target="_blank" rel="noopener noreferrer">配布モデル</a> ／ <a href="https://huggingface.co/Qwen/Qwen3.5-0.8B" target="_blank" rel="noopener noreferrer">原モデル（Qwen）</a></p>`;
+    box.innerHTML=`<p class="font-bold">実験版：WebLLM 0.2.89</p><p class="text-xs">まずは Qwen3.5 0.8B のみ。GPUの半精度演算（shader-f16）対応を先に確認します。対応していても実際の応答は別途確認が必要です。配布モデル約447MB、実行ファイルを含め約500MBを目安に確保してください。実行メモリは別途必要です。通信料に注意してください。CDNのコードを利用する試験版です。会話の推論は端末内で行う設計ですが、オフライン・実機動作は未検証です。</p><p id="ai150-state" role="status" class="text-sm"></p><button id="ai150-reload" type="button" hidden class="w-full border rounded-xl p-2 font-bold" onclick="app.reloadAI203()">ページを再読み込み</button><p id="ai302-diagnostic" class="text-xs"></p><p id="ai302-progress" class="text-xs"></p><p class="text-xs">試作302：初期化設定を試作300と同じ4096に戻しました。直近の処理段階のみ端末内に保存します。途中で画面が落ちた場合、この表示を確認してください。</p><button id="ai150-init" type="button" class="w-full border rounded-xl p-2 disabled:opacity-50" onclick="app.initAI150()">1. 実行ライブラリを接続</button><p class="text-xs">2. 下のダウンロードでモデルを保存</p><button id="ai150-enable" type="button" class="w-full border rounded-xl p-2 disabled:opacity-50" onclick="app.enableAI150()">3. 応答をテストしてAIを有効にする</button><button id="ai150-disable" type="button" class="w-full border rounded-xl p-2 disabled:opacity-50" onclick="app.disableAI150()">AIを停止（モデルは残す）</button><button type="button" class="w-full border rounded-xl p-2" onclick="app.ai149Cancel();app.cancelAI150()">AI初期化・ダウンロードを中止</button><p class="text-xs">再読み込み後は再接続・有効化が必要です。モデルの保存はブラウザによって消去されることがあります。</p><p class="text-xs"><a href="https://github.com/mlc-ai/web-llm" target="_blank" rel="noopener noreferrer">WebLLM（MLC AI）</a> ／ <a href="https://huggingface.co/mlc-ai/Qwen3.5-0.8B-q4f16_1-MLC" target="_blank" rel="noopener noreferrer">配布モデル</a> ／ <a href="https://huggingface.co/Qwen/Qwen3.5-0.8B" target="_blank" rel="noopener noreferrer">原モデル（Qwen）</a></p>`;
     root.prepend(box);box.querySelector('#ai302-diagnostic').textContent='直近のAI処理：'+lastDiag302();box.insertAdjacentHTML("beforeend",`<details id="ai151-license" class="border rounded-xl p-3 space-y-2 bg-white"><summary class="font-bold cursor-pointer">使用しているAI・ライセンス情報</summary>
 <p class="text-xs">試験版の外部AI構成（確認日：2026-12-10）。おうちレシピは以下の開発元の公式製品ではありません。モデルの重み・実行ライブラリを改変せず、アプリから接続する構成です。</p>
 <div class="border rounded-lg p-2 space-y-1"><p class="font-bold text-sm">原モデル：Qwen3.5-0.8B</p><p class="text-xs">Copyright 2026 Alibaba Cloud</p><p class="text-xs">Apache License 2.0（原モデルのLICENSEで確認）</p><p class="text-xs"><a class="underline" href="https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">原モデルのライセンス原文</a></p></div>
