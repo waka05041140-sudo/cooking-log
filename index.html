@@ -13286,7 +13286,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第217段階 / V40</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第218段階 / V41</span></h2>
             ${!isLocked?`<details id="trial162-guide" class="settings-group bg-white border border-slate-200 rounded-2xl p-3 space-y-2"><summary class="font-bold text-sm cursor-pointer">実機テストの確認手順（試験版）</summary>
               <p class="text-xs text-slate-600">この版は個人用の検証段階です。AI・OCR・JANの実認識、iPhoneの永続保存は未確認です。基本機能はAIなしでも使えます。</p>
               <ol class="list-decimal pl-5 space-y-2 text-xs text-slate-700">
@@ -21876,13 +21876,86 @@ a.reportNutritionRows=function(logs){if(this.nutritionMode()==='off'||!this.isPe
    return {id:r.id,title:r.title,category:r.dishCategory||'その他',ingredients,candidates,priority:priority.has(r.id),firstBatch:firstBatch.has(r.id),order};
   });
  };
- const label=r=>r.candidates.length?'対応済み':r.firstBatch?'第1便依頼済み':'第2便未照合・依頼保留';
+ // Stage218: explicit device-local request ledger; never adopts artwork.
+ const batchKey218='ouchi.art218.requestBatches.v1';
+ let batches218=[],error218='';
+ const batchNumber218=id=>firstBatch.has(id)?1:(()=>{const n=batches218.findIndex(b=>b.includes(id));return n<0?0:n+2;})();
+ const missing218=()=>rows.filter(r=>!r.candidates.length&&!batchNumber218(r.id)).sort(sort);
+ function read218(){
+  try{
+   const raw=localStorage.getItem(batchKey218),value=raw===null?[]:JSON.parse(raw),known=new Set(rows.map(r=>r.id)),used=new Set(firstBatch);
+   if(!Array.isArray(value)||value.length>80)throw Error('invalid ledger');
+   for(const [i,b] of value.entries()){
+    if(!Array.isArray(b)||!b.length||b.length>16||(i===0&&b.length!==16))throw Error('invalid batch');
+    for(const id of b){if(typeof id!=='string'||!known.has(id)||used.has(id))throw Error('invalid recipe');used.add(id);}
+   }
+   batches218=value;error218='';return true;
+  }catch(_){batches218=[];error218='依頼履歴を読み込めません。重複防止のため追加登録・候補作成を停止しています。';return false;}
+ }
+ const batchEl218=key=>root()?.querySelector('[data-art218-'+key+']');
+ function paint218(msg=''){
+  if(!batchEl218('summary'))return;
+  const count=batches218.reduce((n,b)=>n+b.length,16),next=missing218().length;
+  batchEl218('summary').textContent=error218||(!batches218.length?'第1便16品のみ確認済み。第2便の16品を照合してください。':'登録済み '+count+'品（第'+(batches218.length+1)+'便まで）／画像未対応・履歴未登録 '+next+'品');
+  batchEl218('make').disabled=!!error218||!batches218.length||!next;
+  batchEl218('register').disabled=!!error218||!next;
+  batchEl218('undo').disabled=!!error218||!batches218.length;
+  batchEl218('input').placeholder=batches218.length?'実際に依頼した料理名（1行1品）':'第2便の料理名16品（1行1品）';
+  batchEl218('message').textContent=msg||error218;
+ }
+ function save218(value){
+  try{localStorage.setItem(batchKey218,JSON.stringify(value));batches218=value;return true;}
+  catch(_){paint218('依頼履歴を保存できませんでした。登録内容は変更していません。');return false;}
+ }
+ function parse218(raw){
+  if(raw.length>5000)throw Error('料理名だけを1行1品で入力してください。');
+  const input=raw.split(/\r?\n/).map(s=>s.normalize('NFKC').trim().replace(/^(?:[-・●]\s*|\d{1,3}[.)、:：]\s*)/u,'').trim()).filter(Boolean);
+  const remain=missing218(),required=batches218.length?Math.min(16,remain.length):16;
+  if(!required||input.length!==required)throw Error('料理名またはレシピIDを'+required+'品、1行ずつ入力してください。');
+  const ids=[],seen=new Set();
+  for(const line of input){
+   const q=normalize(line),matches=rows.filter(r=>normalize(r.id)===q||normalize(r.title)===q);
+   if(matches.length!==1)throw Error('一致する料理を1品に特定できません：'+line.slice(0,65));
+   const r=matches[0];
+   if(r.candidates.length)throw Error('画像対応済みの料理です：'+r.title);
+   if(batchNumber218(r.id)||seen.has(r.id))throw Error('重複または登録済みの料理です：'+r.title);
+   ids.push(r.id);seen.add(r.id);
+  }
+  return ids;
+ }
+ app.art218Draft=function(){
+  if(!root()||this.isSecurityLocked()||!read218()){paint218();return;}
+  if(!batches218.length){paint218('第2便を照合するまで、新規候補は作成しません。');return;}
+  const next=missing218().slice(0,16);
+  batchEl218('input').value=next.map(r=>r.title).join('\n');
+  paint218(next.length?'候補を表示しました。Geminiへ送信した後にだけ、依頼済みとして登録してください。':'候補はありません。');
+ };
+ app.art218Register=function(){
+  if(!root()||this.isSecurityLocked()||!read218()){paint218();return;}
+  try{
+   const ids=parse218(batchEl218('input').value),num=batches218.length+2;
+   if(!window.confirm('実際に依頼した第'+num+'便の'+ids.length+'品を登録しますか？画像自体は追加されません。'))return;
+   if(!read218()){paint218();return;}
+   const verified=parse218(batchEl218('input').value);
+   if(batches218.length+2!==num||JSON.stringify(ids)!==JSON.stringify(verified))throw Error('依頼履歴が変わりました。再確認してください。');
+   if(save218([...batches218,ids])){batchEl218('input').value='';this.art201Draw(true);paint218('第'+num+'便を依頼履歴に登録しました。');}
+  }catch(err){paint218(String(err.message||'料理名を確認してください。'));}
+ };
+ app.art218Undo=function(){
+  if(!root()||this.isSecurityLocked()||!read218()||!batches218.length){paint218();return;}
+  const num=batches218.length+1,snapshot=JSON.stringify(batches218);
+  if(!window.confirm('第'+num+'便の依頼履歴だけを取り消しますか？画像・料理・端末内の記録は削除しません。'))return;
+  if(!read218()||JSON.stringify(batches218)!==snapshot){paint218('依頼履歴が変わりました。再確認してください。');return;}
+  if(save218(batches218.slice(0,-1))){this.art201Draw(true);paint218('第'+num+'便の登録を取り消しました。');}
+ };
+ const label=r=>r.candidates.length?'対応済み':batchNumber218(r.id)?'第'+batchNumber218(r.id)+'便依頼済み':error218||!batches218.length?'第2便未照合・依頼保留':'依頼履歴未登録';
  const filterRows=()=>{const q=normalize(query()),s=scope(),c=category();
   // A complete known ID selects one exact recipe, not longer IDs with the same prefix.
   const exactId=q&&rows.find(r=>normalize(r.id)===q)?.id;
   return rows.filter(r=>{
   if(c&&r.category!==c)return false;
   if(s==='missing'&&r.candidates.length||s==='linked'&&!r.candidates.length||s==='priority'&&(r.candidates.length||!r.priority)||s==='first'&&(r.candidates.length||!r.firstBatch))return false;
+  if(s==='requested'&&!batchNumber218(r.id)||s==='unregistered'&&(r.candidates.length||batchNumber218(r.id)||error218||!batches218.length))return false;
   return exactId?r.id===exactId:!q||[r.title,r.id,...r.ingredients].some(v=>normalize(v).includes(q));
  }).sort(sort);};
  const csvCell=v=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,m=>"'"+m).replace(/"/g,'""')+'"';
@@ -21892,21 +21965,30 @@ a.reportNutritionRows=function(logs){if(this.nutritionMode()==='off'||!this.isPe
  };
  app.art201Open=function(){
   if(this.isSecurityLocked())return;
-  rows=this.art201Rows();page=0;
+  rows=this.art201Rows();page=0;read218();
   const linked=rows.filter(r=>r.candidates.length).length,missing=rows.length-linked,used=new Set(rows.flatMap(r=>r.candidates.map(x=>x.key))).size;
   const keys=new Set(rows.flatMap(r=>r.candidates.map(x=>x.key))),holds=held.filter(h=>!keys.has(h.key));
   const cats=[...new Set(rows.map(r=>r.category))];
   this.openGenericModal(`<div id="art201-root" class="p-3 space-y-3 min-h-0 overflow-y-auto" style="min-height:0;overflow-y:auto;flex:1"><div class="flex items-center justify-between"><h3 class="font-bold text-lg">料理画像の対応状況</h3><button type="button" class="p-2" aria-label="閉じる" onclick="app.closeGenericModal()">✕</button></div>
    <div class="grid grid-cols-3 gap-2 text-center"><div class="rounded-xl bg-slate-50 border p-2"><div class="text-xs">全レシピ</div><b class="text-lg" data-art201-total>${rows.length}</b></div><div class="rounded-xl bg-emerald-50 border p-2"><div class="text-xs">対応済み</div><b class="text-lg" data-art201-linked>${linked}</b></div><div class="rounded-xl bg-amber-50 border p-2"><div class="text-xs">未対応</div><b class="text-lg" data-art201-missing>${missing}</b></div></div>
    <p class="text-xs text-slate-500">標準レシピの自動画像候補を集計しています。手動設定・個人レシピ・画像の実際の表示結果は含みません。</p>
-   <div class="grid grid-cols-2 gap-2"><label class="text-xs">表示対象<select data-art201-status class="block w-full border rounded-xl p-2 text-sm" onchange="app.art201Draw(true)"><option value="missing">未対応</option><option value="priority">定番優先</option><option value="first">第1便依頼済み</option><option value="linked">対応済み</option><option value="all">すべて</option></select></label><label class="text-xs">料理分類<select data-art201-category class="block w-full border rounded-xl p-2 text-sm" onchange="app.art201Draw(true)"><option value="">すべて</option>${cats.map(c=>'<option>'+e(c)+'</option>').join('')}</select></label></div>
+   <div class="grid grid-cols-2 gap-2"><label class="text-xs">表示対象<select data-art201-status class="block w-full border rounded-xl p-2 text-sm" onchange="app.art201Draw(true)"><option value="missing">未対応</option><option value="priority">定番優先</option><option value="first">第1便依頼済み</option><option value="requested">依頼登録済み（全便）</option><option value="unregistered">依頼履歴未登録</option><option value="linked">対応済み</option><option value="all">すべて</option></select></label><label class="text-xs">料理分類<select data-art201-category class="block w-full border rounded-xl p-2 text-sm" onchange="app.art201Draw(true)"><option value="">すべて</option>${cats.map(c=>'<option>'+e(c)+'</option>').join('')}</select></label></div>
    <input data-art201-query type="search" class="w-full border rounded-xl p-2" placeholder="料理名・材料名・IDで検索" aria-label="料理名・材料名・IDで検索" oninput="app.art201Draw(true)">
-   <p class="text-xs text-slate-600">第1便16品は依頼済み。第2便の16品は原文未照合のため、その他の未対応品も新規依頼済みか未依頼か未確定です。</p>
+   <details class="border rounded-xl p-3 space-y-2"><summary class="font-bold text-sm cursor-pointer">Gemini画像依頼の管理</summary>
+    <p data-art218-summary class="text-sm font-bold" role="status"></p>
+    <p class="text-xs text-slate-600">依頼の原文から料理名だけを1行1品で貼り付けます。第2便を確認するまで次の候補は出しません。実際に送信した後にだけ登録してください。</p>
+    <textarea data-art218-input rows="7" class="w-full border rounded-xl p-2 text-sm" aria-label="画像依頼の料理名"></textarea>
+    <button type="button" data-art218-make class="w-full border rounded-xl p-2 font-bold disabled:opacity-50" onclick="app.art218Draft()">次の候補を表示（最大16品）</button>
+    <button type="button" data-art218-register class="w-full border rounded-xl p-2 font-bold disabled:opacity-50" onclick="app.art218Register()">実際に依頼した料理を登録</button>
+    <button type="button" data-art218-undo class="w-full border rounded-xl p-2 text-sm disabled:opacity-50" onclick="app.art218Undo()">最後の便の登録を取り消す</button>
+    <p data-art218-message role="status" aria-live="polite" class="text-xs text-slate-700"></p>
+    <p class="text-xs text-slate-500">依頼履歴はこの端末にのみ保存し、通常のバックアップには含みません。「依頼登録済み」の絞り込みからCSVで控えを保存できます。画像は採用・追加しません。</p>
+   </details>
    <button data-art201-export type="button" class="w-full border rounded-xl py-2 font-bold" onclick="app.art201Export()">絞り込み結果をCSV出力</button>
    <p data-art201-count class="text-xs font-bold" role="status"></p>
    <div class="flex items-center justify-between gap-3"><button type="button" data-art201-prev class="px-4 py-2 border rounded-xl" onclick="app.art201Page(-1)">前へ</button><span data-art201-page class="text-xs"></span><button type="button" data-art201-next class="px-4 py-2 border rounded-xl" onclick="app.art201Page(1)">次へ</button></div>
    <details class="border rounded-xl p-3"><summary class="font-bold text-sm cursor-pointer">保留・未使用の画像（${holds.length}枚）</summary><p class="text-xs text-slate-500 mt-2">全画像${this.offline199Paths().length}枚・利用候補${used}キー。保留画像は自動採用しません。</p>${holds.map(h=>`<details class="rounded-lg border p-2 mt-2"><summary class="font-bold text-xs">${e(h.name)}（${e(h.id)}）</summary><p class="text-xs mt-2">${e(h.reason)}</p><button type="button" data-art201-key="${e(h.key)}" data-art201-name="${e(h.name)}" class="border rounded-lg p-2 mt-2 text-xs" onclick="app.art201Preview(this)">画像を確認</button><div data-art201-preview class="mt-1"></div></details>`).join('')}</details><div data-art201-list class="space-y-2"></div></div>`);
-  this.art201Draw(true);
+  this.art201Draw(true);paint218();
  };
  app.art201Draw=function(reset=false){
   const el=root();if(!el)return;if(reset)page=0;view=filterRows();
