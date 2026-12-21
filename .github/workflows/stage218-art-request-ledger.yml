@@ -1,0 +1,256 @@
+name: Stage 218 reconcile artwork request batches
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage218-art-request-ledger.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify request history without changing recipes or pictures
+        run: |
+          set -e
+          cat >/tmp/stage218-patch.py <<'PATCH218'
+          from pathlib import Path
+          import hashlib
+          p=Path('index.html');raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='b9e554795c12a48857055515e3fe297c0ab476391c4065e46514660e1c550f80'
+          s=raw.decode('utf-8')
+          Path('/tmp/stage218-base.html').write_bytes(raw)
+          pairs=[[" const label=r=>r.candidates.length?'対応済み':r.firstBatch?'第1便依頼済み':'第2便未照合・依頼保留';"," // Stage218: explicit device-local request ledger; never adopts artwork.\n const batchKey218='ouchi.art218.requestBatches.v1';\n let batches218=[],error218='';\n const batchNumber218=id=>firstBatch.has(id)?1:(()=>{const n=batches218.findIndex(b=>b.includes(id));return n<0?0:n+2;})();\n const missing218=()=>rows.filter(r=>!r.candidates.length&&!batchNumber218(r.id)).sort(sort);\n function read218(){\n  try{\n   const raw=localStorage.getItem(batchKey218),value=raw===null?[]:JSON.parse(raw),known=new Set(rows.map(r=>r.id)),used=new Set(firstBatch);\n   if(!Array.isArray(value)||value.length>80)throw Error('invalid ledger');\n   for(const [i,b] of value.entries()){\n    if(!Array.isArray(b)||!b.length||b.length>16||(i===0&&b.length!==16))throw Error('invalid batch');\n    for(const id of b){if(typeof id!=='string'||!known.has(id)||used.has(id))throw Error('invalid recipe');used.add(id);}\n   }\n   batches218=value;error218='';return true;\n  }catch(_){batches218=[];error218='依頼履歴を読み込めません。重複防止のため追加登録・候補作成を停止しています。';return false;}\n }\n const batchEl218=key=>root()?.querySelector('[data-art218-'+key+']');\n function paint218(msg=''){\n  if(!batchEl218('summary'))return;\n  const count=batches218.reduce((n,b)=>n+b.length,16),next=missing218().length;\n  batchEl218('summary').textContent=error218||(!batches218.length?'第1便16品のみ確認済み。第2便の16品を照合してください。':'登録済み '+count+'品（第'+(batches218.length+1)+'便まで）／画像未対応・履歴未登録 '+next+'品');\n  batchEl218('make').disabled=!!error218||!batches218.length||!next;\n  batchEl218('register').disabled=!!error218||!next;\n  batchEl218('undo').disabled=!!error218||!batches218.length;\n  batchEl218('input').placeholder=batches218.length?'実際に依頼した料理名（1行1品）':'第2便の料理名16品（1行1品）';\n  batchEl218('message').textContent=msg||error218;\n }\n function save218(value){\n  try{localStorage.setItem(batchKey218,JSON.stringify(value));batches218=value;return true;}\n  catch(_){paint218('依頼履歴を保存できませんでした。登録内容は変更していません。');return false;}\n }\n function parse218(raw){\n  if(raw.length>5000)throw Error('料理名だけを1行1品で入力してください。');\n  const input=raw.split(/\\r?\\n/).map(s=>s.normalize('NFKC').trim().replace(/^(?:[-・●]\\s*|\\d{1,3}[.)、:：]\\s*)/u,'').trim()).filter(Boolean);\n  const remain=missing218(),required=batches218.length?Math.min(16,remain.length):16;\n  if(!required||input.length!==required)throw Error('料理名またはレシピIDを'+required+'品、1行ずつ入力してください。');\n  const ids=[],seen=new Set();\n  for(const line of input){\n   const q=normalize(line),matches=rows.filter(r=>normalize(r.id)===q||normalize(r.title)===q);\n   if(matches.length!==1)throw Error('一致する料理を1品に特定できません：'+line.slice(0,65));\n   const r=matches[0];\n   if(r.candidates.length)throw Error('画像対応済みの料理です：'+r.title);\n   if(batchNumber218(r.id)||seen.has(r.id))throw Error('重複または登録済みの料理です：'+r.title);\n   ids.push(r.id);seen.add(r.id);\n  }\n  return ids;\n }\n app.art218Draft=function(){\n  if(!root()||this.isSecurityLocked()||!read218()){paint218();return;}\n  if(!batches218.length){paint218('第2便を照合するまで、新規候補は作成しません。');return;}\n  const next=missing218().slice(0,16);\n  batchEl218('input').value=next.map(r=>r.title).join('\\n');\n  paint218(next.length?'候補を表示しました。Geminiへ送信した後にだけ、依頼済みとして登録してください。':'候補はありません。');\n };\n app.art218Register=function(){\n  if(!root()||this.isSecurityLocked()||!read218()){paint218();return;}\n  try{\n   const ids=parse218(batchEl218('input').value),num=batches218.length+2;\n   if(!window.confirm('実際に依頼した第'+num+'便の'+ids.length+'品を登録しますか？画像自体は追加されません。'))return;\n   if(!read218()){paint218();return;}\n   const verified=parse218(batchEl218('input').value);\n   if(batches218.length+2!==num||JSON.stringify(ids)!==JSON.stringify(verified))throw Error('依頼履歴が変わりました。再確認してください。');\n   if(save218([...batches218,ids])){batchEl218('input').value='';this.art201Draw(true);paint218('第'+num+'便を依頼履歴に登録しました。');}\n  }catch(err){paint218(String(err.message||'料理名を確認してください。'));}\n };\n app.art218Undo=function(){\n  if(!root()||this.isSecurityLocked()||!read218()||!batches218.length){paint218();return;}\n  const num=batches218.length+1,snapshot=JSON.stringify(batches218);\n  if(!window.confirm('第'+num+'便の依頼履歴だけを取り消しますか？画像・料理・端末内の記録は削除しません。'))return;\n  if(!read218()||JSON.stringify(batches218)!==snapshot){paint218('依頼履歴が変わりました。再確認してください。');return;}\n  if(save218(batches218.slice(0,-1))){this.art201Draw(true);paint218('第'+num+'便の登録を取り消しました。');}\n };\n const label=r=>r.candidates.length?'対応済み':batchNumber218(r.id)?'第'+batchNumber218(r.id)+'便依頼済み':error218||!batches218.length?'第2便未照合・依頼保留':'依頼履歴未登録';"],["  if(s==='missing'&&r.candidates.length||s==='linked'&&!r.candidates.length||s==='priority'&&(r.candidates.length||!r.priority)||s==='first'&&(r.candidates.length||!r.firstBatch))return false;","  if(s==='missing'&&r.candidates.length||s==='linked'&&!r.candidates.length||s==='priority'&&(r.candidates.length||!r.priority)||s==='first'&&(r.candidates.length||!r.firstBatch))return false;\n  if(s==='requested'&&!batchNumber218(r.id)||s==='unregistered'&&(r.candidates.length||batchNumber218(r.id)||error218||!batches218.length))return false;"],["   <div class=\"grid grid-cols-2 gap-2\"><label class=\"text-xs\">表示対象<select data-art201-status class=\"block w-full border rounded-xl p-2 text-sm\" onchange=\"app.art201Draw(true)\"><option value=\"missing\">未対応</option><option value=\"priority\">定番優先</option><option value=\"first\">第1便依頼済み</option><option value=\"linked\">対応済み</option><option value=\"all\">すべて</option></select></label><label class=\"text-xs\">料理分類<select data-art201-category class=\"block w-full border rounded-xl p-2 text-sm\" onchange=\"app.art201Draw(true)\"><option value=\"\">すべて</option>${cats.map(c=>'<option>'+e(c)+'</option>').join('')}</select></label></div>","   <div class=\"grid grid-cols-2 gap-2\"><label class=\"text-xs\">表示対象<select data-art201-status class=\"block w-full border rounded-xl p-2 text-sm\" onchange=\"app.art201Draw(true)\"><option value=\"missing\">未対応</option><option value=\"priority\">定番優先</option><option value=\"first\">第1便依頼済み</option><option value=\"requested\">依頼登録済み（全便）</option><option value=\"unregistered\">依頼履歴未登録</option><option value=\"linked\">対応済み</option><option value=\"all\">すべて</option></select></label><label class=\"text-xs\">料理分類<select data-art201-category class=\"block w-full border rounded-xl p-2 text-sm\" onchange=\"app.art201Draw(true)\"><option value=\"\">すべて</option>${cats.map(c=>'<option>'+e(c)+'</option>').join('')}</select></label></div>"],["   <p class=\"text-xs text-slate-600\">第1便16品は依頼済み。第2便の16品は原文未照合のため、その他の未対応品も新規依頼済みか未依頼か未確定です。</p>","   <details class=\"border rounded-xl p-3 space-y-2\"><summary class=\"font-bold text-sm cursor-pointer\">Gemini画像依頼の管理</summary>\n    <p data-art218-summary class=\"text-sm font-bold\" role=\"status\"></p>\n    <p class=\"text-xs text-slate-600\">依頼の原文から料理名だけを1行1品で貼り付けます。第2便を確認するまで次の候補は出しません。実際に送信した後にだけ登録してください。</p>\n    <textarea data-art218-input rows=\"7\" class=\"w-full border rounded-xl p-2 text-sm\" aria-label=\"画像依頼の料理名\"></textarea>\n    <button type=\"button\" data-art218-make class=\"w-full border rounded-xl p-2 font-bold disabled:opacity-50\" onclick=\"app.art218Draft()\">次の候補を表示（最大16品）</button>\n    <button type=\"button\" data-art218-register class=\"w-full border rounded-xl p-2 font-bold disabled:opacity-50\" onclick=\"app.art218Register()\">実際に依頼した料理を登録</button>\n    <button type=\"button\" data-art218-undo class=\"w-full border rounded-xl p-2 text-sm disabled:opacity-50\" onclick=\"app.art218Undo()\">最後の便の登録を取り消す</button>\n    <p data-art218-message role=\"status\" aria-live=\"polite\" class=\"text-xs text-slate-700\"></p>\n    <p class=\"text-xs text-slate-500\">依頼履歴はこの端末にのみ保存し、通常のバックアップには含みません。「依頼登録済み」の絞り込みからCSVで控えを保存できます。画像は採用・追加しません。</p>\n   </details>"],["  rows=this.art201Rows();page=0;","  rows=this.art201Rows();page=0;read218();"],["  this.art201Draw(true);\n };\n app.art201Draw","  this.art201Draw(true);paint218();\n };\n app.art201Draw"],["第217段階 / V40","第218段階 / V41"]]
+          for old,new in pairs:
+           assert s.count(old)==1,('anchor',s.count(old),old[:100])
+           s=s.replace(old,new,1)
+          check=s
+          for old,new in reversed(pairs):
+           assert check.count(new)==1
+           check=check.replace(new,old,1)
+          assert check==raw.decode('utf-8')
+          p.write_bytes(s.encode('utf-8'))
+          print(hashlib.sha256(p.read_bytes()).hexdigest())
+          PATCH218
+          cat >/tmp/stage218-data.cjs <<'DATA218'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').slice(-5).join('\n'));process.exit(1)}
+          }
+          const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const result=vm.runInContext(`(()=>{
+          const rows=app.catalog278Entries();
+          const before=JSON.stringify(rows);
+          if(rows.length!==1254||new Set(rows.map(r=>r.id)).size!==1254)throw Error('catalog count');
+          rows[0].title='test';if(rows[0].ingredients?.[0])rows[0].ingredients[0].name='test';
+          if(JSON.stringify(app.catalog278Entries())!==before)throw Error('catalog copy independence');
+          return {recipes:app.catalog278Entries(),foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44(),settings:app.data.settings};
+          })()`,ctx);
+          for(const [key,value] of Object.entries(result))console.log('HASH',key,hash(value),Array.isArray(value)?value.length:'');
+          const aliasTest=vm.runInContext(`(()=>{
+          const saved=app.data.settings;
+          app.data.settings={...saved,ingredientAliases:[['特別な食材','別名食材']],foodFacts:[{name:'特別な食材',marker:'manual'}]};
+          const rows=[{name:'別名食材',marker:'skip'},{name:'試験用材料',marker:'first'},{name:'試験用材料',marker:'duplicate'},{name:'豆腐',marker:'existing'}],added=[];
+          if(app.stage184AddFoodFacts)app.stage184AddFoodFacts(rows,added);
+          else for(const f of rows){if(!app.foodFacts(f.name).name){app.builtinFoodFacts.push(f);added.push(f.name);}}
+          if(app.foodFacts('別名食材').marker!=='manual'||app.foodFacts('試験用材料').marker!=='first'||added.length!==1||added[0]!=='試験用材料')throw Error('food lookup precedence');
+          return {added,alias:app.foodFacts('別名食材'),newFact:app.foodFacts('試験用材料'),existing:app.foodFacts('豆腐')};
+          })()`,ctx);
+          console.log('HASH aliasTest',hash(aliasTest));const artRows=vm.runInContext(`app.catalog278Entries().map(r=>({id:r.id,title:r.title,candidates:app.dishAudit270(r.title).map(x=>x.key)}))`,ctx);
+          console.log('HASH artworkAudit',hash(artRows));
+          console.log('ARTWORK',JSON.stringify({recipes:artRows.length,linked:artRows.filter(x=>x.candidates.length).length,missing:artRows.filter(x=>!x.candidates.length).length,used:new Set(artRows.flatMap(x=>x.candidates)).size,paths:vm.runInContext('app.offline199Paths().length',ctx)}));
+          if(process.argv[2].includes('test201')||process.argv[3]==='stage201'){
+           const rows=vm.runInContext('app.art201Rows()',ctx);
+           const missing=rows.filter(x=>!x.candidates.length),first=missing.filter(x=>x.firstBatch),priority=missing.filter(x=>x.priority);
+           if(rows.length!==1254||missing.length!==399||first.length!==16||priority.length!==65)throw Error('incorrect audit counts');
+           console.log('AUDIT201',JSON.stringify({rows:rows.length,missing:missing.length,priority:priority.length,firstBatch:first.length,uniqueTitles:new Set(rows.map(x=>x.title)).size}));
+           console.log('AUDIT201 CSV',vm.runInContext('app.art201Csv(app.art201Rows().filter(r=>r.firstBatch)).trimEnd().split("\\r\\n").length',ctx));
+          }
+          DATA218
+          cat >/tmp/stage218-browser.py <<'BROWSER218'
+          """Verify actual failed image request, reconnect and retry on mobile-sized browser."""
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd();source=(root/'index.html').read_text()
+          expected=sys.argv[1]
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r"""
+          <script id="stage201-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>{if(e.message)errors.push(String(e.message).slice(0,200));});
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,d,timeout=20000)=>{const t=performance.now();while(performance.now()-t<timeout){if(await fn())return;await sleep(50);}throw Error('timeout '+d);};
+           const assert=(v,d)=>{if(!v)throw Error(d);};const eq=(a,b,d)=>assert(a===b,d+': '+JSON.stringify({a,b}));
+           const post=async(stage,extra={})=>(await fetch('./__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})})).json();
+           const record=async(name,fn)=>{await post('start:'+name);const t=performance.now(),detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           const root=()=>document.querySelector('#art201-root'),get=key=>root().querySelector('[data-art201-'+key+']');
+           const select=(key,value)=>{const x=get(key);x.value=value;x.dispatchEvent(new Event('change',{bubbles:true}));};
+           const query=value=>{const x=get('query');x.value=value;x.dispatchEvent(new Event('input',{bubbles:true}));};
+           const count=()=>Number(get('count').textContent.match(/^\d+/)[0]);
+           const names=()=>[...get('list').querySelectorAll('summary b')].map(x=>x.textContent);
+           try{
+            await wait(()=>typeof app!=='undefined'&&app._storageReady===true,'initial state');
+            let rows,original;
+            await record('audit_matches_current_catalogue_and_ledger',async()=>{
+             const fixture={id:'stage201-own-recipe',title:'検証用の個人レシピ',ingredients:[{name:'非公開材料'}],steps:[],dishCategory:'主菜',servings:2};
+             app.data.recipes.push(fixture);app.data.inventory.push({id:'stage201-stock',name:'検証豆腐',amount:100,unit:'g'});
+             original=JSON.stringify({inventory:app.data.inventory,recipes:app.data.recipes,logs:app.data.calendarLogs,shopping:app.data.shoppingList,settings:app.data.settings});
+             rows=app.art201Rows();eq(rows.length,1254,'built-in records only');eq(rows.filter(x=>x.candidates.length).length,855,'linked');eq(rows.filter(x=>!x.candidates.length).length,399,'missing');eq(rows.filter(x=>x.firstBatch&&!x.candidates.length).length,16,'confirmed first batch');eq(rows.filter(x=>x.priority&&!x.candidates.length).length,65,'priority');eq(new Set(rows.flatMap(x=>x.candidates.map(c=>c.key))).size,856,'used');
+             assert(!JSON.stringify(rows).includes(fixture.title),'personal data excluded');assert(app.renderSettingsTab().includes('第218段階')&&app.renderSettingsTab().includes('料理画像の対応状況'),'settings entry');
+             app.art201Open();await wait(()=>root(),'audit opened');eq(get('total').textContent,'1254','total UI');eq(get('missing').textContent,'399','missing UI');eq(get('linked').textContent,'855','linked UI');eq(count(),399,'initial filter');eq(get('list').children.length,30,'bounded page');
+             assert(root().scrollHeight>root().clientHeight,'scrollable phone content');root().scrollTop=100;assert(root().scrollTop>0,'scroll available');root().scrollTop=0;
+             return {recipes:1254,linked:855,missing:399,priority:65,confirmedFirstBatch:16,personalExcluded:true,phoneScrollable:true};
+            });
+            await record('filters_pagination_and_no_duplicate_request_status',async()=>{
+             const first=names();get('next').click();eq(get('list').children.length,30,'page 2');assert(!names().some(x=>first.includes(x)),'no repeated recipes on next page');get('prev').click();eq(names().join('|'),first.join('|'),'previous page');
+             select('status','priority');eq(count(),65,'priority filter');select('status','first');eq(count(),16,'first batch filter');assert(get('list').textContent.includes('第1便依頼済み'),'first status explicit');
+             select('status','missing');select('category','副菜');query('小松菜のおひたし');eq(count(),1,'category and query');assert(get('list').textContent.includes('小松菜のおひたし'),'matched');
+             query('catalog278_22');eq(count(),1,'ID query');assert(get('list').textContent.includes('catalog278_22'),'exact ID shown');query(' ｃａｔａｌｏｇ２７８＿２２ ');eq(count(),1,'normalized exact ID query');query('no_such_recipe_201');eq(count(),0,'empty query');assert(get('export').disabled,'no export empty');
+             select('category','');query('');eq(count(),399,'all missing restored');assert(get('list').textContent.includes('第2便未照合・依頼保留'),'unconfirmed status distinct');
+             return {pages:14,firstBatch:16,priority:65,combinedFilter:true,unknownRequestPreserved:true};
+            });
+            await record('actual_art_preview_and_held_not_adopted',async()=>{
+             select('status','linked');query('catalog278_64');eq(count(),1,'yakisoba selected');
+             const d=get('list').querySelector('details');d.open=true;const button=d.querySelector('[data-art201-key]');eq(button.dataset.art201Key,'21:10','matching key');button.click();
+             await wait(()=>d.querySelector('img')?.naturalWidth>0,'actual converted image');
+             const heldSection=[...root().querySelectorAll('details')].find(x=>x.querySelector('summary')?.textContent.includes('保留・未使用の画像'));
+             assert(heldSection,'held section');heldSection.open=true;eq(heldSection.querySelectorAll('[data-art201-key]').length,9,'9 held files');const hold=heldSection.querySelector('[data-art201-key="39:6"]');hold.parentElement.open=true;hold.click();await wait(()=>hold.parentElement.querySelector('img')?.naturalWidth>0,'actual held image');
+             eq(app.dishAudit270('パエリア').length,0,'held image not assigned automatically');eq(await app.art201PreviewKey('21:10','誤った料理名'),'','wrong label not previewed');
+             return {linkedImageDecoded:true,heldImageDecoded:true,heldStillExcluded:true,mismatchRejected:true};
+            });
+            await record('filtered_csv_exact_and_personal_data_unchanged',async()=>{
+             select('status','first');query('');eq(count(),16,'export scope');
+             let blob,filename;const originalCreate=URL.createObjectURL,originalClick=HTMLAnchorElement.prototype.click;
+             URL.createObjectURL=function(b){blob=b;return originalCreate.call(this,b);};HTMLAnchorElement.prototype.click=function(){filename=this.download;};
+             try{get('export').click();assert(blob&&filename.includes('16品.csv'),'download created');const bytes=new Uint8Array(await blob.arrayBuffer());eq([...bytes.slice(0,3)].join(','),'239,187,191','UTF8 BOM');const text=await blob.text();eq(text.trimEnd().split('\r\n').length,17,'header and 16 rows');assert(text.includes('catalog278_22')&&text.includes('第1便依頼済み')&&!text.includes('検証用の個人レシピ'),'correct export scope');}finally{URL.createObjectURL=originalCreate;HTMLAnchorElement.prototype.click=originalClick;}
+             eq(JSON.stringify({inventory:app.data.inventory,recipes:app.data.recipes,logs:app.data.calendarLogs,shopping:app.data.shoppingList,settings:app.data.settings}),original,'records and settings unchanged');
+             app.closeGenericModal();return {exported:16,utf8Bom:true,privateRecipeExcluded:true,recordsUnchanged:true};
+            });
+              const batch=k=>root().querySelector('[data-art218-'+k+']');
+              const storageKey='ouchi.art218.requestBatches.v1';
+              const input=v=>{batch('input').value=v;};
+              const ledger=()=>JSON.parse(localStorage.getItem(storageKey)||'[]');
+              const missing=rows.filter(r=>!r.candidates.length&&!r.firstBatch).sort((a,b)=>Number(b.priority)-Number(a.priority)||a.order-b.order);
+              const fixtureSecond=missing.slice(0,16);
+              const origConfirm=window.confirm;window.confirm=()=>true;
+              app.art201Open();await wait(()=>root(),'audit reopened');batch('summary').closest('details').open=true;
+              await record('no_next_until_second_batch_reconciled',async()=>{
+               assert(batch('make').disabled,'next disabled');app.art218Draft();eq(batch('input').value,'','no generated list');
+               select('status','unregistered');eq(count(),0,'unknown history not presented as new');
+               input(fixtureSecond.slice(0,15).map(r=>r.title).join('\n'));batch('register').click();
+               assert(batch('message').textContent.includes('16品'),'requires 16');eq(ledger().length,0,'no write');return {blocked:true,unknownHistoryPreserved:true};
+              });
+              await record('reject_duplicates_unknown_and_already_linked',async()=>{
+               const ns=fixtureSecond.map(r=>r.title),first=ns[0];
+               for(const wrong of [ns[1],rows.find(r=>r.firstBatch).title,'未登録の架空レシピ',rows.find(r=>r.candidates.length).title]){
+                ns[0]=wrong;input(ns.join('\n'));batch('register').click();eq(ledger().length,0,'invalid entry cannot save');assert(batch('message').textContent,'validation message');
+               }
+               ns[0]=first;input(ns.join('\n'));window.confirm=()=>false;batch('register').click();window.confirm=()=>true;eq(ledger().length,0,'declined write');
+               return {duplicatesRejected:true,unknownRejected:true,linkedRejected:true,declineSafe:true};
+              });
+              await record('confirm_second_exact_ids_and_prepare_next_without_marking',async()=>{
+               input(fixtureSecond.map((r,i)=>(i+1)+'. '+(i%2?r.id:r.title)).join('\n'));batch('register').click();
+               eq(JSON.stringify(ledger()[0]),JSON.stringify(fixtureSecond.map(r=>r.id)),'exact IDs saved');eq(ledger().length,1,'one batch');
+               select('status','requested');eq(count(),32,'first and second');assert(get('list').textContent.includes('第2便依頼済み'),'second status');
+               select('status','unregistered');eq(count(),367,'399 minus 32');batch('make').click();
+               const expected=missing.slice(16,32).map(r=>r.title).join('\n');eq(batch('input').value,expected,'next priority list excludes both batches');eq(ledger().length,1,'draft not registered');
+               return {secondConfirmed:16,nextCandidates:16,stillUnregistered:367,priorityOrder:true};
+              });
+              await record('register_third_and_reopen_then_undo',async()=>{
+               batch('register').click();eq(ledger().length,2,'third confirmed');eq(ledger()[1].length,16,'third size');
+               select('status','requested');eq(count(),48,'three batches');app.closeGenericModal();app.art201Open();await wait(()=>root(),'reopened');batch('summary').closest('details').open=true;
+               select('status','unregistered');eq(count(),351,'persisted through reopen');batch('undo').click();eq(ledger().length,1,'last only removed');eq(count(),367,'previous history intact');
+               batch('undo').click();eq(ledger().length,0,'second removed');assert(batch('make').disabled,'next blocked again');
+               return {persisted:true,undoLastOnly:true,backToUnknown:true};
+              });
+              await record('malformed_storage_is_fail_closed_and_recipe_data_unchanged',async()=>{
+               localStorage.setItem(storageKey,'{broken');app.closeGenericModal();app.art201Open();await wait(()=>root(),'reopened malformed');
+               assert(batch('make').disabled&&batch('register').disabled,'corrupt history blocks writes');assert(batch('summary').textContent.includes('読み込めません'),'error explained');eq(localStorage.getItem(storageKey),'{broken','corrupt value not overwritten');
+               localStorage.removeItem(storageKey);app.closeGenericModal();window.confirm=origConfirm;
+               eq(JSON.stringify({inventory:app.data.inventory,recipes:app.data.recipes,logs:app.data.calendarLogs,shopping:app.data.shoppingList,settings:app.data.settings}),original,'records unchanged');
+               eq(app.art201Rows().filter(r=>r.candidates.length).length,855,'art unchanged');return {corruptLedgerProtected:true,recipesInventorySettingsUnchanged:true,artworkUnchanged:true};
+              });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>"""
+          network={'fail':set(),'counts':{}};lock=threading.Lock();events=[];finished=threading.Event();out={}
+          class Handler(SimpleHTTPRequestHandler):
+           def __init__(self,*a,**k):super().__init__(*a,directory=str(root),**k)
+           def log_message(self,*a):pass
+           def do_GET(self):
+            path=self.path.split('?')[0]
+            if not path.startswith('/cooking-log/'):self.send_error(404);return
+            rel=path[len('/cooking-log/'):]
+            with lock:
+             network['counts'][rel]=network['counts'].get(rel,0)+1;failed=rel in network['fail']
+            if failed:self.send_error(503);return
+            if rel in ('','index.html'):
+             b=source.replace('</body>',script+'</body>').encode()
+             self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b);return
+            self.path='/'+rel;super().do_GET()
+           def do_POST(self):
+            if self.path!='/cooking-log/__test_event':self.send_error(404);return
+            e=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            if e['stage']!='counts':events.append(e);print('BROWSER',json.dumps(e,ensure_ascii=False),flush=True)
+            if e['stage']=='fail-paths':
+             with lock:network['fail']=set(e['paths'])
+            with lock:b=json.dumps({'counts':network['counts']}).encode()
+            self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+            if e['stage']=='done':out.update(e);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None);assert chrome
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage201-chrome-',ignore_cleanup_errors=True) as profile,tempfile.TemporaryFile() as stderr:
+           cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/cooking-log/index.html']
+           proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True);deadline=time.monotonic()+120
+           try:
+            while not finished.wait(.5):
+             if proc.poll() is not None or time.monotonic()>deadline:break
+            if not out:out.update(status='failed',error='timeout or browser exited',last_event=events[-1] if events else None)
+           finally:
+            try:os.killpg(proc.pid,signal.SIGTERM)
+            except ProcessLookupError:pass
+            try:proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:pass
+            try:os.killpg(proc.pid,signal.SIGKILL)
+            except ProcessLookupError:pass
+            proc.wait(timeout=5)
+           stderr.seek(0);out['chrome_log_tail']=stderr.read()[-1500:].decode(errors='replace')
+          server.shutdown();out.update(stage=218,index_sha256=expected,viewport='390x844 headless Chromium, actual rendered audit and artwork previews, disposable profile')
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage218-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          raise SystemExit(0 if out['status']=='passed' and not out.get('errors') else 1)
+          BROWSER218
+          SHA=$(python3 /tmp/stage218-patch.py)
+          echo "$SHA  index.html" | sha256sum -c -
+          node /tmp/stage218-data.cjs /tmp/stage218-base.html >/tmp/stage218-before.log
+          node /tmp/stage218-data.cjs index.html stage201 >/tmp/stage218-after.log
+          diff -u <(grep '^HASH ' /tmp/stage218-before.log) <(grep '^HASH ' /tmp/stage218-after.log)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if python3 /tmp/stage218-browser.py "$SHA" && python3 -c 'import json;r=json.load(open("development/stage218-final-verification.json"));assert len(r["done"])==9'; then
+            git add index.html development/stage218-final-verification.json
+            git commit -m "Stage 218: reconcile and track Gemini image request batches"
+            git push origin HEAD:main
+          else
+            git restore index.html
+            git add development/stage218-final-verification.json
+            git commit -m "Stage 218: record failed image request ledger verification; retain stage 217"
+            git push origin HEAD:main
+            exit 1
+          fi
