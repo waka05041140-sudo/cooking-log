@@ -1,0 +1,270 @@
+name: Stage 217 avoid incompatible AI downloads
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage217-ai-gpu-check.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Safely check GPU before requesting the AI library
+        run: |
+          set -e
+          cat >/tmp/stage217-patch.py <<'PATCH217'
+          from pathlib import Path
+          import hashlib
+          p=Path('index.html');raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='dd227312a77773e8af258c6e3d9fb2400eebb28801dd1070b260cd56262b7d08'
+          s=raw.decode('utf-8')
+          Path('/tmp/stage217-base.html').write_bytes(raw)
+          pairs=[["  app.initAI150=async function(){\n    if(!access(this)||!root150()||init150||lib150||busy)return;\n    if(!window.isSecureContext||!navigator.gpu){this.showToast('HTTPSとWebGPU対応端末が必要です');return;}\n    if(!confirm('外部配布元（jsDelivr）から試験用WebLLMを読み込みます。会話を送るクラウドAIではありません。軽量候補（0.8B）に切り替えて接続しますか？'))return;\n    const initialRoot=root150();init150=true;paint150();\n    try{\n      const lib=await readDeadline159(import('https://esm.run/@mlc-ai/web-llm@0.2.89'),30000,'AI実行ライブラリの読み込みが時間切れになりました');\n      if(!lib.prebuiltAppConfig?.model_list?.some(m=>m.model_id===model150)||!['MLCEngine','hasModelInCache','deleteModelAllInfoInCache'].every(k=>typeof lib[k]==='function'))throw new Error('ライブラリが対応していません');\n      if(!access(this)||root150()!==initialRoot)return;\n      config150={...lib.prebuiltAppConfig,cacheBackend:'cache'};lib150=lib;\n      this.ai149RegisterModelManager(manager150);select(id150);const sel=root150()?.querySelector('#ai149-select');if(sel)sel.value=id150;\n    }catch(e){lib150=null;config150=null;this.showToast('AI実行ライブラリを読み込めませんでした。通信を確認して再試行してください。');}\n    finally{init150=false;this.refreshAI149();}\n  };","  // Stage217: local capability check before CDN request, not an inference test.\n  let initCtl217=null;\n  app.initAI150=async function(){\n    if(!access(this)||!root150()||init150||lib150||busy)return;\n    const fail=msg=>{diag302(msg);this.showToast(msg);};\n    if(!window.isSecureContext||typeof navigator.gpu?.requestAdapter!=='function'){\n      fail('この起動環境はWebGPUに対応していません。モデルはダウンロードされません。');return;\n    }\n    if(!confirm('端末のGPUを先に確認し、対応している場合だけ外部配布元（jsDelivr）から試験用WebLLMを読み込みます。会話を送るクラウドAIではありません。接続しますか？'))return;\n    const initialRoot=root150(),ctl=new AbortController();initCtl217=ctl;init150=true;paint150();\n    const active=()=>!ctl.signal.aborted&&access(this)&&root150()===initialRoot&&initialRoot.isConnected&&!document.hidden;\n    let rejectStop;const stop=new Promise((_,reject)=>{rejectStop=reject;});\n    const onAbort=()=>rejectStop(new Error('接続を中止しました'));\n    ctl.signal.addEventListener('abort',onAbort,{once:true});\n    const wait=(work,ms,msg)=>readDeadline159(Promise.race([work,stop]),ms,msg);\n    let phase='gpu';\n    try{\n      diag302('端末のGPUを確認中（モデル未ダウンロード）');\n      const adapter=await wait(Promise.resolve().then(()=>navigator.gpu.requestAdapter()),8000,'GPU確認時間超過');\n      if(!active())return;\n      if(!adapter){fail('利用できるGPUが見つかりません。モデルはダウンロードされません。');return;}\n      if(adapter.features?.has('shader-f16')!==true){fail('このGPUは現在のAIモデルに必要な半精度演算（shader-f16）に対応していません。モデルはダウンロードされません。');return;}\n      phase='library';diag302('GPUの半精度演算に対応・実行ライブラリを読み込み中');\n      const lib=await wait(import('https://esm.run/@mlc-ai/web-llm@0.2.89'),30000,'AI実行ライブラリの読み込みが時間切れになりました');\n      if(!lib.prebuiltAppConfig?.model_list?.some(m=>m.model_id===model150)||!['MLCEngine','hasModelInCache','deleteModelAllInfoInCache'].every(k=>typeof lib[k]==='function'))throw new Error('ライブラリが対応していません');\n      if(!active())return;\n      config150={...lib.prebuiltAppConfig,cacheBackend:'cache'};lib150=lib;\n      this.ai149RegisterModelManager(manager150);select(id150);const sel=root150()?.querySelector('#ai149-select');if(sel)sel.value=id150;\n      diag302('GPUの半精度演算・実行ライブラリ確認済み（AIの応答は未確認）');\n    }catch(e){\n      lib150=null;config150=null;\n      if(active())fail(phase==='gpu'?(e?.message==='GPU確認時間超過'?'GPUの確認が時間切れになりました。再試行してください。':'GPUを確認できませんでした。再試行してください。'):'AI実行ライブラリを読み込めませんでした。通信を確認して再試行してください。');\n    }finally{\n      ctl.signal.removeEventListener('abort',onAbort);\n      if(ctl.signal.aborted&&root150()===initialRoot&&initialRoot.isConnected)diag302('AI接続を中止（モデル未ダウンロード）');\n      if(initCtl217===ctl)initCtl217=null;\n      init150=false;this.refreshAI149();\n    }\n  };"],["  const cancelEnable150=()=>{if(enableCtl150){enableCtl150.abort();try{engine150?.interruptGenerate();}catch(_){}}};","  const cancelEnable150=()=>{initCtl217?.abort();if(enableCtl150){enableCtl150.abort();try{engine150?.interruptGenerate();}catch(_){}}};"],["init150?'ライブラリ読み込み中…'","init150?'GPU・ライブラリ確認中…'"],["まずは Qwen3.5 0.8B のみ。配布モデル","まずは Qwen3.5 0.8B のみ。GPUの半精度演算（shader-f16）対応を先に確認します。対応していても実際の応答は別途確認が必要です。配布モデル"],["第211段階 / V39","第217段階 / V40"]]
+          for old,new in pairs:
+           assert s.count(old)==1,('anchor',s.count(old),old[:120])
+           s=s.replace(old,new,1)
+          check=s
+          for old,new in reversed(pairs):
+           assert check.count(new)==1
+           check=check.replace(new,old,1)
+          assert check==raw.decode('utf-8')
+          p.write_bytes(s.encode('utf-8'))
+          print(hashlib.sha256(p.read_bytes()).hexdigest())
+          PATCH217
+          cat >/tmp/stage217-data.cjs <<'DATA217'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').slice(-5).join('\n'));process.exit(1)}
+          }
+          const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const result=vm.runInContext(`(()=>{
+          const rows=app.catalog278Entries();
+          const before=JSON.stringify(rows);
+          if(rows.length!==1254||new Set(rows.map(r=>r.id)).size!==1254)throw Error('catalog count');
+          rows[0].title='test';if(rows[0].ingredients?.[0])rows[0].ingredients[0].name='test';
+          if(JSON.stringify(app.catalog278Entries())!==before)throw Error('catalog copy independence');
+          return {recipes:app.catalog278Entries(),foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44(),settings:app.data.settings};
+          })()`,ctx);
+          for(const [key,value] of Object.entries(result))console.log('HASH',key,hash(value),Array.isArray(value)?value.length:'');
+          const aliasTest=vm.runInContext(`(()=>{
+          const saved=app.data.settings;
+          app.data.settings={...saved,ingredientAliases:[['特別な食材','別名食材']],foodFacts:[{name:'特別な食材',marker:'manual'}]};
+          const rows=[{name:'別名食材',marker:'skip'},{name:'試験用材料',marker:'first'},{name:'試験用材料',marker:'duplicate'},{name:'豆腐',marker:'existing'}],added=[];
+          if(app.stage184AddFoodFacts)app.stage184AddFoodFacts(rows,added);
+          else for(const f of rows){if(!app.foodFacts(f.name).name){app.builtinFoodFacts.push(f);added.push(f.name);}}
+          if(app.foodFacts('別名食材').marker!=='manual'||app.foodFacts('試験用材料').marker!=='first'||added.length!==1||added[0]!=='試験用材料')throw Error('food lookup precedence');
+          return {added,alias:app.foodFacts('別名食材'),newFact:app.foodFacts('試験用材料'),existing:app.foodFacts('豆腐')};
+          })()`,ctx);
+          console.log('HASH aliasTest',hash(aliasTest));const artRows=vm.runInContext(`app.catalog278Entries().map(r=>({id:r.id,title:r.title,candidates:app.dishAudit270(r.title).map(x=>x.key)}))`,ctx);
+          console.log('HASH artworkAudit',hash(artRows));
+          console.log('ARTWORK',JSON.stringify({recipes:artRows.length,linked:artRows.filter(x=>x.candidates.length).length,missing:artRows.filter(x=>!x.candidates.length).length,used:new Set(artRows.flatMap(x=>x.candidates)).size,paths:vm.runInContext('app.offline199Paths().length',ctx)}));
+          if(process.argv[2].includes('test201')||process.argv[3]==='stage201'){
+           const rows=vm.runInContext('app.art201Rows()',ctx);
+           const missing=rows.filter(x=>!x.candidates.length),first=missing.filter(x=>x.firstBatch),priority=missing.filter(x=>x.priority);
+           if(rows.length!==1254||missing.length!==399||first.length!==16||priority.length!==65)throw Error('incorrect audit counts');
+           console.log('AUDIT201',JSON.stringify({rows:rows.length,missing:missing.length,priority:priority.length,firstBatch:first.length,uniqueTitles:new Set(rows.map(x=>x.title)).size}));
+           console.log('AUDIT201 CSV',vm.runInContext('app.art201Csv(app.art201Rows().filter(r=>r.firstBatch)).trimEnd().split("\\r\\n").length',ctx));
+          }
+          DATA217
+          cat >/tmp/stage217-browser.py <<'BROWSER217'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected=sys.argv[1]
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          <script id="stage203-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>{if(e.message)errors.push(String(e.message).slice(0,200));});
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async(stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,d,ms=20000)=>{const t=performance.now();while(performance.now()-t<ms){if(fn())return;await sleep(40);}throw Error('timeout '+d);};
+           const assert=(v,d)=>{if(!v)throw Error(d);};const eq=(a,b,d)=>assert(a===b,d+': '+JSON.stringify({a,b}));
+           const record=async(name,fn)=>{await post('start:'+name);const t=performance.now(),detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           const phase=new URLSearchParams(location.search).get('case')||'normal';
+           const mode={reload:'ok',chat:'ok',unload:'ok'};
+           const stats={constructed:0,reloads:0,chats:0,unloads:0,interrupts:0};
+           let lateReload,lateChat;
+           const result=t=>({choices:[{message:{content:t},finish_reason:'stop'}]});
+           class Engine {
+             constructor(){stats.constructed++;this.chat={completions:{create:async()=>{
+               stats.chats++;
+               if(mode.chat==='hang')return new Promise(resolve=>{lateChat=resolve;});
+               return result(mode.chat==='wrong'?'英語のみ':'こんにちは！');
+             }}};}
+             async reload(){stats.reloads++;if(mode.reload==='hang')return new Promise(resolve=>{lateReload=resolve;});}
+             async unload(){stats.unloads++;if(mode.unload==='hang')return new Promise(()=>{});if(mode.unload==='fail')throw Error('mock unload error');}
+             interruptGenerate(){stats.interrupts++;}
+           }
+           window.__stage203MockLib={prebuiltAppConfig:{model_list:[{model_id:'Qwen3.5-0.8B-q4f16_1-MLC'}]},MLCEngine:Engine,hasModelInCache:async()=>true,deleteModelAllInfoInCache:async()=>{}};
+           let importCount=0;window.__stage217Import=()=>{importCount++;return Promise.resolve(window.__stage203MockLib);};
+             const gpu=v=>Object.defineProperty(navigator,'gpu',{configurable:true,value:v});
+             const supported={features:new Set(['shader-f16'])};gpu({requestAdapter:async()=>supported});
+           window.confirm=()=>true;
+           const root=()=>document.getElementById('ai149-root'),get=k=>root()?.querySelector('#ai150-'+k);
+           const core=()=>JSON.stringify({inventory:app.data.inventory,recipes:app.data.recipes,logs:app.data.calendarLogs,shopping:app.data.shoppingList,purchases:app.purchaseRecords(),history:app.getChefHistory112(),memory:app.getChefMemory110()});
+           const attached=()=>!!app.chef114LocalStatus().attached;
+           const quarantined=()=>get('state')?.textContent.includes('終了を確認できません')&&!get('reload')?.hidden;
+           const setup=async()=>{
+             await wait(()=>typeof app!=='undefined'&&app._storageReady===true,'app ready',30000);
+             app.data.inventory.push({id:'stage203-fixture',name:'検証食材',amount:5,unit:'個',expiry:app.localDay()});
+             const before=core();app.openAI149();await wait(()=>get('init'),'model panel');
+             if(phase==='normal'){
+                 const diag=()=>root().querySelector('#ai302-diagnostic').textContent;
+                 const blocked=async(v,needle)=>{gpu(v);await app.initAI150();await wait(()=>!get('init').disabled,'retry allowed');
+                    assert(diag().includes(needle),'diagnosis '+needle);eq(importCount,0,'no CDN import');
+                    assert(root().querySelector('#ai149-install').disabled&&get('enable').disabled&&!attached(),'no download or enable');eq(core(),before,'records unchanged');};
+                 await record('webgpu_unavailable_no_download',async()=>{await blocked(undefined,'WebGPUに対応');return {libraryRequests:importCount};});
+                 await record('null_gpu_adapter_no_download',async()=>{await blocked({requestAdapter:async()=>null},'GPUが見つかりません');return {libraryRequests:importCount};});
+                 await record('shader_f16_unavailable_no_download',async()=>{await blocked({requestAdapter:async()=>({features:new Set()})},'shader-f16');return {libraryRequests:importCount};});
+                 await record('adapter_error_no_download',async()=>{await blocked({requestAdapter:async()=>{throw Error('fixture');}},'GPUを確認できませんでした');return {libraryRequests:importCount};});
+                 await record('adapter_timeout_and_late_result_ignored',async()=>{let late;gpu({requestAdapter:()=>new Promise(resolve=>late=resolve)});
+                   await app.initAI150();assert(diag().includes('時間切れ'),'timeout diagnosis');eq(importCount,0,'no CDN');late(supported);await sleep(100);eq(importCount,0,'late response ignored');assert(!get('init').disabled,'retry enabled');return {libraryRequests:importCount,shortenedFixtureTimeout:true};});
+                 await record('cancel_gpu_check_and_late_result_ignored',async()=>{let late;gpu({requestAdapter:()=>new Promise(resolve=>late=resolve)});
+                   const p=app.initAI150();await wait(()=>late,'GPU check in progress');app.cancelAI150();await p;assert(diag().includes('中止'),'cancel diagnosis');late(supported);await sleep(100);eq(importCount,0,'no CDN after cancel');assert(!get('init').disabled,'retry enabled');return {libraryRequests:importCount};});
+                 await record('declined_connection_no_download',async()=>{let calls=0;gpu({requestAdapter:async()=>{calls++;return supported;}});window.confirm=()=>false;try{await app.initAI150();}finally{window.confirm=()=>true;}eq(calls,0,'no check after decline');eq(importCount,0,'no CDN');return {libraryRequests:importCount};});
+               }
+               gpu({requestAdapter:async()=>supported});
+               await app.initAI150();await wait(()=>!get('enable').disabled,'mock library connected');eq(importCount,1,'one library request for supported device');
+             return before;
+           };
+           const evidence=async(before)=>{
+             await wait(()=>quarantined()&&!attached(),'reload advice');
+             assert(get('enable').disabled&&get('init').disabled&&root().querySelector('#ai149-install').disabled&&root().querySelector('#ai149-remove').disabled,'no duplicate engine or model operations');
+             const n=stats.constructed;await app.enableAI150();eq(stats.constructed,n,'direct enable blocked');
+             eq(core(),before,'app records unchanged');return {reloadAdvice:true,detached:true,duplicateBlocked:true,recordsUnchanged:true};
+           };
+           try{
+             const before=await setup();
+             assert(app.renderSettingsTab().includes('第217段階'),'stage marker');
+             if(phase==='normal'){
+               await record('normal_activation_and_release',async()=>{
+                 await app.enableAI150();assert(attached(),'attached only after greeting');eq(stats.reloads,1,'single load');eq(stats.chats,1,'one greeting');assert(get('state').textContent.includes('有効'),'active status');
+                 await app.disableAI150();assert(!attached(),'detached');eq(stats.unloads,1,'single unload');assert(!get('enable').disabled,'can enable again');eq(core(),before,'records unchanged');
+                 return {activation:true,oneLoad:true,oneUnload:true,retryAllowed:true,realInference:false};
+               });
+               await record('wrong_smoke_response_is_rejected_and_recoverable',async()=>{
+                 mode.chat='wrong';await app.enableAI150();assert(!attached(),'wrong greeting not connected');assert(!quarantined()&&!get('enable').disabled,'normal rejection recoverable');eq(stats.unloads,2,'failed engine released');
+                 mode.chat='ok';await app.enableAI150();assert(attached(),'success retry');eq(core(),before,'records unchanged');
+                 return {badGreetingRejected:true,cleanupConfirmed:true,retrySucceeded:true};
+               });
+               await record('unload_timeout_does_not_hold_ui_or_reopen_engine',async()=>{
+                 mode.unload='hang';const t=performance.now();await app.disableAI150();const ms=Math.round(performance.now()-t);assert(ms>=10000&&ms<17000,'bounded 12 second unload timeout');
+                 return {...await evidence(before),unloadDeadlineMs:ms};
+               });
+               assert(!errors.length,'no uncaught errors');await post('checkpoint',{phase,errors});location.replace('?case=reload');return;
+             }
+             if(phase==='reload'){
+               await record('abort_during_stalled_model_reload',async()=>{
+                 mode.reload='hang';const p=app.enableAI150();await wait(()=>lateReload,'reload in progress');app.cancelAI150();await p;
+                 eq(stats.unloads,1,'single cleanup');const detail=await evidence(before);lateReload();await sleep(150);assert(!attached(),'late reload cannot attach');
+                 return {...detail,oneCleanup:true,lateReloadIgnored:true};
+               });
+               assert(!errors.length,'no uncaught errors');await post('checkpoint',{phase,errors});location.replace('?case=smoke');return;
+             }
+             if(phase==='smoke'){
+               await record('automatic_timeout_during_stalled_smoke_test',async()=>{
+                 mode.chat='hang';const p=app.enableAI150();await wait(()=>lateChat,'greeting pending');await p;
+                 assert(stats.interrupts>=1,'timer requested interrupt');eq(stats.unloads,1,'cleanup after stalled greeting');const detail=await evidence(before);lateChat(result('こんにちは'));await sleep(150);assert(!attached(),'late reply cannot attach');
+                 return {...detail,automaticTimeout:true,lateSmokeIgnored:true,fixtureEnableTimeoutMs:1200};
+               });
+               await post('done',{status:'passed',done,errors});return;
+             }
+             throw Error('unknown test phase');
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          # Replace external import and the 120-second enable timer ONLY in the served test copy.
+          assert source.count("import('https://esm.run/@mlc-ai/web-llm@0.2.89')")==1
+          assert source.count('setTimeout(()=>cancelEnable150(),120000)')==1
+          fixture=source.replace("import('https://esm.run/@mlc-ai/web-llm@0.2.89')","window.__stage217Import()",1)
+          fixture=fixture.replace('setTimeout(()=>cancelEnable150(),120000)','setTimeout(()=>cancelEnable150(),1200)',1)
+          assert fixture.count("8000,'GPU確認時間超過'")==1
+          fixture=fixture.replace("8000,'GPU確認時間超過'","450,'GPU確認時間超過'",1)
+          instrumented=fixture.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage203.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage203-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage203.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+180
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=217;out['base_stage']=211;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, mock WebLLM engine; shortened GPU check and activation timeout only in fixture, real 12s unload deadline; not physical iPhone or actual Qwen inference'
+          out['done']=[{k:v for k,v in e.items() if k!='stage'} for e in events if e.get('stage','').startswith('pass:')]
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage217-final-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          BROWSER217
+          SHA=$(python3 /tmp/stage217-patch.py)
+          echo "$SHA  index.html" | sha256sum -c -
+          node /tmp/stage217-data.cjs /tmp/stage217-base.html stage201 >/tmp/stage217-before.log
+          node /tmp/stage217-data.cjs index.html stage201 >/tmp/stage217-after.log
+          diff -u <(grep '^HASH ' /tmp/stage217-before.log) <(grep '^HASH ' /tmp/stage217-after.log)
+          python3 /tmp/stage217-browser.py "$SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if python3 -c 'import json,sys;r=json.load(open("development/stage217-final-verification.json"));sys.exit(0 if r["status"]=="passed" and not r["errors"] and len(r["done"])==12 else 1)'; then
+            git add index.html development/stage217-final-verification.json
+            git commit -m "Stage 217: preflight device GPU before loading AI library"
+            git push origin HEAD:main
+          else
+            git restore index.html
+            git add development/stage217-final-verification.json
+            git commit -m "Stage 217: record failed GPU check verification; retain stage 211"
+            git push origin HEAD:main
+            exit 1
+          fi
