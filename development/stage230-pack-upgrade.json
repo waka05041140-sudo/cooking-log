@@ -1,0 +1,55 @@
+{
+  "stage": 230,
+  "status": "passed",
+  "done": [
+    {
+      "name": "v49_download_and_persist_personal_data",
+      "ms": 7685,
+      "detail": {
+        "oldPack": 1025,
+        "verified": 1025,
+        "oldBytes": 85423609,
+        "personalRecords": 3
+      }
+    },
+    {
+      "name": "v50_update_retains_existing_pack_and_personal_data",
+      "ms": 512,
+      "detail": {
+        "oldCached": 1025,
+        "newTotal": 1129,
+        "remaining": 104,
+        "personalRecords": 3
+      }
+    },
+    {
+      "name": "download_only_new_paths_and_retry_one_failure",
+      "ms": 2859,
+      "detail": {
+        "oldFilesRedownloaded": 0,
+        "newFilesDownloaded": 104,
+        "retries": 1,
+        "verified": 1129,
+        "addedBytes": 5390118
+      }
+    },
+    {
+      "name": "v50_offline_reload_keeps_new_images_and_personal_data",
+      "ms": 109,
+      "detail": {
+        "offlinePack": 1129,
+        "oldAndNewImages": 4,
+        "privateApiExcluded": true,
+        "personalRecords": 3
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "org/freedesktop/DBus: unknown error type: \n[2329:2329:1222/131641.592088:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2329:2329:1222/131641.611689:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2329:2354:1222/131641.612064:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2329:2329:1222/131641.662641:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2329:2329:1222/131641.662704:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2329:2354:1222/131641.662747:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2329:2329:1222/131641.805412:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2329:2354:1222/131641.805495:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2329:2329:1222/131641.873022:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "tested_stage": 229,
+  "old_stage": 228,
+  "index_sha256": "2a246f6352d657af01660815136826b0dafa347d1bef7553a2662b7737911baf",
+  "old_index_sha256": "37237e249f310b1bdc66c3643516cdd95bb507eac5daae75a09fd23ddb8a1ba3",
+  "viewport": "390x844 headless Chromium disposable profile; old and new app on one origin",
+  "limitations": "Simulated offline and upgrade; no physical iPhone or live user records"
+}
