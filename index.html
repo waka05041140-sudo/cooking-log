@@ -13277,7 +13277,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第225段階 / V48</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第228段階 / V49</span></h2>
             ${!isLocked?`<details id="trial162-guide" class="settings-group bg-white border border-slate-200 rounded-2xl p-3 space-y-2"><summary class="font-bold text-sm cursor-pointer">実機テストの確認手順（試験版）</summary>
               <p class="text-xs text-slate-600">この版は個人用の検証段階です。AI・OCR・JANの実認識、iPhoneの永続保存は未確認です。基本機能はAIなしでも使えます。</p>
               <ol class="list-decimal pl-5 space-y-2 text-xs text-slate-700">
@@ -21818,9 +21818,22 @@ a.reportNutritionRows=function(logs){if(this.nutritionMode()==='off'||!this.isPe
    el.querySelector('[data-pack-clear]').disabled=state.busy||s.saved===0||!s.supported;
   }catch(_){if(root()===el)el.querySelector('[data-pack-message]').textContent='保存状態を読み出せませんでした。';}
  };
- app.offline199Status=status;
+ // Stage228: snapshot of the actual current public pack, verified against the exact path set.
+   const packMeta228={"count":1025,"bytes":85423609,"signature":3502816716};
+   const packInfo228=()=>{
+    const names=urls().map(p=>new URL(p).pathname.slice(scope.pathname.length)).sort(),joined=names.join('\n');
+    let signature=2166136261;
+    for(let i=0;i<joined.length;i++)signature=Math.imul(signature^joined.charCodeAt(i),16777619)>>>0;
+    return {count:names.length,bytes:names.length===packMeta228.count&&signature===packMeta228.signature?packMeta228.bytes:null};
+   };
+   app.offline199PackMeta228=packInfo228;
+   const packLabel228=()=>{
+    const m=packInfo228(),count=m.count.toLocaleString('ja-JP');
+    return '全'+count+'枚。'+(m.bytes===null?'画像容量の目安は更新待ちです。':'画像ファイルの合計は約'+(m.bytes/1000000).toFixed(1)+'MBです。')+'保存済み分は再取得しません。';
+   };
+   app.offline199Status=status;
  app.offline199Open=function(){
-  this.openGenericModal('<div id="offline199-root" class="p-4 space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold text-lg">オフライン料理画像</h3><button type="button" class="px-3 py-2" onclick="app.closeGenericModal()" aria-label="閉じる">✕</button></div><p class="text-sm">登録済みの料理画像を端末に一括保存します。現在の画像は約77MBです。Wi-Fiでの保存をおすすめします。初回はオンラインでアプリを開いてください。</p><p class="text-sm font-bold" data-pack-count role="status">確認中…</p><progress class="w-full" max="1" value="0" aria-label="保存済み料理画像"></progress><p class="text-xs text-slate-600" data-pack-message aria-live="polite"></p><button data-pack-start type="button" class="w-full rounded-xl bg-amber-500 text-white font-bold py-3" onclick="app.offline199Download()" disabled>画像を保存・再開</button><button data-pack-stop type="button" class="w-full rounded-xl border py-2 font-bold" onclick="app.offline199Cancel()" disabled>一時停止</button><button data-pack-clear type="button" class="w-full rounded-xl border py-2 text-rose-600" onclick="app.offline199Clear()" disabled>一括保存画像を削除</button><p class="text-xs text-slate-500">画面を閉じると一時停止します。保存済み分は残ります。未制作の画像・閲覧していない食材シート・AIモデルは対象外です。端末の空き容量やOSの判断で保存データが削除される場合があります。在庫・献立・写真などの個人記録とは別管理です。</p></div>');
+  this.openGenericModal('<div id="offline199-root" class="p-4 space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold text-lg">オフライン料理画像</h3><button type="button" class="px-3 py-2" onclick="app.closeGenericModal()" aria-label="閉じる">✕</button></div><p class="text-sm">登録済みの料理画像を端末に一括保存します。'+packLabel228()+'Wi-Fiでの保存をおすすめします。初回はオンラインでアプリを開いてください。</p><p class="text-sm font-bold" data-pack-count role="status">確認中…</p><progress class="w-full" max="1" value="0" aria-label="保存済み料理画像"></progress><p class="text-xs text-slate-600" data-pack-message aria-live="polite"></p><button data-pack-start type="button" class="w-full rounded-xl bg-amber-500 text-white font-bold py-3" onclick="app.offline199Download()" disabled>画像を保存・再開</button><button data-pack-stop type="button" class="w-full rounded-xl border py-2 font-bold" onclick="app.offline199Cancel()" disabled>一時停止</button><button data-pack-clear type="button" class="w-full rounded-xl border py-2 text-rose-600" onclick="app.offline199Clear()" disabled>一括保存画像を削除</button><p class="text-xs text-slate-500">画面を閉じると一時停止します。保存済み分は残ります。未制作の画像・閲覧していない食材シート・AIモデルは対象外です。端末の空き容量やOSの判断で保存データが削除される場合があります。在庫・献立・写真などの個人記録とは別管理です。</p></div>');
   void paint();
  };
  app.offline199Cancel=()=>{if(state.controller){state.message='一時停止しています…';state.controller.abort();void paint();}};

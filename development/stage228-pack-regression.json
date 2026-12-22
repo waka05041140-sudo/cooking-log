@@ -1,0 +1,62 @@
+{
+  "stage": 228,
+  "status": "passed",
+  "done": [
+    {
+      "name": "pack_size_matches_current_actual_files",
+      "ms": 108,
+      "detail": {
+        "total": 1025,
+        "exactBytes": 85423609,
+        "staleMetadataRejected": true
+      }
+    },
+    {
+      "name": "opt_in_and_cancel",
+      "ms": 576,
+      "detail": {
+        "total": 1025,
+        "cancelledAfter": 29,
+        "autoDownloaded": 0
+      }
+    },
+    {
+      "name": "resume_and_validate_every_actual_image",
+      "ms": 4680,
+      "detail": {
+        "resumedFrom": 29,
+        "firstAttempt": 1024,
+        "verifiedImageHashes": 1025
+      }
+    },
+    {
+      "name": "server_error_fallback",
+      "ms": 12,
+      "detail": {
+        "image503Fallback": true
+      }
+    },
+    {
+      "name": "offline_reload_and_full_images",
+      "ms": 70,
+      "detail": {
+        "offlineCatalog": 1254,
+        "offlineArtSamples": 3,
+        "packPersisted": 1025
+      }
+    },
+    {
+      "name": "clear_pack_only",
+      "ms": 86,
+      "detail": {
+        "packCleared": true,
+        "ordinaryCacheRetained": true,
+        "recordsRetained": true
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "org/freedesktop/DBus: unknown error type: \n[2151:2151:1222/125301.279259:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2151:2151:1222/125301.302897:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2151:2175:1222/125301.303867:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2151:2151:1222/125301.321302:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2151:2151:1222/125301.321357:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2151:2175:1222/125301.321464:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2151:2151:1222/125301.339508:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2151:2175:1222/125301.339679:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2151:2151:1222/125301.351284:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "index_sha256": "37237e249f310b1bdc66c3643516cdd95bb507eac5daae75a09fd23ddb8a1ba3",
+  "viewport": "390x844 headless Chromium, public artwork files, disposable profile"
+}
