@@ -1,0 +1,165 @@
+{
+  "stage": 187,
+  "status": "passed",
+  "done": [
+    {
+      "name": "startup",
+      "ms": 1063,
+      "detail": {
+        "recipes": 24,
+        "inventory": 6,
+        "catalog": 1254
+      }
+    },
+    {
+      "name": "my_recipes_navigation",
+      "ms": 72,
+      "detail": {
+        "cards": 24,
+        "ingredientPickerDeferred": true
+      }
+    },
+    {
+      "name": "lazy_ingredient_filter",
+      "ms": 370,
+      "detail": {
+        "options": 1308,
+        "search": "レトルト麻婆豆腐の素",
+        "selectionAndDeselection": true,
+        "mountMs": 115,
+        "checkMs": 13,
+        "searchMs": 8,
+        "selectMs": 139,
+        "deselectMs": 92
+      }
+    },
+    {
+      "name": "open_catalog",
+      "ms": 17,
+      "detail": {
+        "count": "1254品",
+        "tiles": 72
+      }
+    },
+    {
+      "name": "equipment_filter",
+      "ms": 29,
+      "detail": {
+        "matched": 95
+      }
+    },
+    {
+      "name": "search_late_recipe",
+      "ms": 11,
+      "detail": {
+        "count": "1/1254品"
+      }
+    },
+    {
+      "name": "recipe_detail_and_servings",
+      "ms": 29,
+      "detail": {
+        "materials": 8,
+        "steps": 3,
+        "restoredServings": 2
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5035:5083:1222/051842.920694:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[5035:5035:1222/051842.920799:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5035:5083:1222/051842.920936:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[5035:5035:1222/051842.922385:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5035:5035:1222/051842.957991:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5035:5035:1222/051843.176227:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5035:5035:1222/051843.251809:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5035:5083:1222/051843.252090:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[5035:5035:1222/051843.316864:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5035:5035:1222/051843.316905:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[5035:5083:1222/051843.318242:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[5035:5035:1222/051843.473429:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[5035:5083:1222/051843.473564:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[5035:5035:1222/051843.684725:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "base_stage": 186,
+  "index_sha256": "b5e709330b779ed6f93dc344d21fe1e00feebf3d9418e12f17b425f2889d8386",
+  "viewport": "390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state",
+  "events": [
+    {
+      "stage": "start:startup"
+    },
+    {
+      "stage": "pass:startup",
+      "name": "startup",
+      "ms": 1063,
+      "detail": {
+        "recipes": 24,
+        "inventory": 6,
+        "catalog": 1254
+      }
+    },
+    {
+      "stage": "start:my_recipes_navigation"
+    },
+    {
+      "stage": "pass:my_recipes_navigation",
+      "name": "my_recipes_navigation",
+      "ms": 72,
+      "detail": {
+        "cards": 24,
+        "ingredientPickerDeferred": true
+      }
+    },
+    {
+      "stage": "start:lazy_ingredient_filter"
+    },
+    {
+      "stage": "pass:lazy_ingredient_filter",
+      "name": "lazy_ingredient_filter",
+      "ms": 370,
+      "detail": {
+        "options": 1308,
+        "search": "レトルト麻婆豆腐の素",
+        "selectionAndDeselection": true,
+        "mountMs": 115,
+        "checkMs": 13,
+        "searchMs": 8,
+        "selectMs": 139,
+        "deselectMs": 92
+      }
+    },
+    {
+      "stage": "start:open_catalog"
+    },
+    {
+      "stage": "pass:open_catalog",
+      "name": "open_catalog",
+      "ms": 17,
+      "detail": {
+        "count": "1254品",
+        "tiles": 72
+      }
+    },
+    {
+      "stage": "start:equipment_filter"
+    },
+    {
+      "stage": "pass:equipment_filter",
+      "name": "equipment_filter",
+      "ms": 29,
+      "detail": {
+        "matched": 95
+      }
+    },
+    {
+      "stage": "start:search_late_recipe"
+    },
+    {
+      "stage": "pass:search_late_recipe",
+      "name": "search_late_recipe",
+      "ms": 11,
+      "detail": {
+        "count": "1/1254品"
+      }
+    },
+    {
+      "stage": "start:recipe_detail_and_servings"
+    },
+    {
+      "stage": "pass:recipe_detail_and_servings",
+      "name": "recipe_detail_and_servings",
+      "ms": 29,
+      "detail": {
+        "materials": 8,
+        "steps": 3,
+        "restoredServings": 2
+      }
+    }
+  ]
+}

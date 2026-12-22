@@ -1,0 +1,101 @@
+{
+  "stage": 218,
+  "status": "passed",
+  "done": [
+    {
+      "name": "audit_matches_current_catalogue_and_ledger",
+      "ms": 616,
+      "detail": {
+        "recipes": 1254,
+        "linked": 855,
+        "missing": 399,
+        "priority": 65,
+        "confirmedFirstBatch": 16,
+        "personalExcluded": true,
+        "phoneScrollable": true
+      }
+    },
+    {
+      "name": "filters_pagination_and_no_duplicate_request_status",
+      "ms": 30,
+      "detail": {
+        "pages": 14,
+        "firstBatch": 16,
+        "priority": 65,
+        "combinedFilter": true,
+        "unknownRequestPreserved": true
+      }
+    },
+    {
+      "name": "actual_art_preview_and_held_not_adopted",
+      "ms": 113,
+      "detail": {
+        "linkedImageDecoded": true,
+        "heldImageDecoded": true,
+        "heldStillExcluded": true,
+        "mismatchRejected": true
+      }
+    },
+    {
+      "name": "filtered_csv_exact_and_personal_data_unchanged",
+      "ms": 12,
+      "detail": {
+        "exported": 16,
+        "utf8Bom": true,
+        "privateRecipeExcluded": true,
+        "recordsUnchanged": true
+      }
+    },
+    {
+      "name": "no_next_until_second_batch_reconciled",
+      "ms": 3,
+      "detail": {
+        "blocked": true,
+        "unknownHistoryPreserved": true
+      }
+    },
+    {
+      "name": "reject_duplicates_unknown_and_already_linked",
+      "ms": 10,
+      "detail": {
+        "duplicatesRejected": true,
+        "unknownRejected": true,
+        "linkedRejected": true,
+        "declineSafe": true
+      }
+    },
+    {
+      "name": "confirm_second_exact_ids_and_prepare_next_without_marking",
+      "ms": 19,
+      "detail": {
+        "secondConfirmed": 16,
+        "nextCandidates": 16,
+        "stillUnregistered": 367,
+        "priorityOrder": true
+      }
+    },
+    {
+      "name": "register_third_and_reopen_then_undo",
+      "ms": 364,
+      "detail": {
+        "persisted": true,
+        "undoLastOnly": true,
+        "backToUnknown": true
+      }
+    },
+    {
+      "name": "malformed_storage_is_fail_closed_and_recipe_data_unchanged",
+      "ms": 568,
+      "detail": {
+        "corruptLedgerProtected": true,
+        "recipesInventorySettingsUnchanged": true,
+        "artworkUnchanged": true
+      }
+    }
+  ],
+  "errors": [],
+  "webkit_version": "27.2",
+  "webkit_page_errors": [],
+  "index_sha256": "b5e709330b779ed6f93dc344d21fe1e00feebf3d9418e12f17b425f2889d8386",
+  "viewport": "Linux WebKit iPhone 13 emulation, isolated browser profile"
+}

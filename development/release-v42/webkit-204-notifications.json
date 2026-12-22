@@ -1,0 +1,110 @@
+{
+  "stage": 204,
+  "status": "passed",
+  "done": [
+    {
+      "name": "explicit_permission_and_manual_test",
+      "ms": 540,
+      "detail": {
+        "permissionExplicit": true,
+        "deniedHandled": true,
+        "missingWorkerHandled": true,
+        "manualNotificationRequested": true,
+        "realOSDelivery": false
+      }
+    },
+    {
+      "name": "hidden_expiry_batches_and_deduplicates",
+      "ms": 486,
+      "detail": {
+        "twoTimers": true,
+        "oneBatch": true,
+        "noDuplicate": true,
+        "genericNotification": true,
+        "markerPersisted": true
+      }
+    },
+    {
+      "name": "extended_timer_can_notify_again_and_resume_alarm",
+      "ms": 52,
+      "detail": {
+        "extensionNotifiesAgain": true,
+        "foregroundAlarmRecovered": true,
+        "noForegroundNotificationDuplicate": true
+      }
+    },
+    {
+      "name": "opt_out_and_foreground_recovery",
+      "ms": 127,
+      "detail": {
+        "optOut": true,
+        "foregroundAlarmStillWorks": true,
+        "recordsUnchanged": true
+      }
+    }
+  ],
+  "errors": [],
+  "webkit_version": "27.2",
+  "webkit_page_errors": [],
+  "base_stage": 203,
+  "index_sha256": "b5e709330b779ed6f93dc344d21fe1e00feebf3d9418e12f17b425f2889d8386",
+  "viewport": "Linux WebKit iPhone 13 emulation, isolated browser profile; not a physical phone",
+  "events": [
+    {
+      "stage": "start:explicit_permission_and_manual_test"
+    },
+    {
+      "stage": "pass:explicit_permission_and_manual_test",
+      "name": "explicit_permission_and_manual_test",
+      "ms": 540,
+      "detail": {
+        "permissionExplicit": true,
+        "deniedHandled": true,
+        "missingWorkerHandled": true,
+        "manualNotificationRequested": true,
+        "realOSDelivery": false
+      }
+    },
+    {
+      "stage": "start:hidden_expiry_batches_and_deduplicates"
+    },
+    {
+      "stage": "pass:hidden_expiry_batches_and_deduplicates",
+      "name": "hidden_expiry_batches_and_deduplicates",
+      "ms": 486,
+      "detail": {
+        "twoTimers": true,
+        "oneBatch": true,
+        "noDuplicate": true,
+        "genericNotification": true,
+        "markerPersisted": true
+      }
+    },
+    {
+      "stage": "start:extended_timer_can_notify_again_and_resume_alarm"
+    },
+    {
+      "stage": "pass:extended_timer_can_notify_again_and_resume_alarm",
+      "name": "extended_timer_can_notify_again_and_resume_alarm",
+      "ms": 52,
+      "detail": {
+        "extensionNotifiesAgain": true,
+        "foregroundAlarmRecovered": true,
+        "noForegroundNotificationDuplicate": true
+      }
+    },
+    {
+      "stage": "start:opt_out_and_foreground_recovery"
+    },
+    {
+      "stage": "pass:opt_out_and_foreground_recovery",
+      "name": "opt_out_and_foreground_recovery",
+      "ms": 127,
+      "detail": {
+        "optOut": true,
+        "foregroundAlarmStillWorks": true,
+        "recordsUnchanged": true
+      }
+    }
+  ]
+}

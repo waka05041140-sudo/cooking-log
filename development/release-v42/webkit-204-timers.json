@@ -1,0 +1,184 @@
+{
+  "stage": 204,
+  "status": "passed",
+  "done": [
+    {
+      "name": "start_recipe_and_step_checks",
+      "ms": 1469,
+      "detail": {
+        "servings": 4,
+        "scaledGrams": 400,
+        "ingredientChecked": true,
+        "stepChecked": true,
+        "presetSeconds": [
+          300,
+          480
+        ]
+      }
+    },
+    {
+      "name": "pause_adjust_resume_timer",
+      "ms": 569,
+      "detail": {
+        "presetSeconds": 480,
+        "pauseFreezes": true,
+        "addedSeconds": 60,
+        "reducedSeconds": 60,
+        "manualSeconds": 360,
+        "resumeWorks": true,
+        "duplicatePrevented": true
+      }
+    },
+    {
+      "name": "parallel_recipe_and_lock",
+      "ms": 185,
+      "detail": {
+        "parallelRecipes": 2,
+        "checksIndependent": true,
+        "pausedTimerRetained": true,
+        "lockPreventsAccidentalActions": true
+      }
+    },
+    {
+      "name": "timer_completion_and_selected_extension",
+      "ms": 3553,
+      "detail": {
+        "twoTimers": true,
+        "foregroundEndDialog": true,
+        "selectedExtension": true,
+        "manualOneSecond": true,
+        "alarmAcknowledged": true,
+        "otherTimerUnaffected": true,
+        "audibleDeviceAlarmNotVerified": true
+      }
+    },
+    {
+      "name": "suspend_and_restore_session_from_storage",
+      "ms": 106,
+      "detail": {
+        "storedRecipes": 2,
+        "storedTimers": 2,
+        "activeRecipeRestored": true,
+        "checkStateRestored": true,
+        "pausedTimerRestored": true,
+        "completedTimerRestored": true
+      }
+    },
+    {
+      "name": "remove_one_recipe_then_end_session",
+      "ms": 57,
+      "detail": {
+        "declineRemovalSafe": true,
+        "onlySelectedRecipeRemoved": true,
+        "otherTimerPreserved": true,
+        "endClearsSession": true,
+        "coreRecordsUnchanged": true
+      }
+    }
+  ],
+  "errors": [],
+  "webkit_version": "27.2",
+  "webkit_page_errors": [],
+  "base_stage": 203,
+  "index_sha256": "b5e709330b779ed6f93dc344d21fe1e00feebf3d9418e12f17b425f2889d8386",
+  "viewport": "Linux WebKit iPhone 13 emulation, isolated browser profile; not a physical phone",
+  "events": [
+    {
+      "stage": "start:start_recipe_and_step_checks"
+    },
+    {
+      "stage": "pass:start_recipe_and_step_checks",
+      "name": "start_recipe_and_step_checks",
+      "ms": 1469,
+      "detail": {
+        "servings": 4,
+        "scaledGrams": 400,
+        "ingredientChecked": true,
+        "stepChecked": true,
+        "presetSeconds": [
+          300,
+          480
+        ]
+      }
+    },
+    {
+      "stage": "start:pause_adjust_resume_timer"
+    },
+    {
+      "stage": "pass:pause_adjust_resume_timer",
+      "name": "pause_adjust_resume_timer",
+      "ms": 569,
+      "detail": {
+        "presetSeconds": 480,
+        "pauseFreezes": true,
+        "addedSeconds": 60,
+        "reducedSeconds": 60,
+        "manualSeconds": 360,
+        "resumeWorks": true,
+        "duplicatePrevented": true
+      }
+    },
+    {
+      "stage": "start:parallel_recipe_and_lock"
+    },
+    {
+      "stage": "pass:parallel_recipe_and_lock",
+      "name": "parallel_recipe_and_lock",
+      "ms": 185,
+      "detail": {
+        "parallelRecipes": 2,
+        "checksIndependent": true,
+        "pausedTimerRetained": true,
+        "lockPreventsAccidentalActions": true
+      }
+    },
+    {
+      "stage": "start:timer_completion_and_selected_extension"
+    },
+    {
+      "stage": "pass:timer_completion_and_selected_extension",
+      "name": "timer_completion_and_selected_extension",
+      "ms": 3553,
+      "detail": {
+        "twoTimers": true,
+        "foregroundEndDialog": true,
+        "selectedExtension": true,
+        "manualOneSecond": true,
+        "alarmAcknowledged": true,
+        "otherTimerUnaffected": true,
+        "audibleDeviceAlarmNotVerified": true
+      }
+    },
+    {
+      "stage": "start:suspend_and_restore_session_from_storage"
+    },
+    {
+      "stage": "pass:suspend_and_restore_session_from_storage",
+      "name": "suspend_and_restore_session_from_storage",
+      "ms": 106,
+      "detail": {
+        "storedRecipes": 2,
+        "storedTimers": 2,
+        "activeRecipeRestored": true,
+        "checkStateRestored": true,
+        "pausedTimerRestored": true,
+        "completedTimerRestored": true
+      }
+    },
+    {
+      "stage": "start:remove_one_recipe_then_end_session"
+    },
+    {
+      "stage": "pass:remove_one_recipe_then_end_session",
+      "name": "remove_one_recipe_then_end_session",
+      "ms": 57,
+      "detail": {
+        "declineRemovalSafe": true,
+        "onlySelectedRecipeRemoved": true,
+        "otherTimerPreserved": true,
+        "endClearsSession": true,
+        "coreRecordsUnchanged": true
+      }
+    }
+  ]
+}

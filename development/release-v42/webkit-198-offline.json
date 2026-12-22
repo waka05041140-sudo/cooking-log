@@ -1,0 +1,120 @@
+{
+  "stage": 198,
+  "status": "passed",
+  "done": [
+    {
+      "name": "install_and_control_on_repository_subpath",
+      "ms": 266,
+      "detail": {
+        "registered": true,
+        "scope": true,
+        "shellCached": true,
+        "manifestStandalone": true
+      }
+    },
+    {
+      "name": "cache_viewed_art_and_exclude_api",
+      "ms": 307,
+      "detail": {
+        "viewedPublicAssets": 3,
+        "apiNotCached": true,
+        "stockFixtureSaved": true
+      }
+    },
+    {
+      "name": "offline_reload_preserves_data_and_cached_art",
+      "ms": 373,
+      "detail": {
+        "offlineReload": true,
+        "catalogRecipes": 1254,
+        "stockRecovered": true,
+        "cachedArtIdentical": true,
+        "apiOfflineFails": true,
+        "uncachedArtNotGuessed": true,
+        "offlineEditSaved": true
+      }
+    },
+    {
+      "name": "online_refresh_replaces_shell_preserves_offline_edit",
+      "ms": 133,
+      "detail": {
+        "freshNetworkShell": true,
+        "cachedShellUpdated": true,
+        "offlineEditPreserved": true
+      }
+    }
+  ],
+  "errors": [],
+  "webkit_version": "27.2",
+  "webkit_page_errors": [],
+  "base_stage": 197,
+  "index_sha256": "b5e709330b779ed6f93dc344d21fe1e00feebf3d9418e12f17b425f2889d8386",
+  "viewport": "Linux WebKit iPhone 13 emulation, isolated browser profile; not a physical phone",
+  "events": [
+    {
+      "stage": "start:install_and_control_on_repository_subpath"
+    },
+    {
+      "stage": "pass:install_and_control_on_repository_subpath",
+      "name": "install_and_control_on_repository_subpath",
+      "ms": 266,
+      "detail": {
+        "registered": true,
+        "scope": true,
+        "shellCached": true,
+        "manifestStandalone": true
+      }
+    },
+    {
+      "stage": "start:cache_viewed_art_and_exclude_api"
+    },
+    {
+      "stage": "pass:cache_viewed_art_and_exclude_api",
+      "name": "cache_viewed_art_and_exclude_api",
+      "ms": 307,
+      "detail": {
+        "viewedPublicAssets": 3,
+        "apiNotCached": true,
+        "stockFixtureSaved": true
+      }
+    },
+    {
+      "stage": "network-mode",
+      "offline": true
+    },
+    {
+      "stage": "start:offline_reload_preserves_data_and_cached_art"
+    },
+    {
+      "stage": "pass:offline_reload_preserves_data_and_cached_art",
+      "name": "offline_reload_preserves_data_and_cached_art",
+      "ms": 373,
+      "detail": {
+        "offlineReload": true,
+        "catalogRecipes": 1254,
+        "stockRecovered": true,
+        "cachedArtIdentical": true,
+        "apiOfflineFails": true,
+        "uncachedArtNotGuessed": true,
+        "offlineEditSaved": true
+      }
+    },
+    {
+      "stage": "network-mode",
+      "offline": false
+    },
+    {
+      "stage": "start:online_refresh_replaces_shell_preserves_offline_edit"
+    },
+    {
+      "stage": "pass:online_refresh_replaces_shell_preserves_offline_edit",
+      "name": "online_refresh_replaces_shell_preserves_offline_edit",
+      "ms": 133,
+      "detail": {
+        "freshNetworkShell": true,
+        "cachedShellUpdated": true,
+        "offlineEditPreserved": true
+      }
+    }
+  ]
+}
