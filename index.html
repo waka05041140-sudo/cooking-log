@@ -13277,7 +13277,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第229段階 / V50</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第231段階 / V51</span></h2>
             ${!isLocked?`<details id="trial162-guide" class="settings-group bg-white border border-slate-200 rounded-2xl p-3 space-y-2"><summary class="font-bold text-sm cursor-pointer">実機テストの確認手順（試験版）</summary>
               <p class="text-xs text-slate-600">この版は個人用の検証段階です。AI・OCR・JANの実認識、iPhoneの永続保存は未確認です。基本機能はAIなしでも使えます。</p>
               <ol class="list-decimal pl-5 space-y-2 text-xs text-slate-700">
@@ -21998,6 +21998,8 @@ a.reportNutritionRows=function(logs){if(this.nutritionMode()==='off'||!this.isPe
   rows=this.art201Rows();page=0;read218();
   const linked=rows.filter(r=>r.candidates.length).length,missing=rows.length-linked,used=new Set(rows.flatMap(r=>r.candidates.map(x=>x.key))).size;
   const keys=new Set(rows.flatMap(r=>r.candidates.map(x=>x.key))),holds=held.filter(h=>!keys.has(h.key));
+   const batchHeld231=holds.filter(h=>/^b20261222-s\d{2,}-\d{2}$/.test(String(h.id||''))),otherHeld231=holds.filter(h=>!batchHeld231.includes(h));
+   const holdCard231=h=>`<details class="rounded-lg border p-2 mt-2"><summary class="font-bold text-xs">${e(h.name)}（${e(h.id)}）</summary><p class="text-xs mt-2">${e(h.reason)}</p><button type="button" data-art201-key="${e(h.key)}" data-art201-name="${e(h.name)}" class="border rounded-lg p-2 mt-2 text-xs" onclick="app.art201Preview(this)">画像を確認</button><div data-art201-preview class="mt-1"></div></details>`;
   const cats=[...new Set(rows.map(r=>r.category))];
   this.openGenericModal(`<div id="art201-root" class="p-3 space-y-3 min-h-0 overflow-y-auto" style="min-height:0;overflow-y:auto;flex:1"><div class="flex items-center justify-between"><h3 class="font-bold text-lg">料理画像の対応状況</h3><button type="button" class="p-2" aria-label="閉じる" onclick="app.closeGenericModal()">✕</button></div>
    <div class="grid grid-cols-3 gap-2 text-center"><div class="rounded-xl bg-slate-50 border p-2"><div class="text-xs">全レシピ</div><b class="text-lg" data-art201-total>${rows.length}</b></div><div class="rounded-xl bg-emerald-50 border p-2"><div class="text-xs">対応済み</div><b class="text-lg" data-art201-linked>${linked}</b></div><div class="rounded-xl bg-amber-50 border p-2"><div class="text-xs">未対応</div><b class="text-lg" data-art201-missing>${missing}</b></div></div>
@@ -22017,7 +22019,7 @@ a.reportNutritionRows=function(logs){if(this.nutritionMode()==='off'||!this.isPe
    <button data-art201-export type="button" class="w-full border rounded-xl py-2 font-bold" onclick="app.art201Export()">絞り込み結果をCSV出力</button>
    <p data-art201-count class="text-xs font-bold" role="status"></p>
    <div class="flex items-center justify-between gap-3"><button type="button" data-art201-prev class="px-4 py-2 border rounded-xl" onclick="app.art201Page(-1)">前へ</button><span data-art201-page class="text-xs"></span><button type="button" data-art201-next class="px-4 py-2 border rounded-xl" onclick="app.art201Page(1)">次へ</button></div>
-   <details class="border rounded-xl p-3"><summary class="font-bold text-sm cursor-pointer">保留・未使用の画像（${holds.length}枚）</summary><p class="text-xs text-slate-500 mt-2">全画像${this.offline199Paths().length}枚・利用候補${used}キー。保留画像は自動採用しません。</p>${holds.map(h=>`<details class="rounded-lg border p-2 mt-2"><summary class="font-bold text-xs">${e(h.name)}（${e(h.id)}）</summary><p class="text-xs mt-2">${e(h.reason)}</p><button type="button" data-art201-key="${e(h.key)}" data-art201-name="${e(h.name)}" class="border rounded-lg p-2 mt-2 text-xs" onclick="app.art201Preview(this)">画像を確認</button><div data-art201-preview class="mt-1"></div></details>`).join('')}</details><div data-art201-list class="space-y-2"></div></div>`);
+   <details class="border rounded-xl p-3"><summary class="font-bold text-sm cursor-pointer">保留・未使用の画像（今回の制作分${batchHeld231.length}品・その他${otherHeld231.length}枚）</summary><p class="text-xs text-slate-500 mt-2">全画像${this.offline199Paths().length}枚・利用候補${used}キー。保留画像は自動採用しません。</p><div data-art231-current class="mt-3"><p class="font-bold text-xs">今回の制作分の保留（${batchHeld231.length}品）</p>${batchHeld231.length?batchHeld231.map(holdCard231).join(''):'<p class="text-xs text-slate-500">保留なし</p>'}</div><div data-art231-other class="mt-3"><p class="font-bold text-xs">その他の保留・未使用（${otherHeld231.length}枚）</p>${otherHeld231.length?otherHeld231.map(holdCard231).join(''):'<p class="text-xs text-slate-500">該当なし</p>'}</div></details><div data-art201-list class="space-y-2"></div></div>`);
   this.art201Draw(true);paint218();
  };
  app.art201Draw=function(reset=false){
