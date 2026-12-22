@@ -1,0 +1,240 @@
+{
+  "stage": 227,
+  "tested_stage": 225,
+  "index_sha256": "3c5a0943f8c4f87004f7c9d0704615d2fbf4713fd8267a78597fdd2d736762f7",
+  "status": "passed",
+  "browser_setup": "success",
+  "suites": 15,
+  "passed_suites": 15,
+  "completed_tests": 77,
+  "results": [
+    {
+      "suite": "187-ingredients",
+      "status": "passed",
+      "tests": [
+        "startup",
+        "my_recipes_navigation",
+        "lazy_ingredient_filter",
+        "open_catalog",
+        "equipment_filter",
+        "search_late_recipe",
+        "recipe_detail_and_servings"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 13.3
+    },
+    {
+      "suite": "188-shopping",
+      "status": "passed",
+      "tests": [
+        "startup_and_fixture",
+        "recipe_servings_and_shortage",
+        "checkout_inventory_and_purchase_record",
+        "meal_plan_scaled_and_adjusted",
+        "reserved_stock_and_shortage_picker"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 17.2
+    },
+    {
+      "suite": "189-cooking-stock",
+      "status": "passed",
+      "tests": [
+        "startup_and_plan_fixture",
+        "cancel_and_reject_overdraw",
+        "complete_plan_and_persist",
+        "edit_without_quantity_change",
+        "edit_increase_and_short_stock",
+        "edit_decrease_and_restore_difference",
+        "delete_and_restore_actual_ledger",
+        "direct_recipe_skip_and_edit_delta"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 18.8
+    },
+    {
+      "suite": "191-backup",
+      "status": "passed",
+      "tests": [
+        "startup_and_isolated_photo_fixture",
+        "export_full_and_data_only_no_credentials",
+        "preview_and_cancel_import",
+        "restore_full_from_file_and_keep_existing_photos",
+        "data_only_restore_and_photo_only_restore",
+        "reject_invalid_files_and_missing_photo_cancel",
+        "undo_redo_and_concurrent_save_guard"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 16.0
+    },
+    {
+      "suite": "195-games",
+      "status": "passed",
+      "tests": [
+        "open_offline_games_and_scope",
+        "menu_slot_individual_stop_and_hold",
+        "food_slot_stock_eligibility",
+        "odd_sized_tournament_and_cancel_reset",
+        "rpg_urgent_enemy_reward_and_persistence",
+        "close_game_and_reopen"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 13.4
+    },
+    {
+      "suite": "196-report",
+      "status": "passed",
+      "tests": [
+        "fixture_and_monthly_totals",
+        "wallet_budget_known_unknown_and_visibility",
+        "nutrition_recorded_days_only",
+        "share_privacy_and_preview_image"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 6.6
+    },
+    {
+      "suite": "197-chefmi",
+      "status": "passed",
+      "tests": [
+        "scoped_context_and_private_records",
+        "local_adapter_context_and_stale_response",
+        "recipe_proposal_validation_and_unsaved_form",
+        "explicit_shopping_and_plan_confirmation",
+        "record_reply_history_without_live_stock"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 12.3
+    },
+    {
+      "suite": "211-grouped-shopping",
+      "status": "passed",
+      "tests": [
+        "actual_grouped_recipe_fixture",
+        "grouped_shopping_at_four_servings",
+        "existing_shopping_confirmation_and_deselected_group",
+        "grouped_plan_shortage_at_two_servings",
+        "grouped_stock_deduction_and_restore"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 22.3
+    },
+    {
+      "suite": "219-inventory",
+      "status": "passed",
+      "tests": [
+        "individual_empty_lots_first_and_expiry_order",
+        "search_normalized_aliases_and_partial_names",
+        "my_recipe_filter_uses_same_ingredient_rules",
+        "quoted_inventory_id_selection",
+        "quoted_food_name_and_action_arguments"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 59.1
+    },
+    {
+      "suite": "225-art-audit",
+      "status": "passed",
+      "tests": [
+        "received_artwork_preview_and_recipe_lookup",
+        "received_sheet_ledger_and_eight_item_requests"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 12.9
+    },
+    {
+      "suite": "198-offline",
+      "status": "passed",
+      "tests": [
+        "install_and_control_on_repository_subpath",
+        "cache_viewed_art_and_exclude_api",
+        "offline_reload_preserves_data_and_cached_art",
+        "online_refresh_replaces_shell_preserves_offline_edit"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 9.8
+    },
+    {
+      "suite": "200-art-retry",
+      "status": "passed",
+      "tests": [
+        "temporary_failure_keeps_placeholder_and_shares_pending",
+        "reconnect_automatically_retries_visible_recipe",
+        "cooldown_expires_without_reloading",
+        "artwork_mapping_and_data_unchanged"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 8.8
+    },
+    {
+      "suite": "200-art-pack",
+      "status": "passed",
+      "tests": [
+        "opt_in_and_cancel",
+        "resume_and_validate_every_actual_image",
+        "server_error_fallback",
+        "offline_reload_and_full_images",
+        "clear_pack_only"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 13.5
+    },
+    {
+      "suite": "204-notifications",
+      "status": "passed",
+      "tests": [
+        "explicit_permission_and_manual_test",
+        "hidden_expiry_batches_and_deduplicates",
+        "extended_timer_can_notify_again_and_resume_alarm",
+        "opt_out_and_foreground_recovery"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 7.1
+    },
+    {
+      "suite": "204-timers",
+      "status": "passed",
+      "tests": [
+        "start_recipe_and_step_checks",
+        "pause_adjust_resume_timer",
+        "parallel_recipe_and_lock",
+        "timer_completion_and_selected_extension",
+        "suspend_and_restore_session_from_storage",
+        "remove_one_recipe_then_end_session"
+      ],
+      "error": null,
+      "errors": [],
+      "webkit_page_errors": [],
+      "elapsed_seconds": 10.7
+    }
+  ],
+  "limitations": "Linux WebKit with iPhone 13 browser emulation, isolated fixtures; not real iOS hardware, real notification delivery, or live AI."
+}

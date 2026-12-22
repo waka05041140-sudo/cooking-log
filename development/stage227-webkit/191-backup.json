@@ -1,0 +1,204 @@
+{
+  "stage": 191,
+  "status": "passed",
+  "done": [
+    {
+      "name": "startup_and_isolated_photo_fixture",
+      "ms": 2636,
+      "detail": {
+        "catalog": 1254,
+        "personalRecipes": 1,
+        "inventoryRows": 1,
+        "shoppingRows": 1,
+        "calendarRows": 1,
+        "indexedDbPhoto": true,
+        "fixtureOnly": true
+      }
+    },
+    {
+      "name": "export_full_and_data_only_no_credentials",
+      "ms": 1645,
+      "detail": {
+        "fullPhotoCount": 1,
+        "fullFilename": "ouchi-recipe-backup-full-with-photos.json",
+        "dataOnlyFilename": "ouchi-recipe-backup-data-only.json",
+        "version": 14,
+        "credentialsExcluded": true,
+        "storedDataUnchanged": true
+      }
+    },
+    {
+      "name": "preview_and_cancel_import",
+      "ms": 1287,
+      "detail": {
+        "previewValidated": true,
+        "previewNoChanges": true,
+        "declinedRestoreNoChanges": true
+      }
+    },
+    {
+      "name": "restore_full_from_file_and_keep_existing_photos",
+      "ms": 2188,
+      "detail": {
+        "recipeRestored": true,
+        "inventoryRestored": true,
+        "calendarRestored": true,
+        "shoppingRestored": true,
+        "photoRestored": true,
+        "extraPhotoPreserved": true,
+        "localCredentialsPreserved": true,
+        "pendingMarkerCleared": true
+      }
+    },
+    {
+      "name": "data_only_restore_and_photo_only_restore",
+      "ms": 2067,
+      "detail": {
+        "dataOnlyRestoresText": true,
+        "dataOnlyPreservesPhotos": true,
+        "photoOnlyAddsImage": true,
+        "photoOnlyPreservesText": true
+      }
+    },
+    {
+      "name": "reject_invalid_files_and_missing_photo_cancel",
+      "ms": 1387,
+      "detail": {
+        "futureVersionRejected": true,
+        "invalidRecordRejected": true,
+        "corruptPhotoRejected": true,
+        "missingPhotoCancellationSafe": true,
+        "priorRecordsPreserved": true,
+        "priorPhotosPreserved": true
+      }
+    },
+    {
+      "name": "undo_redo_and_concurrent_save_guard",
+      "ms": 1165,
+      "detail": {
+        "undoRestored": true,
+        "redoRestored": true,
+        "credentialsPreserved": true,
+        "otherTabWriteProtected": true,
+        "photoPreserved": true
+      }
+    }
+  ],
+  "errors": [],
+  "webkit_version": "27.2",
+  "webkit_page_errors": [],
+  "base_stage": 190,
+  "index_sha256": "3c5a0943f8c4f87004f7c9d0704615d2fbf4713fd8267a78597fdd2d736762f7",
+  "viewport": "WebKit on Linux with Playwright iPhone 13 emulation; not a physical iPhone or live AI",
+  "events": [
+    {
+      "stage": "start:startup_and_isolated_photo_fixture"
+    },
+    {
+      "stage": "pass:startup_and_isolated_photo_fixture",
+      "name": "startup_and_isolated_photo_fixture",
+      "ms": 2636,
+      "detail": {
+        "catalog": 1254,
+        "personalRecipes": 1,
+        "inventoryRows": 1,
+        "shoppingRows": 1,
+        "calendarRows": 1,
+        "indexedDbPhoto": true,
+        "fixtureOnly": true
+      }
+    },
+    {
+      "stage": "start:export_full_and_data_only_no_credentials"
+    },
+    {
+      "stage": "pass:export_full_and_data_only_no_credentials",
+      "name": "export_full_and_data_only_no_credentials",
+      "ms": 1645,
+      "detail": {
+        "fullPhotoCount": 1,
+        "fullFilename": "ouchi-recipe-backup-full-with-photos.json",
+        "dataOnlyFilename": "ouchi-recipe-backup-data-only.json",
+        "version": 14,
+        "credentialsExcluded": true,
+        "storedDataUnchanged": true
+      }
+    },
+    {
+      "stage": "start:preview_and_cancel_import"
+    },
+    {
+      "stage": "pass:preview_and_cancel_import",
+      "name": "preview_and_cancel_import",
+      "ms": 1287,
+      "detail": {
+        "previewValidated": true,
+        "previewNoChanges": true,
+        "declinedRestoreNoChanges": true
+      }
+    },
+    {
+      "stage": "start:restore_full_from_file_and_keep_existing_photos"
+    },
+    {
+      "stage": "pass:restore_full_from_file_and_keep_existing_photos",
+      "name": "restore_full_from_file_and_keep_existing_photos",
+      "ms": 2188,
+      "detail": {
+        "recipeRestored": true,
+        "inventoryRestored": true,
+        "calendarRestored": true,
+        "shoppingRestored": true,
+        "photoRestored": true,
+        "extraPhotoPreserved": true,
+        "localCredentialsPreserved": true,
+        "pendingMarkerCleared": true
+      }
+    },
+    {
+      "stage": "start:data_only_restore_and_photo_only_restore"
+    },
+    {
+      "stage": "pass:data_only_restore_and_photo_only_restore",
+      "name": "data_only_restore_and_photo_only_restore",
+      "ms": 2067,
+      "detail": {
+        "dataOnlyRestoresText": true,
+        "dataOnlyPreservesPhotos": true,
+        "photoOnlyAddsImage": true,
+        "photoOnlyPreservesText": true
+      }
+    },
+    {
+      "stage": "start:reject_invalid_files_and_missing_photo_cancel"
+    },
+    {
+      "stage": "pass:reject_invalid_files_and_missing_photo_cancel",
+      "name": "reject_invalid_files_and_missing_photo_cancel",
+      "ms": 1387,
+      "detail": {
+        "futureVersionRejected": true,
+        "invalidRecordRejected": true,
+        "corruptPhotoRejected": true,
+        "missingPhotoCancellationSafe": true,
+        "priorRecordsPreserved": true,
+        "priorPhotosPreserved": true
+      }
+    },
+    {
+      "stage": "start:undo_redo_and_concurrent_save_guard"
+    },
+    {
+      "stage": "pass:undo_redo_and_concurrent_save_guard",
+      "name": "undo_redo_and_concurrent_save_guard",
+      "ms": 1165,
+      "detail": {
+        "undoRestored": true,
+        "redoRestored": true,
+        "credentialsPreserved": true,
+        "otherTabWriteProtected": true,
+        "photoPreserved": true
+      }
+    }
+  ]
+}
