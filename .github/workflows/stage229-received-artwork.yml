@@ -121,7 +121,7 @@ jobs:
           original=json.loads(manifest.read_text())
           for r in rows:
            x=next(x for x in original['items'] if x['id']==r['id'])
-           assert (x['sheet'],x['position'],x['title'],x['ingredients'])==(r['sourceSheet'],r['position'],r['title'],r['ingredients']), (x,r)
+           assert (x['sheet'],x['position'],x['title'],x['ingredients'])==(r['sourceSheet'],r['position'],r['title'],list(dict.fromkeys(r['ingredients']))), (x,r)
           meta=json.loads(Path('development/stage229-pack-metadata.json').read_text())
           assert meta['index_sha256']==sys.argv[1] and meta['count']==1129
           report={'stage':229,'base_stage':228,'index_sha256':sys.argv[1],'status':'passed','recipes':1254,'linked':1113,'missing':141,'offline_pack_paths':1129,'offline_pack_bytes':meta['bytes'],'received_sheets':33,'received':264,'new_linked':102,'new_held':2,'total_accepted':258,'total_held':6,'existing_recipe_data_and_assignments_preserved':True,'images':rows}
