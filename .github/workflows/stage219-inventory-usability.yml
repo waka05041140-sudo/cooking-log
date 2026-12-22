@@ -1,0 +1,254 @@
+name: Stage 219 inventory lot ordering and alias filters
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage219-inventory-usability.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch only inventory sorting and controls, verify data and regressions
+        run: |
+          set -e
+          cat >/tmp/stage219-patch.py <<'PATCH219'
+          from pathlib import Path
+          import hashlib
+          p=Path('index.html');raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='93ab703acb50e983a1fb844bcb870445a673790ece92b7609caaaf7b8039a307'
+          s=raw.decode('utf-8')
+          Path('/tmp/stage219-base.html').write_bytes(raw)
+          pairs=[["      getSortedInventory(list = this.data.inventory) {\n        const cats = this.data.settings.shoppingCategories || [];\n        const orderMap = {};\n        cats.forEach((c, i) => { orderMap[c] = i; });\n\n        return [...(list || [])].sort((a, b) => {\n          const aZero = list.some(x=>x.name===a.name && this.parseConfirmedQuantity(x.amount)===0) ? 0 : 1;\n          const bZero = list.some(x=>x.name===b.name && this.parseConfirmedQuantity(x.amount)===0) ? 0 : 1;\n          if (aZero !== bZero) return aZero - bZero;\n\n          const na = a.name || '';\n          const nb = b.name || '';\n          if (na !== nb) {\n            const ca = this.guessShoppingCategory(na);\n            const cb = this.guessShoppingCategory(nb);\n            const ia = orderMap[ca] !== undefined ? orderMap[ca] : 999;\n            const ib = orderMap[cb] !== undefined ? orderMap[cb] : 999;\n            if (ia !== ib) return ia - ib;\n            return na.localeCompare(nb, 'ja');\n          }\n\n          return (a.unit || '').localeCompare(b.unit || '', 'ja');\n        });\n      },","      getSortedInventory(list = this.data.inventory) {\n        const cats=this.data.settings.shoppingCategories||[],order=new Map(cats.map((c,i)=>[c,i]));\n        // Stage219: individual empty lots first, not all lots with the same name.\n        // Compute sort keys once; within the same name/unit put earlier expiry first.\n        const day=value=>this.inventoryDay249(value)??Infinity;\n        return (list||[]).map((item,index)=>({\n          item,index,zero:this.parseConfirmedQuantity(item.amount)===0?0:1,\n          category:order.get(this.guessShoppingCategory(item.name))??999,\n          name:String(item.name||''),unit:String(item.unit||''),\n          expiry:day(item.expiry),purchase:day(item.purchaseDate)\n        })).sort((a,b)=>a.zero-b.zero||a.category-b.category||a.name.localeCompare(b.name,'ja')||\n          a.unit.localeCompare(b.unit,'ja')||(a.expiry-b.expiry)||(a.purchase-b.purchase)||a.index-b.index).map(x=>x.item);\n      },"],["        const recipeIngSet = new Set();\n        this.data.recipes.forEach(r => (r.ingredients || []).forEach(i => recipeIngSet.add(i.name)));","        const norm=name=>this.ingredientCategoryKey(name),alias=name=>norm(this.ingredientAliasKey(name));\n        const recipeIngSet = new Set();\n        this.data.recipes.forEach(r => (r.ingredients || []).forEach(i => recipeIngSet.add(alias(i.name))));\n        const keyword=norm(f.keyword||''),keywordAlias=keyword?alias(f.keyword):'';"],["          if (f.keyword && !item.name.toLowerCase().includes(f.keyword.toLowerCase())) return false;","          if(keyword&&!norm(item.name).includes(keyword)&&alias(item.name)!==keywordAlias)return false;"],["          const hasRec = recipeIngSet.has(item.name);","          const hasRec = recipeIngSet.has(alias(item.name));"],["レシピ: すべて</option>\n                    <option value=\"yes\" ${f.hasRecipe==='yes'?'selected':''}>レシピあり</option>\n                    <option value=\"no\" ${f.hasRecipe==='no'?'selected':''}>未登録食材</option>","マイレシピ: すべて</option>\n                    <option value=\"yes\" ${f.hasRecipe==='yes'?'selected':''}>マイレシピあり</option>\n                    <option value=\"no\" ${f.hasRecipe==='no'?'selected':''}>マイレシピなし</option>"],["onchange=\"app.toggleInventorySelect('${item.id}')\"","data-inv219-id=\"${this.escapeHtml(String(item.id))}\" onchange=\"app.toggleInventorySelect(this.dataset.inv219Id)\""],["onclick=\"app.editInventoryWithDrum('${item.id}')\"","data-inv219-id=\"${this.escapeHtml(String(item.id))}\" onclick=\"app.editInventoryWithDrum(this.dataset.inv219Id)\""],["onclick=\"app.openInventoryMeta('${item.id}')\"","data-inv219-id=\"${this.escapeHtml(String(item.id))}\" onclick=\"app.openInventoryMeta(this.dataset.inv219Id)\""],["onclick=\"app.openInventoryDisposal('${item.id}')\"","data-inv219-id=\"${this.escapeHtml(String(item.id))}\" onclick=\"app.openInventoryDisposal(this.dataset.inv219Id)\""],["onclick=\"app.searchSingleInventoryRecipe('${this.escapeHtml(item.name)}')\"","data-inv219-name=\"${this.escapeHtml(String(item.name))}\" onclick=\"app.searchSingleInventoryRecipe(this.dataset.inv219Name)\""],["onclick=\"app.addSingleToShoppingWithDrum('${this.escapeHtml(item.name)}', '${item.unit}')\"","data-inv219-name=\"${this.escapeHtml(String(item.name))}\" data-inv219-unit=\"${this.escapeHtml(String(item.unit||''))}\" onclick=\"app.addSingleToShoppingWithDrum(this.dataset.inv219Name,this.dataset.inv219Unit)\""],["${item.amount <= 0 ? 'text-rose-600' : 'text-slate-800'}","${this.parseConfirmedQuantity(item.amount)===0 ? 'text-rose-600' : 'text-slate-800'}"],["第218段階 / V41","第219段階 / V42"]]
+          def replace(txt,old,new):
+           assert txt.count(old)==1,('anchor',txt.count(old),old[:100])
+           return txt.replace(old,new,1)
+          s=replace(s,*pairs[0])
+          start=s.index('      renderInventoryView(showBack = false) {')
+          end=s.index('      toggleInventorySelect(id) {',start)
+          block=s[start:end]
+          changed=block
+          for old,new in pairs[1:-1]:changed=replace(changed,old,new)
+          s=s[:start]+changed+s[end:]
+          s=replace(s,*pairs[-1])
+          assert s.replace(changed,block,1).replace(pairs[-1][1],pairs[-1][0],1).replace(pairs[0][1],pairs[0][0],1)==raw.decode('utf-8')
+          p.write_bytes(s.encode('utf-8'))
+          print(hashlib.sha256(p.read_bytes()).hexdigest())
+          PATCH219
+          cat >/tmp/stage219-data.cjs <<'DATA219'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').slice(-5).join('\n'));process.exit(1)}
+          }
+          const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const result=vm.runInContext(`(()=>{
+          const rows=app.catalog278Entries();
+          const before=JSON.stringify(rows);
+          if(rows.length!==1254||new Set(rows.map(r=>r.id)).size!==1254)throw Error('catalog count');
+          rows[0].title='test';if(rows[0].ingredients?.[0])rows[0].ingredients[0].name='test';
+          if(JSON.stringify(app.catalog278Entries())!==before)throw Error('catalog copy independence');
+          return {recipes:app.catalog278Entries(),foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44(),settings:app.data.settings};
+          })()`,ctx);
+          for(const [key,value] of Object.entries(result))console.log('HASH',key,hash(value),Array.isArray(value)?value.length:'');
+          const aliasTest=vm.runInContext(`(()=>{
+          const saved=app.data.settings;
+          app.data.settings={...saved,ingredientAliases:[['特別な食材','別名食材']],foodFacts:[{name:'特別な食材',marker:'manual'}]};
+          const rows=[{name:'別名食材',marker:'skip'},{name:'試験用材料',marker:'first'},{name:'試験用材料',marker:'duplicate'},{name:'豆腐',marker:'existing'}],added=[];
+          if(app.stage184AddFoodFacts)app.stage184AddFoodFacts(rows,added);
+          else for(const f of rows){if(!app.foodFacts(f.name).name){app.builtinFoodFacts.push(f);added.push(f.name);}}
+          if(app.foodFacts('別名食材').marker!=='manual'||app.foodFacts('試験用材料').marker!=='first'||added.length!==1||added[0]!=='試験用材料')throw Error('food lookup precedence');
+          return {added,alias:app.foodFacts('別名食材'),newFact:app.foodFacts('試験用材料'),existing:app.foodFacts('豆腐')};
+          })()`,ctx);
+          console.log('HASH aliasTest',hash(aliasTest));const artRows=vm.runInContext(`app.catalog278Entries().map(r=>({id:r.id,title:r.title,candidates:app.dishAudit270(r.title).map(x=>x.key)}))`,ctx);
+          console.log('HASH artworkAudit',hash(artRows));
+          console.log('ARTWORK',JSON.stringify({recipes:artRows.length,linked:artRows.filter(x=>x.candidates.length).length,missing:artRows.filter(x=>!x.candidates.length).length,used:new Set(artRows.flatMap(x=>x.candidates)).size,paths:vm.runInContext('app.offline199Paths().length',ctx)}));
+          if(process.argv[2].includes('test201')||process.argv[3]==='stage201'){
+           const rows=vm.runInContext('app.art201Rows()',ctx);
+           const missing=rows.filter(x=>!x.candidates.length),first=missing.filter(x=>x.firstBatch),priority=missing.filter(x=>x.priority);
+           if(rows.length!==1254||missing.length!==399||first.length!==16||priority.length!==65)throw Error('incorrect audit counts');
+           console.log('AUDIT201',JSON.stringify({rows:rows.length,missing:missing.length,priority:priority.length,firstBatch:first.length,uniqueTitles:new Set(rows.map(x=>x.title)).size}));
+           console.log('AUDIT201 CSV',vm.runInContext('app.art201Csv(app.art201Rows().filter(r=>r.firstBatch)).trimEnd().split("\\r\\n").length',ctx));
+          }
+          DATA219
+          cat >/tmp/stage219-browser.py <<'BROWSER219'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected=sys.argv[1]
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          
+          <script id="stage219-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>{if(e.message)errors.push(String(e.message).slice(0,200));});
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async(stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=20000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const eq=(a,b,d)=>assert(a===b,d+': '+JSON.stringify({actual:a,expected:b}));
+           const record=async(name,fn)=>{await post('start:'+name);const t=performance.now(),detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+           const main=()=>document.querySelector('#main-container');
+           const boxes=()=>[...main().querySelectorAll('input[type=checkbox][data-inv219-id]')];
+           const ids=()=>boxes().map(x=>x.dataset.inv219Id);
+           const checkbox=id=>boxes().find(x=>x.dataset.inv219Id===id);
+           const action=(prefix,id)=>[...main().querySelectorAll('button[onclick]')].find(x=>x.getAttribute('onclick').startsWith(prefix)&&(!id||x.dataset.inv219Id===id));
+           const select=(field,v)=>{const el=[...main().querySelectorAll('select')].find(x=>(x.getAttribute('onchange')||'').includes('invFilters.'+field+'='));assert(el,'select '+field);el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));};
+           const search=v=>{const el=document.getElementById('inv-search-input');assert(el,'inventory search');el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));action('app.executeInventorySearch()').click();};
+           const specialId="fixture-'\"&<id>",specialName="Chef's \"Mix\" & <胡椒>",specialUnit="g";
+           const fixture=(id,name,amount,expiry,unit='個')=>({id,name,amount,unit,expiry,purchaseDate:'2026-01-01',expiryKind:expiry?'賞味期限':''});
+           let snapshot;
+           try{
+            await wait(()=>typeof app!=='undefined'&&app._storageReady===true,'ready',30000);
+            const items=[fixture('same-late','テスト玉ねぎ',2,'2027-02-05'),fixture('same-zero','テスト玉ねぎ',0,''),fixture('same-early','テスト玉ねぎ',1,'2027-01-05'),fixture('other-zero','テスト牛乳','0',''),fixture('alias','テスト玉葱',3,''),fixture('other','テスト豆腐',4,''),fixture('unknown','テスト数量不明',null,''),fixture(specialId,specialName,10,'',specialUnit)];
+            app.data.inventory=items;app.data.recipes=[{...JSON.parse(JSON.stringify(app.catalog278Entries()[0])),id:'stage219-fixture-recipe',title:'検証料理',ingredients:[{name:'テスト玉ねぎ',amount:1,unit:'個'}],tags:[],mainImageId:null,personRatings:{}}];
+            app.data.settings.ingredientAliases=[...app.data.settings.ingredientAliases,['テスト玉ねぎ','テスト玉葱']];
+            app.invFilters={keyword:'',keywordInput:'',status:'all',hasRecipe:'all',selectedIds:[],storage121:'',expiry:''};
+            app._inventoryTab='stock';app.subView={type:'inventory',title:'在庫一覧'};app.render();
+            await wait(()=>boxes().length===8,'inventory rendered');
+            snapshot=JSON.stringify({inventory:app.data.inventory,recipes:app.data.recipes,settings:app.data.settings,shopping:app.data.shoppingList,logs:app.data.calendarLogs});
+            await record('individual_empty_lots_first_and_expiry_order',async()=>{
+             const v=ids();eq(v.length,8,'all lots shown');assert(new Set(v.slice(0,2)).size===2&&v.slice(0,2).every(x=>['same-zero','other-zero'].includes(x)),'only zero lots first');
+             assert(v.indexOf('same-early')<v.indexOf('same-late'),'same ingredient earlier expiry before later');
+             eq(app.data.inventory[0].id,'same-late','sorting does not reorder stored data');
+             const unknown=checkbox('unknown').closest('.bg-white.rounded-2xl');assert(unknown.textContent.includes('数量不明')&&!unknown.textContent.includes('切れ'),'unknown not zero');
+             return {zeroLots:2,nonzeroLotsPreserved:6,expiryOrder:true,unknownDistinct:true};
+            });
+            await record('search_normalized_aliases_and_partial_names',async()=>{
+             search('テスト玉葱');eq(ids().length,4,'alias query matches both spellings');assert(ids().includes('alias')&&ids().includes('same-early'),'both names found');
+             search('ﾃｽﾄ玉ねぎ');eq(ids().length,4,'halfwidth query normalized and alias recognized');
+             search('豆腐');eq(ids().join(','),'other','ordinary partial query preserved');
+             search('');eq(ids().length,8,'clear search');
+             return {aliasMatches:4,halfwidthMatches:4,partialMatches:1};
+            });
+            await record('my_recipe_filter_uses_same_ingredient_rules',async()=>{
+             select('hasRecipe','yes');eq(ids().length,4,'personal recipe matches both alias spellings');
+             assert(ids().includes('alias'),'alias stock linked to registered recipe');select('hasRecipe','no');eq(ids().length,4,'nonmatching lots');
+             select('hasRecipe','all');select('status','out');eq(ids().length,2,'actual zero filter');
+             select('status','in');eq(ids().length,5,'positive quantity only, unknown excluded');select('status','all');
+             return {myRecipeMatches:4,zeroFilter:2,positiveFilter:5,unknownSeparate:true};
+            });
+            await record('quoted_inventory_id_selection',async()=>{
+             const cb=checkbox(specialId);assert(cb,'ID attributes decode exact characters');cb.click();assert(app.invFilters.selectedIds.includes(specialId),'selected the exact lot');
+             assert(checkbox(specialId)?.checked,'checkbox restored after render');checkbox(specialId).click();assert(!app.invFilters.selectedIds.includes(specialId),'deselected exact lot');
+             return {specialIdHandled:true,selectionReRendered:true};
+            });
+            await record('quoted_food_name_and_action_arguments',async()=>{
+             const methods=['editInventoryWithDrum','openInventoryMeta','openInventoryDisposal','searchSingleInventoryRecipe','addSingleToShoppingWithDrum'];
+             const old={},calls=[];for(const k of methods){old[k]=app[k];app[k]=(...args)=>calls.push([k,...args]);}
+             try{
+              for(const k of methods.slice(0,3)){const b=action('app.'+k+'(',specialId);assert(b,'button '+k);b.click();}
+              for(const k of methods.slice(3)){const b=[...main().querySelectorAll('button[data-inv219-name]')].find(x=>x.dataset.inv219Name===specialName&&(x.getAttribute('onclick')||'').startsWith('app.'+k+'('));assert(b,'name button '+k);b.click();}
+             }finally{for(const k of methods)app[k]=old[k];}
+             eq(JSON.stringify(calls),JSON.stringify([[methods[0],specialId],[methods[1],specialId],[methods[2],specialId],[methods[3],specialName],[methods[4],specialName,specialUnit]]),'exact arguments for five compiled DOM event handlers');
+             eq(JSON.stringify({inventory:app.data.inventory,recipes:app.data.recipes,settings:app.data.settings,shopping:app.data.shoppingList,logs:app.data.calendarLogs}),snapshot,'no stored data changed by sorting, filtering or control checks');
+             return {allFiveButtonArgumentsCorrect:true,storedDataUnchanged:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage188.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage188-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage188.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=219;out['base_stage']=218;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage219-inventory-verification.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          BROWSER219
+          cat >/tmp/stage219-replay.py <<'REPLAY219'
+          import re,sys,subprocess,json
+          from pathlib import Path
+          sha=sys.argv[1]
+          root=Path.cwd()
+          def extract(workflow,filename,output):
+           text=(root/'.github/workflows'/workflow).read_text()
+           m=re.search(r"(?m)^ {10}cat >/tmp/"+re.escape(filename)+r" <<'([^']+)'\n([\s\S]*?)\n {10}\1$",text)
+           assert m,(workflow,filename)
+           script='\n'.join(line[10:] for line in m.group(2).splitlines())
+           script,n=re.subn(r"(?m)^expected=(?:'[^']+'|sys\.argv\[1\])$","expected='"+sha+"'",script);assert n==1
+           script,n=re.subn(r"development/stage\d+-final-verification\.json",output,script);assert n==1
+           file=Path('/tmp/stage219-'+filename);file.write_text(script)
+           subprocess.run([sys.executable,str(file)],check=True)
+          specs=[('stage188-shopping-integration.yml','stage188-browser.py','development/stage219-shopping-regression.json'),('stage189-cooking-stock.yml','stage189-browser.py','development/stage219-cooking-stock-regression.json'),('stage191-backup.yml','stage191-browser.py','development/stage219-backup-regression.json')]
+          for w,f,o in specs:extract(w,f,o)
+          
+          REPLAY219
+          SHA=$(python3 /tmp/stage219-patch.py)
+          echo "$SHA  index.html" | sha256sum -c -
+          node /tmp/stage219-data.cjs /tmp/stage219-base.html >/tmp/stage219-before.log
+          node /tmp/stage219-data.cjs index.html >/tmp/stage219-after.log
+          diff -u <(grep '^HASH ' /tmp/stage219-before.log) <(grep '^HASH ' /tmp/stage219-after.log)
+          python3 /tmp/stage219-browser.py "$SHA"
+          python3 /tmp/stage219-replay.py "$SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if python3 -c 'import json,sys;paths=["inventory-verification","shopping-regression","cooking-stock-regression","backup-regression"];rs=[json.load(open("development/stage219-"+p+".json")) for p in paths];sys.exit(0 if all(r["status"]=="passed" and not r["errors"] for r in rs) and len(rs[0]["done"])==5 else 1)'; then
+            git add index.html development/stage219-*.json
+            git commit -m "Stage 219: correct individual inventory lot sorting and alias search"
+            git push origin HEAD:main
+          else
+            git restore index.html
+            git add development/stage219-*.json
+            git commit -m "Stage 219: record failed inventory verification; retain stage 218"
+            git push origin HEAD:main
+            exit 1
+          fi
