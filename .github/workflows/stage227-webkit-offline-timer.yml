@@ -1,0 +1,136 @@
+name: Stage 227 mobile WebKit regression and payload audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage227-webkit-offline-timer.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare WebKit browser
+        id: setup
+        continue-on-error: true
+        run: |
+          python3 -m venv /tmp/ouchi-webkit
+          /tmp/ouchi-webkit/bin/python -m pip install playwright
+          /tmp/ouchi-webkit/bin/python -m playwright install --with-deps webkit
+      - name: Run full app regression in iPhone-sized WebKit
+        env:
+          BROWSER_SETUP: ${{ steps.setup.outcome }}
+        run: |
+          set -e
+          cat >/tmp/stage227-webkit.py <<'PYTHON'
+          import os,sys,re,json,hashlib,subprocess,concurrent.futures,time
+          from pathlib import Path
+          root=Path.cwd();sha='3c5a0943f8c4f87004f7c9d0704615d2fbf4713fd8267a78597fdd2d736762f7'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==sha
+          outdir=root/'development/stage227-webkit';outdir.mkdir(exist_ok=True)
+          specs=[
+           ('187-ingredients','stage187-ingredient-lookup.yml','stage187-browser.py',187,'/__stage187.html'),
+           ('188-shopping','stage188-shopping-integration.yml','stage188-browser.py',188,'/__stage188.html'),
+           ('189-cooking-stock','stage189-cooking-stock.yml','stage189-browser.py',189,'/__stage189.html'),
+           ('191-backup','stage191-backup.yml','stage191-browser.py',191,'/__stage191.html'),
+           ('195-games','stage195-game-pool.yml','stage195-browser.py',195,'/__stage195.html'),
+           ('196-report','stage196-report-privacy.yml','stage196-browser.py',196,'/__stage196.html'),
+           ('197-chefmi','stage197-chefmi-protection.yml','stage197-browser.py',197,'/__stage197.html'),
+           ('211-grouped-shopping','stage211-grouped-shopping-fix.yml','stage211-browser.py',211,'/__stage188.html'),
+           ('219-inventory','stage219-inventory-usability.yml','stage219-browser.py',219,'/__stage188.html'),
+           ('225-art-audit','stage225-user-approval.yml','stage225-browser.py',225,'/__stage188.html'),
+           ('198-offline','stage198-offline.yml','stage198-browser.py',198,'/cooking-log/index.html'),
+           ('200-art-retry','stage200-art-retry.yml','stage200-browser.py',200,'/cooking-log/index.html'),
+           ('200-art-pack','stage200-art-retry.yml','stage200-pack-regression.py',200,'/cooking-log/index.html'),
+           ('204-notifications','stage204-cooking-notifications.yml','stage204-browser.py',204,'/__stage204.html'),
+           ('204-timers','stage204-cooking-notifications.yml','stage204-regression.py',204,'/__stage193.html')
+          ]
+          def extract(workflow,filename,name,stage,url_path):
+           text=(root/'.github/workflows'/workflow).read_text()
+           pattern=r"(?m)^ {10}cat >/tmp/"+re.escape(filename)+r" <<'([^']+)'\n([\s\S]*?)\n {10}\1$"
+           m=re.search(pattern,text);assert m, (workflow,filename)
+           script='\n'.join(line[10:] for line in m.group(2).splitlines())
+           script,n=re.subn(r"(?m)^expected=(?:'[^']+'|sys\.argv\[1\])$", "expected='"+sha+"'",script);assert n==1
+           script,n=re.subn(r"development/stage\d+-(?:final-verification|pack-regression|cooking-regression|grouped-ingredient-verification|inventory-verification|artwork-browser)\.json", f'development/stage227-webkit/{name}.json',script);assert n==1
+           script=re.sub(r"(renderSettingsTab\(\)\.includes\(')第(?:20[1234]|217)段階",r"\g<1>第225段階",script)
+           if name=='200-art-pack':
+            script=script.replace("r.includes('第200段階')","r.includes('第225段階')")
+            script=re.sub(r'\b865\b','1025',script)
+            script=re.sub(r'\b864\b','1024',script)
+           if name=='200-art-retry':
+            for old,new in [('855','1011'),('399','243'),('856','1012')]:script=re.sub(r'\b'+old+r'\b',new,script)
+           begin=script.index('chrome=next(');end=script.index('server.shutdown()',begin)
+           replacement="""
+          from playwright.sync_api import sync_playwright
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          console_errors=[]
+          try:
+              with sync_playwright() as pw:
+                  browser=pw.webkit.launch(headless=True)
+                  context=browser.new_context(**pw.devices['iPhone 13'])
+                  page=context.new_page()
+                  page.on('pageerror',lambda e:console_errors.append(str(e)[:300]))
+                  page.goto(f'http://127.0.0.1:{server.server_port}URLPATH',wait_until='domcontentloaded',timeout=60000)
+                  deadline=time.monotonic()+240
+                  while not finished.is_set() and time.monotonic()<deadline:
+                      page.wait_for_timeout(200)
+                  if not out:out.update(status='failed',error='WebKit fixture timed out',last_event=events[-1] if events else None)
+                  out['webkit_version']=browser.version
+                  context.close()
+                  browser.close()
+          except Exception as e:
+              out.update(status='failed',error=str(e)[:1500],last_event=events[-1] if events else None)
+          out['webkit_page_errors']=console_errors
+          """.strip().replace('URLPATH',url_path)+'\n'
+           script=script[:begin]+replacement+script[end:]
+           script=re.sub(r"(?m)^out\['viewport'\]=.*$", "out['viewport']='WebKit on Linux with Playwright iPhone 13 emulation; not a physical iPhone or live AI'",script)
+           script=re.sub(r"viewport='390x844 headless Chromium[^']*'","viewport='Linux WebKit iPhone 13 emulation, isolated browser profile'",script)
+           return script
+          def run(item):
+           name,w,f,stage,url_path=item;t=time.monotonic();report=outdir/(name+'.json');log=Path('/tmp')/('stage227-'+name+'.log');script=Path('/tmp')/('stage227-'+name+'.py')
+           try:
+            script.write_text(extract(w,f,name,stage,url_path))
+            print('START',name,flush=True)
+            with log.open('w') as out:proc=subprocess.run(['/tmp/ouchi-webkit/bin/python',str(script)],stdout=out,stderr=subprocess.STDOUT,timeout=320)
+            if not report.exists():raise RuntimeError('no report; '+log.read_text()[-1200:])
+            v=json.loads(report.read_text());passed=v.get('status')=='passed' and not v.get('errors') and not v.get('webkit_page_errors') and proc.returncode==0
+            r={'suite':name,'status':'passed' if passed else 'failed','tests':[x.get('name') for x in v.get('done',[])],'error':v.get('error'),'errors':v.get('errors',[]),'webkit_page_errors':v.get('webkit_page_errors',[]),'elapsed_seconds':round(time.monotonic()-t,1)}
+           except Exception as e:r={'suite':name,'status':'failed','tests':[],'error':str(e)[:1500]}
+           print('RESULT',json.dumps(r,ensure_ascii=False),flush=True);return r
+          if os.environ.get('BROWSER_SETUP')=='success':
+           with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:results=list(pool.map(run,specs))
+           status='passed' if all(r['status']=='passed' for r in results) else 'failed'
+          else:
+           results=[];status='environment_unavailable'
+          summary={'stage':227,'tested_stage':225,'index_sha256':sha,'status':status,'browser_setup':os.environ.get('BROWSER_SETUP'),'suites':len(results),'passed_suites':sum(r['status']=='passed' for r in results),'completed_tests':sum(len(r['tests']) for r in results),'results':results,'limitations':'Linux WebKit with iPhone 13 browser emulation, isolated fixtures; not real iOS hardware, real notification delivery, or live AI.'}
+          (root/'development/stage227-webkit-summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n')
+          print('SUMMARY',json.dumps({k:v for k,v in summary.items() if k!='results'},ensure_ascii=False),flush=True)
+          PYTHON
+          python3 /tmp/stage227-webkit.py
+          python3 - <<'AUDIT227'
+          from pathlib import Path
+          import gzip,re,json,hashlib,collections
+          root=Path.cwd();p=root/'index.html';raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='3c5a0943f8c4f87004f7c9d0704615d2fbf4713fd8267a78597fdd2d736762f7'
+          data_urls=list(re.finditer(rb'data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+',raw))
+          groups=collections.defaultdict(list)
+          for m in data_urls:groups[hashlib.sha256(m.group()).hexdigest()].append(len(m.group()))
+          targets=sorted(set(re.findall(rb'\./(recipe-art/(?:approved|remake)/[\w-]+\.(?:png|webp|jpg))',raw)))
+          files=[root/x.decode() for x in targets];assert len(files)==1025 and all(f.is_file() for f in files)
+          sizes=[f.stat().st_size for f in files]
+          scripts=list(re.finditer(rb'<script\b[^>]*>([\s\S]*?)</script\s*>',raw,re.I))
+          info=dict(stage=227,base_stage=225,index_bytes=len(raw),gzip_index_bytes=len(gzip.compress(raw,compresslevel=6)),script_count=len(scripts),inline_script_bytes=sum(len(m.group(1)) for m in scripts),inline_image_urls=len(data_urls),inline_image_bytes=sum(len(m.group()) for m in data_urls),unique_inline_images=len(groups),repeated_inline_image_bytes=sum(sum(v[1:]) for v in groups.values()),largest_inline_image_bytes=sorted([max(v) for v in groups.values()],reverse=True)[:10],offline_pack_paths=len(files),offline_pack_bytes=sum(sizes),largest_pack_file_bytes=max(sizes),limits='Static on-disk bytes and local gzip estimate; not measured network transfer or physical device performance.')
+          (root/'development/stage227-payload-audit.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n')
+          print(json.dumps(info),flush=True)
+          AUDIT227
+          git diff --exit-code -- index.html ouchi-offline-sw.js
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add development/stage227-webkit-summary.json development/stage227-payload-audit.json
+          if test -n "$(ls -A development/stage227-webkit 2>/dev/null)"; then git add development/stage227-webkit; fi
+          git commit -m "Stage 227: record WebKit regression and payload audit"
+          git push origin HEAD:main
+          python3 -c 'import json,sys;r=json.load(open("development/stage227-webkit-summary.json"));sys.exit(0 if r["status"]=="passed" else 1)'
