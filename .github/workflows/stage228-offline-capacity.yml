@@ -1,0 +1,244 @@
+name: Stage 228 accurate offline artwork capacity
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage228-offline-capacity.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update storage notice and test current pack and future invalidation
+        run: |
+          set -euo pipefail
+          cat >/tmp/stage228-patch.py <<'PATCH228'
+          from pathlib import Path
+          import json,hashlib,re
+          p=Path('index.html');raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='3c5a0943f8c4f87004f7c9d0704615d2fbf4713fd8267a78597fdd2d736762f7'
+          s=raw.decode('utf-8')
+          paths=sorted(set(re.findall(r'\./(recipe-art/(?:approved|remake)/[\w-]+\.(?:png|webp|jpg))',s)))
+          assert len(paths)==1025 and all(Path(x).is_file() for x in paths)
+          size=sum(Path(x).stat().st_size for x in paths)
+          sig=2166136261
+          for b in '\n'.join(paths).encode('ascii'):
+           sig=((sig^b)*16777619)&0xffffffff
+          meta={'count':len(paths),'bytes':size,'signature':sig}
+          anchor='   app.offline199Status=status;'
+          # Exact anchor may have slightly different indentation; use unique code text, retain existing whitespace.
+          anchor='app.offline199Status=status;'
+          assert s.count(anchor)==1
+          add="""// Stage228: snapshot of the actual current public pack, verified against the exact path set.
+             const packMeta228=__META__;
+             const packInfo228=()=>{
+              const names=urls().map(p=>new URL(p).pathname.slice(scope.pathname.length)).sort(),joined=names.join('\\n');
+              let signature=2166136261;
+              for(let i=0;i<joined.length;i++)signature=Math.imul(signature^joined.charCodeAt(i),16777619)>>>0;
+              return {count:names.length,bytes:names.length===packMeta228.count&&signature===packMeta228.signature?packMeta228.bytes:null};
+             };
+             app.offline199PackMeta228=packInfo228;
+             const packLabel228=()=>{
+              const m=packInfo228(),count=m.count.toLocaleString('ja-JP');
+              return '全'+count+'枚。'+(m.bytes===null?'画像容量の目安は更新待ちです。':'画像ファイルの合計は約'+(m.bytes/1000000).toFixed(1)+'MBです。')+'保存済み分は再取得しません。';
+             };
+             """ .replace('__META__',json.dumps(meta,separators=(',',':')))
+          pairs=[(anchor,add+anchor),('現在の画像は約77MBです。',"'+packLabel228()+'"),('第225段階 / V48','第228段階 / V49')]
+          for old,new in pairs:
+           assert s.count(old)==1,old
+           s=s.replace(old,new,1)
+          reverse=s
+          for old,new in reversed(pairs):
+           if old==new:continue
+           assert reverse.count(new)==1,new[:100]
+           reverse=reverse.replace(new,old,1)
+          assert reverse==raw.decode('utf-8')
+          p.write_bytes(s.encode('utf-8'))
+          Path('development/stage228-pack-metadata.json').write_text(json.dumps(dict(stage=228,base_stage=225,**meta,index_sha256=hashlib.sha256(p.read_bytes()).hexdigest()),ensure_ascii=False,indent=2)+'\n')
+          print(hashlib.sha256(p.read_bytes()).hexdigest())
+          PATCH228
+          cat >/tmp/stage228-pack.py <<'PACK228'
+          """Actual full public art pack in disposable headless Chromium. No live user's data."""
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import sys,os,threading,time,subprocess,tempfile,shutil,json,hashlib,signal,socket,re
+          root=Path.cwd();source=(root/'index.html').read_text()
+          expected=sys.argv[1]
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          targets=sorted(set(re.findall(r'\./(recipe-art/(?:approved|remake)/[\w-]+\.(?:png|webp|jpg))',source)))
+          assert len(targets)==1025 and all((root/p).is_file() for p in targets)
+          art_hashes={p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in targets}
+          script=r'''
+          <script id="stage199-test-only">
+          (async()=>{
+           const done=JSON.parse(sessionStorage.getItem('stage199_done')||'[]'), errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=45000)=>{const t=performance.now();while(performance.now()-t<timeout){if(await fn())return;await sleep(60);}throw Error('timeout '+desc);};
+           const assert=(v,d)=>{if(!v)throw Error(d);};
+           const equal=(a,b,d)=>assert(a===b,d+': '+JSON.stringify({a,b}));
+           const post=async(stage,extra={})=>{await fetch('./__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const record=async(name,fn)=>{await post('start:'+name);const t=performance.now(),detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);sessionStorage.setItem('stage199_done',JSON.stringify(done));await post('pass:'+name,row);};
+           const sha=async r=>{assert(r.ok,'response OK');const bytes=await r.arrayBuffer();return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');};
+           const digests=__DIGESTS__, expectedPackBytes=__PACK_BYTES__;
+           const first=Object.keys(digests)[0], last=Object.keys(digests).at(-1);
+           const settings=()=>document.querySelector('#offline199-root');
+           const core=()=>JSON.stringify({inventory:app.data.inventory,recipes:app.data.recipes,logs:app.data.calendarLogs,shopping:app.data.shoppingList});
+           try{
+           await wait(()=>typeof app!=='undefined'&&app._storageReady===true,'startup');
+           equal(app.catalog278Entries().length,1254,'catalog');
+           equal(app.offline199Paths().length,1025,'art path list');
+           const prefix='ouchi-recipe-offline:'+new URL('./',location.href).href+':';
+           const cacheName=prefix+'pack-v1';
+           if(!sessionStorage.getItem('stage199_phase')){
+             await record('pack_size_matches_current_actual_files',async()=>{
+              const m=app.offline199PackMeta228();equal(m.count,1025,'metadata count');equal(m.bytes,expectedPackBytes,'actual byte sum');
+              app.offline199Open();await wait(()=>settings(),'pack modal');
+              const label=settings().textContent;assert(label.includes('1,025枚')&&label.includes((expectedPackBytes/1000000).toFixed(1)+'MB'),'updated size label');
+              assert(!label.includes('約77MB'),'obsolete old estimate absent');
+              app.closeGenericModal();
+              const original=app.offline199Paths;
+              try{
+               app.offline199Paths=()=>[...original(), './recipe-art/approved/stage228-test-new.webp'];
+               const next=app.offline199PackMeta228();equal(next.count,1026,'future added file count');equal(next.bytes,null,'no stale estimate');
+               app.offline199Open();await wait(()=>settings(),'future pack modal');assert(settings().textContent.includes('1,026枚')&&settings().textContent.includes('更新待ち'),'honest fallback');app.closeGenericModal();
+               app.offline199Paths=()=>[...original().slice(1),'./recipe-art/approved/stage228-test-new.webp'];
+               equal(app.offline199PackMeta228().bytes,null,'changed path with equal count invalidates size');
+              }finally{app.offline199Paths=original;}
+              equal(app.offline199PackMeta228().bytes,expectedPackBytes,'restored metadata');
+              return {total:1025,exactBytes:expectedPackBytes,staleMetadataRejected:true};
+             });
+            await record('opt_in_and_cancel',async()=>{
+             await navigator.serviceWorker.ready;await wait(()=>navigator.serviceWorker.controller,'controller');
+             const r=app.renderSettingsTab();assert(r.includes('第228段階')&&r.includes('オフライン料理画像'),'current settings version and entry');
+             const empty=await app.offline199Status();equal(empty.saved,0,'no auto pack');
+             app.data.inventory.push({id:'stage199-fixture',name:'豆腐',amount:300,unit:'g',expiry:app.localDay()});app.saveState(true);
+             sessionStorage.setItem('stage199_core',core());
+             app.offline199Open();await wait(()=>settings()?.querySelector('[data-pack-start]').disabled===false,'download button');
+             settings().querySelector('[data-pack-start]').click();
+             await wait(async()=> (await app.offline199Status()).saved>=12,'partial pack');
+             settings().querySelector('[data-pack-stop]').click();
+             await wait(()=>settings().querySelector('[data-pack-stop]').disabled,'cancel complete');
+             const partial=await app.offline199Status();assert(partial.saved>=12&&partial.saved<1025,'partial retained');
+             equal(core(),sessionStorage.getItem('stage199_core'),'records unchanged');
+             return {total:empty.total,cancelledAfter:partial.saved,autoDownloaded:0};
+            });
+            await record('resume_and_validate_every_actual_image',async()=>{
+             const before=await app.offline199Status();
+             // Inject one real 503 response for an as-yet-unsaved image.
+             const cache=await caches.open(cacheName);
+             // last is normally absent because the first short batch was cancelled.
+             assert(!await cache.match(new URL(last,location.href).href),'last initial image missing');
+             await post('fail-path',{path:last});
+             await app.offline199Download();
+             await wait(()=>settings().querySelector('[data-pack-stop]').disabled,'download complete',75000);
+             const almost=await app.offline199Status();equal(almost.saved,1024,'single failed image not treated as saved');
+             assert(settings().querySelector('[data-pack-message]').textContent.includes('1枚'),'failure visible');
+             await post('fail-path',{path:null});
+             await app.offline199Download();await wait(()=>settings().querySelector('[data-pack-stop]').disabled,'retry completion');
+             equal((await app.offline199Status()).saved,1025,'every picture saved');
+             const keys=await cache.keys();equal(keys.length,1025,'exact public pack size');
+             const saved=await Promise.all(Object.entries(digests).map(async([p,hash])=>{const response=await cache.match(new URL(p,location.href).href);return response&&await sha(response)===hash;}));equal(saved.filter(Boolean).length,1025,'all 1025 bytes exact');
+             const seen=await caches.open(prefix+'art-v1');assert((await seen.keys()).length<=160,'normal cache independent');
+             equal(core(),sessionStorage.getItem('stage199_core'),'records unchanged');
+             return {resumedFrom:before.saved,firstAttempt:almost.saved,verifiedImageHashes:saved.length};
+            });
+            await record('server_error_fallback',async()=>{
+             await post('fail-path',{path:first});equal(await sha(await fetch('./'+first)),digests[first],'public artwork available on server 503');
+             await post('fail-path',{path:'index.html'});const shell=await fetch('./index.html',{cache:'no-store'}); // ordinary non-navigation fetch intentionally not intercepted
+             equal(shell.status,503,'non-navigation shell is not intercepted');
+             await post('fail-path',{path:null});
+             return {image503Fallback:true};
+            });
+            app.closeGenericModal();sessionStorage.setItem('stage199_phase','offline');await post('network-mode',{offline:true});location.reload();return;
+           }
+           await record('offline_reload_and_full_images',async()=>{
+            equal((await app.offline199Status()).saved,1025,'pack persisted');
+            equal(Number(app.data.inventory.find(x=>x.id==='stage199-fixture')?.amount),300,'inventory persisted');
+            const imgs=[first,last,Object.keys(digests)[400]];
+            for(const p of imgs)equal(await sha(await fetch('./'+p)),digests[p],'offline actual image');
+            let apiError=false;try{await fetch('./api/chef-session');}catch(_){apiError=true;}assert(apiError,'private api excluded');
+            return {offlineCatalog:1254,offlineArtSamples:imgs.length,packPersisted:1025};
+           });
+           await post('network-mode',{offline:false});
+           await record('clear_pack_only',async()=>{
+            const seen=await caches.open(prefix+'art-v1');await sha(await fetch('./ouchi-recipe-icon.png'));const count=(await seen.keys()).length;
+            app.offline199Open();await wait(()=>settings()?.querySelector('[data-pack-clear]').disabled===false,'clear button');
+            window.confirm=()=>true;settings().querySelector('[data-pack-clear]').click();
+            await wait(async()=> (await app.offline199Status()).saved===0,'pack empty');equal((await seen.keys()).length,count,'ordinary cache untouched');
+            equal(Number(app.data.inventory.find(x=>x.id==='stage199-fixture')?.amount),300,'records retained');
+            assert((await caches.keys()).includes(prefix+'shell-v1'),'app shell retained');
+            return {packCleared:true,ordinaryCacheRetained:true,recordsRetained:true};
+           });
+           await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',error:String(e),stack:String(e.stack||'').slice(0,600),done,errors});}
+          })();
+          </script>'''.replace('__DIGESTS__',json.dumps(art_hashes)).replace('__PACK_BYTES__',str(sum((root/p).stat().st_size for p in targets)))
+          network={'offline':False,'fail':None};events=[];finished=threading.Event();out={}
+          class Handler(SimpleHTTPRequestHandler):
+           def __init__(self,*a,**k):super().__init__(*a,directory=str(root),**k)
+           def log_message(self,*a):pass
+           def do_GET(self):
+            path=self.path.split('?')[0]
+            if not path.startswith('/cooking-log/'):self.send_error(404);return
+            if network['offline']:
+             try:self.connection.shutdown(socket.SHUT_RDWR)
+             except OSError:pass
+             self.connection.close();return
+            rel=path[len('/cooking-log/'):]
+            if rel==network['fail']:self.send_error(503);return
+            if rel in ('','index.html'):
+             b=source.replace('</body>',script+'</body>').encode()
+             self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(b);return
+            if rel=='api/chef-session':
+             b=b'{"privateFixture":true}';self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(b);return
+            self.path='/'+rel;super().do_GET()
+           def do_POST(self):
+            if self.path!='/cooking-log/__test_event':self.send_error(404);return
+            event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            events.append(event);print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+            if event.get('stage')=='fail-path':network['fail']=event['path']
+            if event.get('stage')=='network-mode':network['offline']=event['offline']
+            self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+            if event.get('stage')=='done':out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          assert chrome
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage199-chrome-',ignore_cleanup_errors=True) as profile,tempfile.TemporaryFile() as stderr:
+           cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/cooking-log/index.html']
+           proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+           deadline=time.monotonic()+230
+           try:
+            while not finished.wait(.5):
+             if proc.poll() is not None or time.monotonic()>deadline:break
+            if not out:out.update(status='failed',error='timeout or browser exited',last_event=events[-1] if events else None)
+           finally:
+            try:os.killpg(proc.pid,signal.SIGTERM)
+            except ProcessLookupError:pass
+            try:proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:pass
+            try:os.killpg(proc.pid,signal.SIGKILL)
+            except ProcessLookupError:pass
+            proc.wait(timeout=5)
+           stderr.seek(0);out['chrome_log_tail']=stderr.read()[-1800:].decode(errors='replace')
+          server.shutdown()
+          out.update(stage=228,index_sha256=expected,viewport='390x844 headless Chromium, public artwork files, disposable profile')
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage228-pack-regression.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          raise SystemExit(0 if out['status']=='passed' and not out.get('errors') else 1)
+          PACK228
+          SHA=$(python3 /tmp/stage228-patch.py)
+          echo "$SHA  index.html" | sha256sum -c -
+          python3 /tmp/stage228-pack.py "$SHA"
+          python3 -c 'import json; r=json.load(open("development/stage228-pack-regression.json")); assert r["status"]=="passed" and not r["errors"] and len(r["done"])==6,r'
+          git diff --exit-code -- ouchi-offline-sw.js recipe-art
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html development/stage228-pack-metadata.json development/stage228-pack-regression.json
+          git commit -m "Stage 228: show actual pack capacity and prevent stale estimate"
+          git push origin HEAD:main
