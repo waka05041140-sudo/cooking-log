@@ -1,0 +1,389 @@
+{
+  "stage": 195,
+  "status": "passed",
+  "done": [
+    {
+      "name": "open_offline_games_and_scope",
+      "ms": 2249,
+      "detail": {
+        "catalogRecipes": 1254,
+        "myEligibleRecipes": 8,
+        "excludedRecipeRejected": true,
+        "localAIConnected": false
+      }
+    },
+    {
+      "name": "menu_slot_individual_stop_and_hold",
+      "ms": 1617,
+      "detail": {
+        "reels": 4,
+        "individualStop": true,
+        "uniqueCategories": true,
+        "holdPreservesRecipe": true,
+        "allPreviewsOpened": true,
+        "cancelKeepsGame": true
+      }
+    },
+    {
+      "name": "food_slot_stock_eligibility",
+      "ms": 1028,
+      "detail": {
+        "usableLots": [
+          "early",
+          "egg",
+          "tofu"
+        ],
+        "drawn": [
+          "early",
+          "egg",
+          "tofu"
+        ],
+        "matchingRecipes": 5,
+        "stockUnchanged": true
+      }
+    },
+    {
+      "name": "odd_sized_tournament_and_cancel_reset",
+      "ms": 27,
+      "detail": {
+        "participants": 5,
+        "matches": 4,
+        "uniqueParticipants": true,
+        "oddBye": true,
+        "declinedResetSafe": true,
+        "champion": "検証鶏料理"
+      }
+    },
+    {
+      "name": "rpg_urgent_enemy_reward_and_persistence",
+      "ms": 491,
+      "detail": {
+        "eligibleEnemies": 1,
+        "bossHP": 140,
+        "winXP": 50,
+        "duplicateAwardPrevented": true,
+        "rewardUsesIngredient": true,
+        "stockUnchanged": true
+      }
+    },
+    {
+      "name": "close_game_and_reopen",
+      "ms": 49,
+      "detail": {
+        "animationDisposes": true,
+        "newSession": true,
+        "rpgProgressRetained": true,
+        "coreRecordsUnchanged": true
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3329:3353:1222/062355.971287:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3329:3329:1222/062355.971709:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3329:3353:1222/062355.971784:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3329:3329:1222/062355.972034:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3329:3329:1222/062355.972702:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3329:3329:1222/062355.991598:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3329:3329:1222/062356.000588:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3329:3353:1222/062356.000656:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3329:3329:1222/062356.010493:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[3329:3329:1222/062356.012772:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3329:3353:1222/062356.014477:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3329:3329:1222/062356.028919:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3329:3353:1222/062356.028994:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3329:3329:1222/062356.035605:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "base_stage": 194,
+  "index_sha256": "3c5a0943f8c4f87004f7c9d0704615d2fbf4713fd8267a78597fdd2d736762f7",
+  "viewport": "390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state",
+  "events": [
+    {
+      "stage": "start:open_offline_games_and_scope"
+    },
+    {
+      "stage": "pass:open_offline_games_and_scope",
+      "name": "open_offline_games_and_scope",
+      "ms": 2249,
+      "detail": {
+        "catalogRecipes": 1254,
+        "myEligibleRecipes": 8,
+        "excludedRecipeRejected": true,
+        "localAIConnected": false
+      }
+    },
+    {
+      "stage": "start:menu_slot_individual_stop_and_hold"
+    },
+    {
+      "stage": "debug:before-stop-all",
+      "rolling": true,
+      "hidden": false,
+      "states": [
+        {
+          "i": 0,
+          "mode": "idle",
+          "elapsed": 0.5,
+          "duration": 0.5,
+          "btn": true
+        },
+        {
+          "i": 1,
+          "mode": "spin",
+          "btn": false
+        },
+        {
+          "i": 2,
+          "mode": "spin",
+          "btn": false
+        },
+        {
+          "i": 3,
+          "mode": "spin",
+          "btn": false
+        }
+      ],
+      "finishing": false,
+      "raf": 33,
+      "last": 3773.3,
+      "now": 3783.899999999994,
+      "stopped": [
+        0
+      ]
+    },
+    {
+      "stage": "debug:after-stop-all",
+      "rolling": true,
+      "hidden": false,
+      "states": [
+        {
+          "i": 0,
+          "mode": "idle",
+          "elapsed": 0.5,
+          "duration": 0.5,
+          "btn": true
+        },
+        {
+          "i": 1,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.4251878933333335,
+          "btn": true
+        },
+        {
+          "i": 2,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.4251878933333335,
+          "btn": true
+        },
+        {
+          "i": 3,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.4251878933333335,
+          "btn": true
+        }
+      ],
+      "finishing": false,
+      "raf": 33,
+      "last": 3773.3,
+      "now": 3786.7999999999884,
+      "stopped": [
+        0
+      ]
+    },
+    {
+      "stage": "debug:before-stop-all",
+      "rolling": true,
+      "hidden": false,
+      "states": [
+        {
+          "i": 1,
+          "mode": "spin",
+          "btn": false
+        },
+        {
+          "i": 2,
+          "mode": "spin",
+          "btn": false
+        },
+        {
+          "i": 3,
+          "mode": "spin",
+          "btn": false
+        }
+      ],
+      "finishing": false,
+      "raf": 59,
+      "last": 0,
+      "now": 4258.6999999999825,
+      "stopped": []
+    },
+    {
+      "stage": "debug:after-stop-all",
+      "rolling": true,
+      "hidden": false,
+      "states": [
+        {
+          "i": 1,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.5,
+          "btn": true
+        },
+        {
+          "i": 2,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.5,
+          "btn": true
+        },
+        {
+          "i": 3,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.5,
+          "btn": true
+        }
+      ],
+      "finishing": false,
+      "raf": 60,
+      "last": 0,
+      "now": 4304.799999999988,
+      "stopped": []
+    },
+    {
+      "stage": "pass:menu_slot_individual_stop_and_hold",
+      "name": "menu_slot_individual_stop_and_hold",
+      "ms": 1617,
+      "detail": {
+        "reels": 4,
+        "individualStop": true,
+        "uniqueCategories": true,
+        "holdPreservesRecipe": true,
+        "allPreviewsOpened": true,
+        "cancelKeepsGame": true
+      }
+    },
+    {
+      "stage": "start:food_slot_stock_eligibility"
+    },
+    {
+      "stage": "debug:before-stop-all",
+      "rolling": true,
+      "hidden": false,
+      "states": [
+        {
+          "i": 0,
+          "mode": "idle",
+          "elapsed": 0.5000000000000001,
+          "duration": 0.5,
+          "btn": true
+        },
+        {
+          "i": 1,
+          "mode": "spin",
+          "btn": false
+        },
+        {
+          "i": 2,
+          "mode": "spin",
+          "btn": false
+        }
+      ],
+      "finishing": false,
+      "raf": 122,
+      "last": 5423.2,
+      "now": 5439.899999999994,
+      "stopped": [
+        0
+      ]
+    },
+    {
+      "stage": "debug:after-stop-all",
+      "rolling": true,
+      "hidden": false,
+      "states": [
+        {
+          "i": 0,
+          "mode": "idle",
+          "elapsed": 0.5000000000000001,
+          "duration": 0.5,
+          "btn": true
+        },
+        {
+          "i": 1,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.3556219733333343,
+          "btn": true
+        },
+        {
+          "i": 2,
+          "mode": "brake",
+          "elapsed": 0,
+          "duration": 0.35562197333333523,
+          "btn": true
+        }
+      ],
+      "finishing": false,
+      "raf": 123,
+      "last": 5439.9,
+      "now": 5442.299999999988,
+      "stopped": [
+        0
+      ]
+    },
+    {
+      "stage": "pass:food_slot_stock_eligibility",
+      "name": "food_slot_stock_eligibility",
+      "ms": 1028,
+      "detail": {
+        "usableLots": [
+          "early",
+          "egg",
+          "tofu"
+        ],
+        "drawn": [
+          "early",
+          "egg",
+          "tofu"
+        ],
+        "matchingRecipes": 5,
+        "stockUnchanged": true
+      }
+    },
+    {
+      "stage": "start:odd_sized_tournament_and_cancel_reset"
+    },
+    {
+      "stage": "pass:odd_sized_tournament_and_cancel_reset",
+      "name": "odd_sized_tournament_and_cancel_reset",
+      "ms": 27,
+      "detail": {
+        "participants": 5,
+        "matches": 4,
+        "uniqueParticipants": true,
+        "oddBye": true,
+        "declinedResetSafe": true,
+        "champion": "検証鶏料理"
+      }
+    },
+    {
+      "stage": "start:rpg_urgent_enemy_reward_and_persistence"
+    },
+    {
+      "stage": "pass:rpg_urgent_enemy_reward_and_persistence",
+      "name": "rpg_urgent_enemy_reward_and_persistence",
+      "ms": 491,
+      "detail": {
+        "eligibleEnemies": 1,
+        "bossHP": 140,
+        "winXP": 50,
+        "duplicateAwardPrevented": true,
+        "rewardUsesIngredient": true,
+        "stockUnchanged": true
+      }
+    },
+    {
+      "stage": "start:close_game_and_reopen"
+    },
+    {
+      "stage": "pass:close_game_and_reopen",
+      "name": "close_game_and_reopen",
+      "ms": 49,
+      "detail": {
+        "animationDisposes": true,
+        "newSession": true,
+        "rpgProgressRetained": true,
+        "coreRecordsUnchanged": true
+      }
+    }
+  ]
+}

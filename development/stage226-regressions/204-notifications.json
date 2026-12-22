@@ -1,0 +1,109 @@
+{
+  "stage": 204,
+  "status": "passed",
+  "done": [
+    {
+      "name": "explicit_permission_and_manual_test",
+      "ms": 574,
+      "detail": {
+        "permissionExplicit": true,
+        "deniedHandled": true,
+        "missingWorkerHandled": true,
+        "manualNotificationRequested": true,
+        "realOSDelivery": false
+      }
+    },
+    {
+      "name": "hidden_expiry_batches_and_deduplicates",
+      "ms": 418,
+      "detail": {
+        "twoTimers": true,
+        "oneBatch": true,
+        "noDuplicate": true,
+        "genericNotification": true,
+        "markerPersisted": true
+      }
+    },
+    {
+      "name": "extended_timer_can_notify_again_and_resume_alarm",
+      "ms": 58,
+      "detail": {
+        "extensionNotifiesAgain": true,
+        "foregroundAlarmRecovered": true,
+        "noForegroundNotificationDuplicate": true
+      }
+    },
+    {
+      "name": "opt_out_and_foreground_recovery",
+      "ms": 129,
+      "detail": {
+        "optOut": true,
+        "foregroundAlarmStillWorks": true,
+        "recordsUnchanged": true
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[6403:6403:1222/062445.835796:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[6403:6403:1222/062445.835918:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[6403:6426:1222/062445.836638:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[6403:6426:1222/062445.836828:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[6403:6403:1222/062445.841643:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[6403:6403:1222/062445.889950:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[6403:6403:1222/062445.891357:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[6403:6426:1222/062445.892555:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[6403:6403:1222/062445.907665:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[6403:6403:1222/062445.910468:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[6403:6426:1222/062445.910533:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[6403:6403:1222/062445.932326:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[6403:6426:1222/062445.932482:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[6403:6403:1222/062445.943544:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "base_stage": 203,
+  "index_sha256": "3c5a0943f8c4f87004f7c9d0704615d2fbf4713fd8267a78597fdd2d736762f7",
+  "viewport": "390x844 headless Chrome fresh profile, mock Notification and ServiceWorker API; not actual iPhone or lock-screen delivery",
+  "events": [
+    {
+      "stage": "start:explicit_permission_and_manual_test"
+    },
+    {
+      "stage": "pass:explicit_permission_and_manual_test",
+      "name": "explicit_permission_and_manual_test",
+      "ms": 574,
+      "detail": {
+        "permissionExplicit": true,
+        "deniedHandled": true,
+        "missingWorkerHandled": true,
+        "manualNotificationRequested": true,
+        "realOSDelivery": false
+      }
+    },
+    {
+      "stage": "start:hidden_expiry_batches_and_deduplicates"
+    },
+    {
+      "stage": "pass:hidden_expiry_batches_and_deduplicates",
+      "name": "hidden_expiry_batches_and_deduplicates",
+      "ms": 418,
+      "detail": {
+        "twoTimers": true,
+        "oneBatch": true,
+        "noDuplicate": true,
+        "genericNotification": true,
+        "markerPersisted": true
+      }
+    },
+    {
+      "stage": "start:extended_timer_can_notify_again_and_resume_alarm"
+    },
+    {
+      "stage": "pass:extended_timer_can_notify_again_and_resume_alarm",
+      "name": "extended_timer_can_notify_again_and_resume_alarm",
+      "ms": 58,
+      "detail": {
+        "extensionNotifiesAgain": true,
+        "foregroundAlarmRecovered": true,
+        "noForegroundNotificationDuplicate": true
+      }
+    },
+    {
+      "stage": "start:opt_out_and_foreground_recovery"
+    },
+    {
+      "stage": "pass:opt_out_and_foreground_recovery",
+      "name": "opt_out_and_foreground_recovery",
+      "ms": 129,
+      "detail": {
+        "optOut": true,
+        "foregroundAlarmStillWorks": true,
+        "recordsUnchanged": true
+      }
+    }
+  ]
+}
