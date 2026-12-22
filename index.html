@@ -5122,28 +5122,17 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
       },
 
       getSortedInventory(list = this.data.inventory) {
-        const cats = this.data.settings.shoppingCategories || [];
-        const orderMap = {};
-        cats.forEach((c, i) => { orderMap[c] = i; });
-
-        return [...(list || [])].sort((a, b) => {
-          const aZero = list.some(x=>x.name===a.name && this.parseConfirmedQuantity(x.amount)===0) ? 0 : 1;
-          const bZero = list.some(x=>x.name===b.name && this.parseConfirmedQuantity(x.amount)===0) ? 0 : 1;
-          if (aZero !== bZero) return aZero - bZero;
-
-          const na = a.name || '';
-          const nb = b.name || '';
-          if (na !== nb) {
-            const ca = this.guessShoppingCategory(na);
-            const cb = this.guessShoppingCategory(nb);
-            const ia = orderMap[ca] !== undefined ? orderMap[ca] : 999;
-            const ib = orderMap[cb] !== undefined ? orderMap[cb] : 999;
-            if (ia !== ib) return ia - ib;
-            return na.localeCompare(nb, 'ja');
-          }
-
-          return (a.unit || '').localeCompare(b.unit || '', 'ja');
-        });
+        const cats=this.data.settings.shoppingCategories||[],order=new Map(cats.map((c,i)=>[c,i]));
+        // Stage219: individual empty lots first, not all lots with the same name.
+        // Compute sort keys once; within the same name/unit put earlier expiry first.
+        const day=value=>this.inventoryDay249(value)??Infinity;
+        return (list||[]).map((item,index)=>({
+          item,index,zero:this.parseConfirmedQuantity(item.amount)===0?0:1,
+          category:order.get(this.guessShoppingCategory(item.name))??999,
+          name:String(item.name||''),unit:String(item.unit||''),
+          expiry:day(item.expiry),purchase:day(item.purchaseDate)
+        })).sort((a,b)=>a.zero-b.zero||a.category-b.category||a.name.localeCompare(b.name,'ja')||
+          a.unit.localeCompare(b.unit,'ja')||(a.expiry-b.expiry)||(a.purchase-b.purchase)||a.index-b.index).map(x=>x.item);
       },
 
       ingredientBaseKey(name) {
@@ -9551,18 +9540,20 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
       renderInventoryView(showBack = false) {
         if(this._inventoryTab==='plan')return this.renderInventoryPlans(showBack);
         const f = this.invFilters;
+        const norm=name=>this.ingredientCategoryKey(name),alias=name=>norm(this.ingredientAliasKey(name));
         const recipeIngSet = new Set();
-        this.data.recipes.forEach(r => (r.ingredients || []).forEach(i => recipeIngSet.add(i.name)));
+        this.data.recipes.forEach(r => (r.ingredients || []).forEach(i => recipeIngSet.add(alias(i.name))));
+        const keyword=norm(f.keyword||''),keywordAlias=keyword?alias(f.keyword):'';
 
         const sortedAll = this.getSortedInventory(this.data.inventory);
         const filtered = sortedAll.filter(item => {
           if(f.storage121 && (item.storage||'')!==(f.storage121==='unset'?'':f.storage121))return false;
           if(f.expiry==='near'&&!this.inventoryNear249(item))return false;
           if(f.expiry==='past'){const d=this.inventoryDaysUntil249(item);if(d===null||d>=0||!(this.parseConfirmedQuantity(item.amount)>0))return false;}
-          if (f.keyword && !item.name.toLowerCase().includes(f.keyword.toLowerCase())) return false;
+          if(keyword&&!norm(item.name).includes(keyword)&&alias(item.name)!==keywordAlias)return false;
           if (f.status === 'in' && !(this.parseConfirmedQuantity(item.amount)>0)) return false;
           if (f.status === 'out' && this.parseConfirmedQuantity(item.amount)!==0) return false;
-          const hasRec = recipeIngSet.has(item.name);
+          const hasRec = recipeIngSet.has(alias(item.name));
           if (f.hasRecipe === 'yes' && !hasRec) return false;
           if (f.hasRecipe === 'no' && hasRec) return false;
           return true;
@@ -9620,9 +9611,9 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
                     <option value="out" ${f.status==='out'?'selected':''}>在庫なし(0)</option>
                   </select>
                   <select onchange="app.invFilters.hasRecipe=this.value; app.renderPreserveScroll();" class="w-full min-w-0 p-2 rounded-xl border border-slate-200 bg-slate-50 font-bold">
-                    <option value="all" ${f.hasRecipe==='all'?'selected':''}>レシピ: すべて</option>
-                    <option value="yes" ${f.hasRecipe==='yes'?'selected':''}>レシピあり</option>
-                    <option value="no" ${f.hasRecipe==='no'?'selected':''}>未登録食材</option>
+                    <option value="all" ${f.hasRecipe==='all'?'selected':''}>マイレシピ: すべて</option>
+                    <option value="yes" ${f.hasRecipe==='yes'?'selected':''}>マイレシピあり</option>
+                    <option value="no" ${f.hasRecipe==='no'?'selected':''}>マイレシピなし</option>
                   </select>
                 </div>
               </div>
@@ -9635,28 +9626,28 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
                 return `
                   <div class="bg-white rounded-2xl p-2.5 border ${isChecked ? 'border-emerald-500 bg-emerald-50/30' : 'border-slate-200'} flex items-center justify-between gap-2 min-w-0 max-w-full overflow-hidden">
                     <div class="flex items-center gap-2 min-w-0 flex-1">
-                      <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="app.toggleInventorySelect('${item.id}')"
+                      <input type="checkbox" ${isChecked ? 'checked' : ''} data-inv219-id="${this.escapeHtml(String(item.id))}" onchange="app.toggleInventorySelect(this.dataset.inv219Id)"
                         class="w-4 h-4 accent-emerald-600 rounded shrink-0" />
                       <button type="button" class="px-icon-slot" data-px-kind="ingredient" data-px-name="${this.escapeHtml(item.name)}">♧</button>
                       <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1 min-w-0">
                           <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0">${this.escapeHtml(catName)}</span>
-                          <span class="font-bold text-sm truncate ${item.amount <= 0 ? 'text-rose-600' : 'text-slate-800'}">${this.escapeHtml(item.name)}</span>${this.seasonBadge(item.name)}
+                          <span class="font-bold text-sm truncate ${this.parseConfirmedQuantity(item.amount)===0 ? 'text-rose-600' : 'text-slate-800'}">${this.escapeHtml(item.name)}</span>${this.seasonBadge(item.name)}
                           ${this.parseConfirmedQuantity(item.amount)===0 ? `<span class="text-[10px] font-bold bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full shrink-0">切れ</span>` : ''}
                         </div>
-                        <button type="button" onclick="app.editInventoryWithDrum('${item.id}')"
+                        <button type="button" data-inv219-id="${this.escapeHtml(String(item.id))}" onclick="app.editInventoryWithDrum(this.dataset.inv219Id)"
                           class="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-200 max-w-full truncate">
                           <span class="truncate">残量: ${item.approximate&&this.parseConfirmedQuantity(item.amount)>0?'約 ':''}${Number.isFinite(this.parseConfirmedQuantity(item.amount))?this.escapeHtml(this.formatQuantityLabel(item.amount, item.unit)):"数量不明"}</span>
-                        </button>${this.inventoryMetaLabel(item)}${this.condimentRestockDue(item)?'<button type="button" class="text-[11px] text-amber-800 font-bold mr-2" onclick="app.openCondimentRestock('+this.data.inventory.indexOf(item)+')">調味料を補充</button>':""}<button class="text-[11px] text-sky-700 underline" onclick="app.openInventoryMeta('${item.id}')">保存情報</button> <button type="button" class="text-[11px] text-sky-700 underline" onclick="app.openLotProduct100(${this.data.inventory.indexOf(item)})">${item.productLabel100?'商品別栄養 ✓':'商品別栄養'}</button>${this.parseConfirmedQuantity(item.amount)>0?` <button type="button" class="text-[11px] text-rose-700 underline" onclick="app.openInventoryDisposal('${item.id}')">廃棄</button>`:""}
+                        </button>${this.inventoryMetaLabel(item)}${this.condimentRestockDue(item)?'<button type="button" class="text-[11px] text-amber-800 font-bold mr-2" onclick="app.openCondimentRestock('+this.data.inventory.indexOf(item)+')">調味料を補充</button>':""}<button class="text-[11px] text-sky-700 underline" data-inv219-id="${this.escapeHtml(String(item.id))}" onclick="app.openInventoryMeta(this.dataset.inv219Id)">保存情報</button> <button type="button" class="text-[11px] text-sky-700 underline" onclick="app.openLotProduct100(${this.data.inventory.indexOf(item)})">${item.productLabel100?'商品別栄養 ✓':'商品別栄養'}</button>${this.parseConfirmedQuantity(item.amount)>0?` <button type="button" class="text-[11px] text-rose-700 underline" data-inv219-id="${this.escapeHtml(String(item.id))}" onclick="app.openInventoryDisposal(this.dataset.inv219Id)">廃棄</button>`:""}
                       </div>
                     </div>
 
                     <div class="flex items-center gap-1 shrink-0">
-                      <button type="button" onclick="app.searchSingleInventoryRecipe('${this.escapeHtml(item.name)}')"
+                      <button type="button" data-inv219-name="${this.escapeHtml(String(item.name))}" onclick="app.searchSingleInventoryRecipe(this.dataset.inv219Name)"
                         class="px-2 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
                         <span class=ui-pixel data-ui-pixel=action_cooking aria-hidden=true></span>料理
                       </button>
-                      <button type="button" onclick="app.addSingleToShoppingWithDrum('${this.escapeHtml(item.name)}', '${item.unit}')"
+                      <button type="button" data-inv219-name="${this.escapeHtml(String(item.name))}" data-inv219-unit="${this.escapeHtml(String(item.unit||''))}" onclick="app.addSingleToShoppingWithDrum(this.dataset.inv219Name,this.dataset.inv219Unit)"
                         class="px-2 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold">
                         <span class=ui-pixel data-ui-pixel=nav_shopping aria-hidden=true></span>追加
                       </button>
@@ -13286,7 +13277,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第218段階 / V41</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第219段階 / V42</span></h2>
             ${!isLocked?`<details id="trial162-guide" class="settings-group bg-white border border-slate-200 rounded-2xl p-3 space-y-2"><summary class="font-bold text-sm cursor-pointer">実機テストの確認手順（試験版）</summary>
               <p class="text-xs text-slate-600">この版は個人用の検証段階です。AI・OCR・JANの実認識、iPhoneの永続保存は未確認です。基本機能はAIなしでも使えます。</p>
               <ol class="list-decimal pl-5 space-y-2 text-xs text-slate-700">
