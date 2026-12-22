@@ -1,0 +1,242 @@
+name: Stage 222 import fifth received Gemini artwork sheet
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage222-received-artwork.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import, verify exact assignments and preview, and commit
+        run: |
+          set -euo pipefail
+          if ! command -v convert >/dev/null || ! command -v identify >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y imagemagick; fi
+          cat >/tmp/stage222-patch.py <<'PATCH220'
+          from pathlib import Path
+          import json,hashlib,base64,subprocess
+          p=Path('index.html'); raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='f7b5a384a62842738fdab03a8fc52695a3ca0c5f894c349c27b72051999a41de'
+          Path('/tmp/stage222-base.html').write_bytes(raw)
+          s=raw.decode('utf-8')
+          pairs=json.loads("[[\"  app.offline199Paths=()=>[...new Set([...approved129.map(x=>x.path),...Object.values(remakeFiles129)])];\",\"  // Stage222: fifth received sheet, seven automatic and one held.\\n  approved129.push(...[{\\\"key\\\":\\\"224:0\\\",\\\"sheet\\\":\\\"224\\\",\\\"index\\\":0,\\\"name\\\":\\\"玉ねぎのコンソメスープ\\\",\\\"path\\\":\\\"./recipe-art/approved/b20261222-s05-01.webp\\\",\\\"id\\\":\\\"b20261222-s05-01\\\"},{\\\"key\\\":\\\"224:1\\\",\\\"sheet\\\":\\\"224\\\",\\\"index\\\":1,\\\"name\\\":\\\"鮭おにぎり\\\",\\\"path\\\":\\\"./recipe-art/approved/b20261222-s05-02.webp\\\",\\\"id\\\":\\\"b20261222-s05-02\\\"},{\\\"key\\\":\\\"224:2\\\",\\\"sheet\\\":\\\"224\\\",\\\"index\\\":2,\\\"name\\\":\\\"バタートースト\\\",\\\"path\\\":\\\"./recipe-art/approved/b20261222-s05-03.webp\\\",\\\"id\\\":\\\"b20261222-s05-03\\\"},{\\\"key\\\":\\\"224:3\\\",\\\"sheet\\\":\\\"224\\\",\\\"index\\\":3,\\\"name\\\":\\\"かきたま汁\\\",\\\"path\\\":\\\"./recipe-art/approved/b20261222-s05-04.webp\\\",\\\"id\\\":\\\"b20261222-s05-04\\\"},{\\\"key\\\":\\\"224:4\\\",\\\"sheet\\\":\\\"224\\\",\\\"index\\\":4,\\\"name\\\":\\\"白ご飯\\\",\\\"path\\\":\\\"./recipe-art/approved/b20261222-s05-05.webp\\\",\\\"id\\\":\\\"b20261222-s05-05\\\"},{\\\"key\\\":\\\"224:5\\\",\\\"sheet\\\":\\\"224\\\",\\\"index\\\":5,\\\"name\\\":\\\"ミートソーススパゲッティ\\\",\\\"path\\\":\\\"./recipe-art/approved/b20261222-s05-06.webp\\\",\\\"id\\\":\\\"b20261222-s05-06\\\"},{\\\"key\\\":\\\"224:6\\\",\\\"sheet\\\":\\\"224\\\",\\\"index\\\":6,\\\"name\\\":\\\"きゅうりの浅漬け\\\",\\\"path\\\":\\\"./recipe-art/approved/b20261222-s05-07.webp\\\",\\\"id\\\":\\\"b20261222-s05-07\\\"},{\\\"key\\\":\\\"224:7\\\",\\\"sheet\\\":\\\"224\\\",\\\"index\\\":7,\\\"name\\\":\\\"たたききゅうり\\\",\\\"path\\\":\\\"./recipe-art/approved/b20261222-s05-08.webp\\\",\\\"id\\\":\\\"b20261222-s05-08\\\"}]);\\n  app.offline199Paths=()=>[...new Set([...approved129.map(x=>x.path),...Object.values(remakeFiles129)])];\"],[\" const knownSheets220=[[\\\"catalog278_35\\\",\\\"catalog278_76\\\",\\\"catalog278_107\\\",\\\"catalog278_106\\\",\\\"catalog278_22\\\",\\\"catalog278_111\\\",\\\"catalog278_181\\\",\\\"catalog278_116\\\"],[\\\"catalog278_172\\\",\\\"catalog278_173\\\",\\\"catalog278_104\\\",\\\"catalog278_202\\\",\\\"catalog278_246\\\",\\\"catalog278_260\\\",\\\"catalog278_165\\\",\\\"catalog278_185\\\"],[\\\"catalog278_166\\\",\\\"catalog278_162\\\",\\\"catalog278_182\\\",\\\"catalog278_177\\\",\\\"catalog278_381\\\",\\\"catalog278_199\\\",\\\"catalog278_280\\\",\\\"catalog278_264\\\"],[\\\"catalog278_563\\\",\\\"catalog278_342\\\",\\\"catalog278_299\\\",\\\"catalog278_207\\\",\\\"catalog278_214\\\",\\\"catalog278_359\\\",\\\"catalog278_2\\\",\\\"catalog278_19\\\"]];\\n const knownRequests220=new Map(knownSheets220.flatMap((b,i)=>b.map(id=>[id,i+1])));\\n const firstBatch=new Set(knownSheets220[0]);\",\" const knownSheets220=[[\\\"catalog278_35\\\",\\\"catalog278_76\\\",\\\"catalog278_107\\\",\\\"catalog278_106\\\",\\\"catalog278_22\\\",\\\"catalog278_111\\\",\\\"catalog278_181\\\",\\\"catalog278_116\\\"],[\\\"catalog278_172\\\",\\\"catalog278_173\\\",\\\"catalog278_104\\\",\\\"catalog278_202\\\",\\\"catalog278_246\\\",\\\"catalog278_260\\\",\\\"catalog278_165\\\",\\\"catalog278_185\\\"],[\\\"catalog278_166\\\",\\\"catalog278_162\\\",\\\"catalog278_182\\\",\\\"catalog278_177\\\",\\\"catalog278_381\\\",\\\"catalog278_199\\\",\\\"catalog278_280\\\",\\\"catalog278_264\\\"],[\\\"catalog278_563\\\",\\\"catalog278_342\\\",\\\"catalog278_299\\\",\\\"catalog278_207\\\",\\\"catalog278_214\\\",\\\"catalog278_359\\\",\\\"catalog278_2\\\",\\\"catalog278_19\\\"],[\\\"catalog278_30\\\",\\\"catalog278_33\\\",\\\"catalog278_34\\\",\\\"catalog278_58\\\",\\\"catalog278_59\\\",\\\"catalog278_81\\\",\\\"catalog278_110\\\",\\\"catalog278_168\\\"]];\\n const knownRequests220=new Map(knownSheets220.flatMap((b,i)=>b.map(id=>[id,i+1])));\\n const firstBatch=new Set(knownSheets220[0]);\"],[\"第221段階 / V44\",\"第222段階 / V45\"],[\"  stage182HeldRecipeArt.set(normalize('シュウマイ'),'221:7');\",\"  stage182HeldRecipeArt.set(normalize('シュウマイ'),'221:7');\\n  stage182HeldRecipeArt.set(normalize('かきたま汁'),'224:3');\"],[\" const held=[{\\\"key\\\":\\\"33:13\\\",\\\"id\\\":\\\"old-0299\\\",\\\"name\\\":\\\"塩辛（仮）\\\",\\\"reason\\\":\\\"塩辛（仮）：料理自体の確定待ち\\\"},{\\\"key\\\":\\\"39:6\\\",\\\"id\\\":\\\"old-0351\\\",\\\"name\\\":\\\"パエリア\\\",\\\"reason\\\":\\\"画像にはムール貝形の黒い貝が明瞭。現行はあさり指定のため自動候補を保留。\\\"},{\\\"key\\\":\\\"172:2\\\",\\\"id\\\":\\\"remake-531\\\",\\\"name\\\":\\\"マドレーヌ\\\",\\\"reason\\\":\\\"マドレーヌ：シェル型と現行のカップ型が異なる\\\"},{\\\"key\\\":\\\"174:0\\\",\\\"id\\\":\\\"remake-545\\\",\\\"name\\\":\\\"味噌ラーメン\\\",\\\"reason\\\":\\\"チャーシュー・煮卵・コーンの画像。現行は豚ひき肉ともやしが主体なので自動候補を保留。\\\"},{\\\"key\\\":\\\"165:7\\\",\\\"id\\\":\\\"remake-480\\\",\\\"name\\\":\\\"ココナッツミルク\\\",\\\"reason\\\":\\\"ココナッツミルク：具入りで飲料として断定不可\\\"},{\\\"key\\\":\\\"117:6\\\",\\\"id\\\":\\\"remake-095\\\",\\\"name\\\":\\\"魚の煮付け\\\",\\\"reason\\\":\\\"頭・尾のある丸魚。現行はかれいの切り身指定のため自動候補を保留。\\\"},{\\\"key\\\":\\\"117:7\\\",\\\"id\\\":\\\"remake-096\\\",\\\"name\\\":\\\"西京焼き\\\",\\\"reason\\\":\\\"西京焼き：魚種の特定待ち\\\"},{\\\"key\\\":\\\"123:1\\\",\\\"id\\\":\\\"remake-138\\\",\\\"name\\\":\\\"厚焼き玉子\\\",\\\"reason\\\":\\\"厚焼き玉子：既存玉子焼きと重複\\\"},{\\\"key\\\":\\\"124:6\\\",\\\"id\\\":\\\"remake-151\\\",\\\"name\\\":\\\"豚バラと大根のさっと煮\\\",\\\"reason\\\":\\\"豚バラと大根のさっと煮：厚い肉の画像と薄切りのレシピが不整合\\\"}];\\n held.push({key:'221:7',id:'b20261222-s02-08',name:'シュウマイ',reason:'受領済み。指定外のグリーンピースに見える緑の点が上にあるため、確認まで自動採用保留。'});\",\" const held=[{\\\"key\\\":\\\"33:13\\\",\\\"id\\\":\\\"old-0299\\\",\\\"name\\\":\\\"塩辛（仮）\\\",\\\"reason\\\":\\\"塩辛（仮）：料理自体の確定待ち\\\"},{\\\"key\\\":\\\"39:6\\\",\\\"id\\\":\\\"old-0351\\\",\\\"name\\\":\\\"パエリア\\\",\\\"reason\\\":\\\"画像にはムール貝形の黒い貝が明瞭。現行はあさり指定のため自動候補を保留。\\\"},{\\\"key\\\":\\\"172:2\\\",\\\"id\\\":\\\"remake-531\\\",\\\"name\\\":\\\"マドレーヌ\\\",\\\"reason\\\":\\\"マドレーヌ：シェル型と現行のカップ型が異なる\\\"},{\\\"key\\\":\\\"174:0\\\",\\\"id\\\":\\\"remake-545\\\",\\\"name\\\":\\\"味噌ラーメン\\\",\\\"reason\\\":\\\"チャーシュー・煮卵・コーンの画像。現行は豚ひき肉ともやしが主体なので自動候補を保留。\\\"},{\\\"key\\\":\\\"165:7\\\",\\\"id\\\":\\\"remake-480\\\",\\\"name\\\":\\\"ココナッツミルク\\\",\\\"reason\\\":\\\"ココナッツミルク：具入りで飲料として断定不可\\\"},{\\\"key\\\":\\\"117:6\\\",\\\"id\\\":\\\"remake-095\\\",\\\"name\\\":\\\"魚の煮付け\\\",\\\"reason\\\":\\\"頭・尾のある丸魚。現行はかれいの切り身指定のため自動候補を保留。\\\"},{\\\"key\\\":\\\"117:7\\\",\\\"id\\\":\\\"remake-096\\\",\\\"name\\\":\\\"西京焼き\\\",\\\"reason\\\":\\\"西京焼き：魚種の特定待ち\\\"},{\\\"key\\\":\\\"123:1\\\",\\\"id\\\":\\\"remake-138\\\",\\\"name\\\":\\\"厚焼き玉子\\\",\\\"reason\\\":\\\"厚焼き玉子：既存玉子焼きと重複\\\"},{\\\"key\\\":\\\"124:6\\\",\\\"id\\\":\\\"remake-151\\\",\\\"name\\\":\\\"豚バラと大根のさっと煮\\\",\\\"reason\\\":\\\"豚バラと大根のさっと煮：厚い肉の画像と薄切りのレシピが不整合\\\"}];\\n held.push({key:'221:7',id:'b20261222-s02-08',name:'シュウマイ',reason:'受領済み。指定外のグリーンピースに見える緑の点が上にあるため、確認まで自動採用保留。'});\\n held.push({key:'224:3',id:'b20261222-s05-04',name:'かきたま汁',reason:'受領済み。レシピにない緑の薬味に見える点があり、自動採用は確認まで保留。'});\"],[\" const label=r=>r.candidates.length?'対応済み':r.id==='catalog278_185'?'第2便受領・画像保留':batchNumber218(r.id)?'第'+batchNumber218(r.id)+'便依頼済み':error218?'依頼保留':'依頼履歴未登録';\",\" const label=r=>r.candidates.length?'対応済み':knownRequests220.has(r.id)?'第'+knownRequests220.get(r.id)+'便受領・画像保留':batchNumber218(r.id)?'第'+batchNumber218(r.id)+'便依頼済み':error218?'依頼保留':'依頼履歴未登録';\"]]")
+          for old,new in pairs:
+           assert s.count(old)==1,old[:100]
+           s=s.replace(old,new,1)
+          p.write_bytes(s.encode('utf-8'))
+          rows=json.loads("[{\"title\":\"玉ねぎのコンソメスープ\",\"id\":\"catalog278_30\",\"sheet\":\"224\",\"index\":0,\"key\":\"224:0\",\"artId\":\"b20261222-s05-01\",\"hold\":false},{\"title\":\"鮭おにぎり\",\"id\":\"catalog278_33\",\"sheet\":\"224\",\"index\":1,\"key\":\"224:1\",\"artId\":\"b20261222-s05-02\",\"hold\":false},{\"title\":\"バタートースト\",\"id\":\"catalog278_34\",\"sheet\":\"224\",\"index\":2,\"key\":\"224:2\",\"artId\":\"b20261222-s05-03\",\"hold\":false},{\"title\":\"かきたま汁\",\"id\":\"catalog278_58\",\"sheet\":\"224\",\"index\":3,\"key\":\"224:3\",\"artId\":\"b20261222-s05-04\",\"hold\":true},{\"title\":\"白ご飯\",\"id\":\"catalog278_59\",\"sheet\":\"224\",\"index\":4,\"key\":\"224:4\",\"artId\":\"b20261222-s05-05\",\"hold\":false},{\"title\":\"ミートソーススパゲッティ\",\"id\":\"catalog278_81\",\"sheet\":\"224\",\"index\":5,\"key\":\"224:5\",\"artId\":\"b20261222-s05-06\",\"hold\":false},{\"title\":\"きゅうりの浅漬け\",\"id\":\"catalog278_110\",\"sheet\":\"224\",\"index\":6,\"key\":\"224:6\",\"artId\":\"b20261222-s05-07\",\"hold\":false},{\"title\":\"たたききゅうり\",\"id\":\"catalog278_168\",\"sheet\":\"224\",\"index\":7,\"key\":\"224:7\",\"artId\":\"b20261222-s05-08\",\"hold\":false}]")
+          source=json.loads(Path('development/stage222-sheet-source.json').read_text())
+          assert len(source)==1
+          for i,sh in enumerate(source):
+           b=base64.b64decode(sh['data'],validate=True)
+           assert hashlib.sha256(b).hexdigest()==sh['sha256']
+           f=Path('/tmp/stage222-sheet-'+str(i+1)+'.webp');f.write_bytes(b)
+           assert subprocess.check_output(['identify','-format','%wx%h',str(f)]).decode()=='1408x704'
+           for r in rows[i*8:(i+1)*8]:
+            k=r['index'];path=Path('recipe-art/approved')/(r['artId']+'.webp')
+            assert not path.exists(),path
+            subprocess.run(['convert',str(f),'-crop',f'352x352+{k%4*352}+{k//4*352}','+repage','-define','webp:lossless=true',str(path)],check=True)
+            assert subprocess.check_output(['identify','-format','%wx%h',str(path)]).decode()=='352x352'
+            subprocess.run(['convert',str(path),'null:'],check=True)
+            r['path']=str(path);r['sha256']=hashlib.sha256(path.read_bytes()).hexdigest()
+            r['sheet_source_sha256']=sh['sha256']
+          Path('/tmp/stage222-candidates.json').write_text(json.dumps(rows,ensure_ascii=False))
+          print(hashlib.sha256(p.read_bytes()).hexdigest())
+          PATCH220
+          cat >/tmp/stage222-data.cjs <<'DATA220'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').slice(-5).join('\n'));process.exit(1)}
+          }
+          const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const result=vm.runInContext(`(()=>{
+          const rows=app.catalog278Entries();
+          const before=JSON.stringify(rows);
+          if(rows.length!==1254||new Set(rows.map(r=>r.id)).size!==1254)throw Error('catalog count');
+          rows[0].title='test';if(rows[0].ingredients?.[0])rows[0].ingredients[0].name='test';
+          if(JSON.stringify(app.catalog278Entries())!==before)throw Error('catalog copy independence');
+          return {recipes:app.catalog278Entries(),foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44(),settings:app.data.settings};
+          })()`,ctx);
+          for(const [key,value] of Object.entries(result))console.log('HASH',key,hash(value),Array.isArray(value)?value.length:'');
+          const aliasTest=vm.runInContext(`(()=>{
+          const saved=app.data.settings;
+          app.data.settings={...saved,ingredientAliases:[['特別な食材','別名食材']],foodFacts:[{name:'特別な食材',marker:'manual'}]};
+          const rows=[{name:'別名食材',marker:'skip'},{name:'試験用材料',marker:'first'},{name:'試験用材料',marker:'duplicate'},{name:'豆腐',marker:'existing'}],added=[];
+          if(app.stage184AddFoodFacts)app.stage184AddFoodFacts(rows,added);
+          else for(const f of rows){if(!app.foodFacts(f.name).name){app.builtinFoodFacts.push(f);added.push(f.name);}}
+          if(app.foodFacts('別名食材').marker!=='manual'||app.foodFacts('試験用材料').marker!=='first'||added.length!==1||added[0]!=='試験用材料')throw Error('food lookup precedence');
+          return {added,alias:app.foodFacts('別名食材'),newFact:app.foodFacts('試験用材料'),existing:app.foodFacts('豆腐')};
+          })()`,ctx);
+          console.log('HASH aliasTest',hash(aliasTest));const artRows=vm.runInContext(`app.catalog278Entries().map(r=>({id:r.id,title:r.title,candidates:app.dishAudit270(r.title).map(x=>x.key)}))`,ctx);
+          console.log('HASH artworkAudit',hash(artRows));
+          console.log('ARTWORK',JSON.stringify({recipes:artRows.length,linked:artRows.filter(x=>x.candidates.length).length,missing:artRows.filter(x=>!x.candidates.length).length,used:new Set(artRows.flatMap(x=>x.candidates)).size,paths:vm.runInContext('app.offline199Paths().length',ctx)}));
+          if(process.argv[2].includes('test201')||process.argv[3]==='stage201'){
+           const rows=vm.runInContext('app.art201Rows()',ctx);
+           const missing=rows.filter(x=>!x.candidates.length),first=missing.filter(x=>x.firstBatch),priority=missing.filter(x=>x.priority);
+           if(rows.length!==1254||missing.length!==399||first.length!==16||priority.length!==65)throw Error('incorrect audit counts');
+           console.log('AUDIT201',JSON.stringify({rows:rows.length,missing:missing.length,priority:priority.length,firstBatch:first.length,uniqueTitles:new Set(rows.map(x=>x.title)).size}));
+           console.log('AUDIT201 CSV',vm.runInContext('app.art201Csv(app.art201Rows().filter(r=>r.firstBatch)).trimEnd().split("\\r\\n").length',ctx));
+          }
+          fs.writeFileSync(process.argv[3],JSON.stringify({rows:artRows,paths:vm.runInContext('app.offline199Paths()',ctx),recipes:result.recipes.map(r=>({id:r.id,title:r.title,ingredients:r.ingredients.map(x=>x.name)})),csv:vm.runInContext("app.art201Csv(app.art201Rows())",ctx)}));
+          DATA220
+          cat >/tmp/stage222-verify.py <<'VERIFY220'
+          from pathlib import Path
+          import json,hashlib,sys
+          before=json.loads(Path('/tmp/stage222-before.json').read_text());after=json.loads(Path('/tmp/stage222-after.json').read_text())
+          rows=json.loads(Path('/tmp/stage222-candidates.json').read_text())
+          assert before['recipes']==after['recipes']
+          assert len(before['rows'])==len(after['rows'])==1254
+          assert sum(bool(r['candidates']) for r in before['rows'])==886
+          assert sum(bool(r['candidates']) for r in after['rows'])==893
+          assert len(before['paths'])==897 and len(after['paths'])==905
+          assert set(after['paths'])-set(before['paths'])=={'./'+r['path'] for r in rows}
+          assert set(before['paths']).issubset(after['paths'])
+          lookup={r['id']:r for r in rows}; recipes={r['id']:r for r in after['recipes']}
+          for b,a in zip(before['rows'],after['rows']):
+           assert b['id']==a['id'] and b['title']==a['title']
+           r=lookup.get(b['id'])
+           if r:
+            assert b['title']==r['title'] and not b['candidates'],(b,r)
+            assert a['candidates']==([] if r['hold'] else [r['key']]),(a,r)
+            r['ingredients']=recipes[r['id']]['ingredients']
+           else: assert a==b,(a,b)
+          assert '第2便受領・画像保留' in after['csv'] and '第5便受領・画像保留' in after['csv']
+          assert len({r['key'] for r in rows})==8
+          report={'stage':222,'base_stage':221,'index_sha256':sys.argv[1],'status':'passed','recipes':1254,'linked':893,'missing':361,'offline_pack_paths':905,'received_sheets':5,'received':40,'new_linked':7,'new_held':1,'existing_recipe_data_and_assignments_preserved':True,'images':rows}
+          Path('development/stage222-artwork-import.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+          print(json.dumps({k:v for k,v in report.items() if k!='images'},ensure_ascii=False))
+          VERIFY220
+          cat >/tmp/stage222-browser.py <<'BROWSER220'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected=sys.argv[1]
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          
+          <script id="stage219-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>{if(e.message)errors.push(String(e.message).slice(0,200));});
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async(stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=20000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const eq=(a,b,d)=>assert(a===b,d+': '+JSON.stringify({actual:a,expected:b}));
+           const record=async(name,fn)=>{await post('start:'+name);const t=performance.now(),detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+          
+           const expectedRows=[{"title":"豚丼","id":"catalog278_35","sheet":"220","index":0,"key":"220:0","artId":"b20261222-s01-01","hold":false},{"title":"マカロニサラダ","id":"catalog278_76","sheet":"220","index":1,"key":"220:1","artId":"b20261222-s01-02","hold":false},{"title":"八宝菜","id":"catalog278_107","sheet":"220","index":2,"key":"220:2","artId":"b20261222-s01-03","hold":false},{"title":"かに玉","id":"catalog278_106","sheet":"220","index":3,"key":"220:3","artId":"b20261222-s01-04","hold":false},{"title":"小松菜のおひたし","id":"catalog278_22","sheet":"220","index":4,"key":"220:4","artId":"b20261222-s01-05","hold":false},{"title":"なすの味噌炒め","id":"catalog278_111","sheet":"220","index":5,"key":"220:5","artId":"b20261222-s01-06","hold":false},{"title":"チキンカツ","id":"catalog278_181","sheet":"220","index":6,"key":"220:6","artId":"b20261222-s01-07","hold":false},{"title":"なめこの味噌汁","id":"catalog278_116","sheet":"220","index":7,"key":"220:7","artId":"b20261222-s01-08","hold":false},{"title":"大根と油揚げの味噌汁","id":"catalog278_172","sheet":"221","index":0,"key":"221:0","artId":"b20261222-s02-01","hold":false},{"title":"じゃがいもと玉ねぎの味噌汁","id":"catalog278_173","sheet":"221","index":1,"key":"221:1","artId":"b20261222-s02-02","hold":false},{"title":"鶏肉のトマト煮","id":"catalog278_104","sheet":"221","index":2,"key":"221:2","artId":"b20261222-s02-03","hold":false},{"title":"メンチカツ","id":"catalog278_202","sheet":"221","index":3,"key":"221:3","artId":"b20261222-s02-04","hold":false},{"title":"ニラ玉","id":"catalog278_246","sheet":"221","index":4,"key":"221:4","artId":"b20261222-s02-05","hold":false},{"title":"おでん","id":"catalog278_260","sheet":"221","index":5,"key":"221:5","artId":"b20261222-s02-06","hold":false},{"title":"えびの天ぷら","id":"catalog278_165","sheet":"221","index":6,"key":"221:6","artId":"b20261222-s02-07","hold":false},{"title":"シュウマイ","id":"catalog278_185","sheet":"221","index":7,"key":"221:7","artId":"b20261222-s02-08","hold":true},{"title":"豆腐ハンバーグ","id":"catalog278_166","sheet":"222","index":0,"key":"222:0","artId":"b20261222-s03-01","hold":false},{"title":"豚肉の大葉巻き","id":"catalog278_162","sheet":"222","index":1,"key":"222:1","artId":"b20261222-s03-02","hold":false},{"title":"アスパラの豚肉巻き","id":"catalog278_182","sheet":"222","index":2,"key":"222:2","artId":"b20261222-s03-03","hold":false},{"title":"バターチキンカレー","id":"catalog278_177","sheet":"222","index":3,"key":"222:3","artId":"b20261222-s03-04","hold":false},{"title":"キーマカレー","id":"catalog278_381","sheet":"222","index":4,"key":"222:4","artId":"b20261222-s03-05","hold":false},{"title":"ビビンバ","id":"catalog278_199","sheet":"222","index":5,"key":"222:5","artId":"b20261222-s03-06","hold":false},{"title":"ネギトロ丼","id":"catalog278_280","sheet":"222","index":6,"key":"222:6","artId":"b20261222-s03-07","hold":false},{"title":"キムチ鍋","id":"catalog278_264","sheet":"222","index":7,"key":"222:7","artId":"b20261222-s03-08","hold":false},{"title":"パエリア","id":"catalog278_563","sheet":"223","index":0,"key":"223:0","artId":"b20261222-s04-01","hold":false},{"title":"味噌ラーメン","id":"catalog278_342","sheet":"223","index":1,"key":"223:1","artId":"b20261222-s04-02","hold":false},{"title":"魚の煮付け","id":"catalog278_299","sheet":"223","index":2,"key":"223:2","artId":"b20261222-s04-03","hold":false},{"title":"豚しゃぶサラダ","id":"catalog278_207","sheet":"223","index":3,"key":"223:3","artId":"b20261222-s04-04","hold":false},{"title":"鶏団子スープ","id":"catalog278_214","sheet":"223","index":4,"key":"223:4","artId":"b20261222-s04-05","hold":false},{"title":"五目炊き込みご飯","id":"catalog278_359","sheet":"223","index":5,"key":"223:5","artId":"b20261222-s04-06","hold":false},{"title":"えのきと卵のスープ","id":"catalog278_2","sheet":"223","index":6,"key":"223:6","artId":"b20261222-s04-07","hold":false},{"title":"牛肉とピーマンの炒め物","id":"catalog278_19","sheet":"223","index":7,"key":"223:7","artId":"b20261222-s04-08","hold":false},{"title":"玉ねぎのコンソメスープ","id":"catalog278_30","sheet":"224","index":0,"key":"224:0","artId":"b20261222-s05-01","hold":false},{"title":"鮭おにぎり","id":"catalog278_33","sheet":"224","index":1,"key":"224:1","artId":"b20261222-s05-02","hold":false},{"title":"バタートースト","id":"catalog278_34","sheet":"224","index":2,"key":"224:2","artId":"b20261222-s05-03","hold":false},{"title":"かきたま汁","id":"catalog278_58","sheet":"224","index":3,"key":"224:3","artId":"b20261222-s05-04","hold":true},{"title":"白ご飯","id":"catalog278_59","sheet":"224","index":4,"key":"224:4","artId":"b20261222-s05-05","hold":false},{"title":"ミートソーススパゲッティ","id":"catalog278_81","sheet":"224","index":5,"key":"224:5","artId":"b20261222-s05-06","hold":false},{"title":"きゅうりの浅漬け","id":"catalog278_110","sheet":"224","index":6,"key":"224:6","artId":"b20261222-s05-07","hold":false},{"title":"たたききゅうり","id":"catalog278_168","sheet":"224","index":7,"key":"224:7","artId":"b20261222-s05-08","hold":false}];
+           try{
+            await wait(()=>typeof app!=='undefined'&&app._storageReady===true,'ready',30000);
+            const snapshot=JSON.stringify(app.data);
+            await record('received_artwork_preview_and_recipe_lookup',async()=>{
+             const linked=app.art201Rows().filter(x=>x.candidates.length);
+             eq(linked.length,893,'linked count');eq(app.offline199Paths().length,905,'offline paths');
+             for(const r of expectedRows){
+              const actual=app.dishAudit270(r.title);
+              eq(actual.length,r.hold?0:1,'candidate count '+r.title);
+              if(!r.hold)eq(actual[0].key,r.key,'key '+r.title);
+              const url=await app.art201PreviewKey(r.key,r.title);
+              assert(url,'decoded preview '+r.title);
+              const im=new Image();im.src=url;await im.decode();assert(im.naturalWidth>0&&im.naturalHeight>0,'preview dimensions');
+             }
+             return {decoded:40,autoLinked:38,held:2,offlinePaths:905};
+            });
+            await record('received_sheet_ledger_and_eight_item_requests',async()=>{
+             app.art201Open();
+             const root=await wait(()=>document.getElementById('art201-root'),'audit modal');
+             const summary=root.querySelector('[data-art218-summary]');
+             assert(summary.textContent.includes('5シート40品'),'received history');
+             const maker=root.querySelector('[data-art218-make]');assert(!maker.disabled,'next draft enabled');maker.click();
+             const names=root.querySelector('[data-art218-input]').value.split('\n');
+             eq(names.length,8,'draft eight');
+             assert(names.every(n=>!expectedRows.some(r=>r.title===n)),'no received title repeated');
+             const csv=app.art201Csv(app.art201Rows().filter(x=>x.id==='catalog278_185'));assert(csv.includes('第2便受領・画像保留'),'held ledger');
+             eq(JSON.stringify(app.data),snapshot,'stored recipe and personal data unchanged');
+             return {draft:names,receivedNotRepeated:true,heldStatus:true,appDataUnchanged:true};
+            });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage188.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage188-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage188.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+150
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=222;out['base_stage']=221;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage222-artwork-browser.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          BROWSER220
+          SHA=$(python3 /tmp/stage222-patch.py)
+          echo "$SHA  index.html" | sha256sum -c -
+          node /tmp/stage222-data.cjs /tmp/stage222-base.html /tmp/stage222-before.json >/tmp/stage222-before.log
+          node /tmp/stage222-data.cjs index.html /tmp/stage222-after.json >/tmp/stage222-after.log
+          diff -u <(grep '^HASH ' /tmp/stage222-before.log | grep -v 'HASH artworkAudit') <(grep '^HASH ' /tmp/stage222-after.log | grep -v 'HASH artworkAudit')
+          python3 /tmp/stage222-verify.py "$SHA"
+          python3 /tmp/stage222-browser.py "$SHA"
+          python3 -c 'import json; r=json.load(open("development/stage222-artwork-browser.json")); assert r["status"]=="passed" and not r["errors"] and len(r["done"])==2,r'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html recipe-art/approved/b20261222-s05-*.webp development/stage222-artwork-*.json
+          git rm development/stage222-sheet-source.json
+          git commit -m "Stage 222: import fifth recipe illustration sheet and mark one held"
+          git push origin HEAD:main
