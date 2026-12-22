@@ -1,0 +1,138 @@
+name: V42 final cross-browser release regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/v42-release-regression.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare WebKit browser
+        id: setup
+        continue-on-error: true
+        run: |
+          python3 -m venv /tmp/ouchi-webkit
+          /tmp/ouchi-webkit/bin/python -m pip install playwright
+          /tmp/ouchi-webkit/bin/python -m playwright install --with-deps webkit
+      - name: Verify current app without modifying production files
+        env:
+          BROWSER_SETUP: ${{ steps.setup.outcome }}
+        run: |
+          set -e
+          cat >/tmp/release-v42.py <<'PYTHON'
+          from pathlib import Path
+          import concurrent.futures,hashlib,json,os,re,subprocess,sys,time,csv,collections,struct,zlib
+          root=Path.cwd()
+          sha='b5e709330b779ed6f93dc344d21fe1e00feebf3d9418e12f17b425f2889d8386'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==sha
+          outdir=root/'development/release-v42';outdir.mkdir(exist_ok=True)
+          specs=[["187-ingredients","stage187-ingredient-lookup","stage187-browser.py"],["188-shopping","stage188-shopping-integration","stage188-browser.py"],["189-cooking-stock","stage189-cooking-stock","stage189-browser.py"],["190-leftovers","stage190-leftover","stage190-browser.py"],["191-backup","stage191-backup","stage191-browser.py"],["192-picker","stage192-picker","stage192-browser.py"],["195-games","stage195-game-pool","stage195-browser.py"],["196-report","stage196-report-privacy","stage196-browser.py"],["197-chefmi-protection","stage197-chefmi-protection","stage197-browser.py"],["198-offline","stage198-offline","stage198-browser.py"],["200-art-retry","stage200-art-retry","stage200-browser.py"],["200-art-pack","stage200-art-retry","stage200-pack-regression.py"],["204-notifications","stage204-cooking-notifications","stage204-browser.py"],["204-timers","stage204-cooking-notifications","stage204-regression.py"],["211-grouped-shopping","stage211-grouped-shopping-fix","stage211-browser.py"],["217-ai","stage217-ai-gpu-check","stage217-browser.py"],["218-art-ledger","stage218-art-request-ledger","stage218-browser.py"],["219-inventory","stage219-inventory-usability","stage219-browser.py"]]
+          # Keep existing assertions and fixtures unchanged except version marker/hash and report path.
+          def extract(workflow,filename,name,engine):
+           text=(root/'.github/workflows'/(workflow+'.yml')).read_text()
+           pattern=r"(?m)^ {10}cat >/tmp/"+re.escape(filename)+r" <<'([^']+)'\n([\s\S]*?)\n {10}\1$"
+           m=re.search(pattern,text);assert m,(workflow,filename)
+           script='\n'.join(line[10:] for line in m.group(2).splitlines())
+           script,n=re.subn(r"(?m)^expected=(?:'[^']+'|sys\.argv\[1\])$","expected='"+sha+"'",script);assert n==1
+           script,n=re.subn(r"development/stage\d+-(?:final-verification|pack-regression|cooking-regression|grouped-ingredient-verification|inventory-verification)\.json",f'development/release-v42/{engine}-{name}.json',script);assert n==1
+           script=re.sub(r"includes\('第(200|204|217|218)段階'\)","includes('第219段階')",script)
+           if engine=='webkit':
+            path=re.search(r"server\.server_port\}([^'\"]+)",script).group(1)
+            begin=script.index('chrome=next(');end=script.index('server.shutdown()',begin)
+            replacement="""
+          from playwright.sync_api import sync_playwright
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          console_errors=[]
+          try:
+              with sync_playwright() as pw:
+                  browser=pw.webkit.launch(headless=True)
+                  context=browser.new_context(**pw.devices['iPhone 13'])
+                  page=context.new_page()
+                  page.on('pageerror',lambda e:console_errors.append(str(e)[:300]))
+                  page.goto(f'http://127.0.0.1:{server.server_port}URLPATH',wait_until='domcontentloaded',timeout=60000)
+                  deadline=time.monotonic()+240
+                  while not finished.is_set() and time.monotonic()<deadline:
+                      page.wait_for_timeout(200)
+                  if not out:out.update(status='failed',error='WebKit fixture timed out',last_event=events[-1] if events else None)
+                  out['webkit_version']=browser.version
+                  context.close()
+                  browser.close()
+          except Exception as e:
+              out.update(status='failed',error=str(e)[:1500],last_event=events[-1] if events else None)
+          out['webkit_page_errors']=console_errors
+          """.strip().replace('URLPATH',path)+'\n'
+            script=script[:begin]+replacement+script[end:]
+            script=re.sub(r"(?m)^out\['viewport'\]=.*$","out['viewport']='Linux WebKit iPhone 13 emulation, isolated browser profile; not a physical phone'",script)
+            script=re.sub(r"viewport='390x844 headless Chromium[^']*'","viewport='Linux WebKit iPhone 13 emulation, isolated browser profile'",script)
+           return script
+          def run(item):
+           engine,name,w,f=item;t=time.monotonic();report=outdir/(engine+'-'+name+'.json');log=Path('/tmp')/('release-v42-'+engine+'-'+name+'.log');script=Path('/tmp')/('release-v42-'+engine+'-'+name+'.py')
+           try:
+            script.write_text(extract(w,f,name,engine))
+            print('START',engine,name,flush=True)
+            executable='/tmp/ouchi-webkit/bin/python' if engine=='webkit' else sys.executable
+            with log.open('w') as out:proc=subprocess.run([executable,str(script)],stdout=out,stderr=subprocess.STDOUT,timeout=330)
+            if not report.exists():raise RuntimeError('no report; '+log.read_text()[-1200:])
+            v=json.loads(report.read_text());passed=v.get('status')=='passed' and not v.get('errors') and not v.get('webkit_page_errors') and proc.returncode==0
+            r={'engine':engine,'suite':name,'status':'passed' if passed else 'failed','tests':[x.get('name') for x in v.get('done',[])],'error':v.get('error'),'errors':v.get('errors',[]),'webkit_page_errors':v.get('webkit_page_errors',[]),'elapsed_seconds':round(time.monotonic()-t,1)}
+           except Exception as e:r={'engine':engine,'suite':name,'status':'failed','tests':[],'error':str(e)[:1500]}
+           print('RESULT',json.dumps(r,ensure_ascii=False),flush=True);return r
+          
+          # Reconcile current app-generated image selections against the existing visual review.
+          w=(root/'.github/workflows/stage219-inventory-usability.yml').read_text()
+          m=re.search(r"(?m)^ {10}cat >/tmp/stage219-data.cjs <<'DATA219'\n([\s\S]*?)\n {10}DATA219$",w);assert m
+          script='\n'.join(l[10:] for l in m.group(1).splitlines())+'\nfs.writeFileSync("/tmp/release-v42-art.json",JSON.stringify({rows:artRows,paths:vm.runInContext("app.offline199Paths()",ctx)}));\n'
+          Path('/tmp/release-v42-art.cjs').write_text(script)
+          subprocess.run(['node','/tmp/release-v42-art.cjs','index.html'],check=True)
+          art=json.loads(Path('/tmp/release-v42-art.json').read_text())
+          missing=[x for x in art['rows'] if not x['candidates']]
+          previous=list(csv.DictReader((root/'development/stage182-missing-priority.csv').open(encoding='utf-8-sig')))
+          review=list(csv.reader((root/'development/stage182-visual-audit.tsv').open(encoding='utf-8-sig'),delimiter='\t'))[1:]
+          held=[{'key':r[0],'image_id':r[1],'title':r[2],'reason':r[7] if len(r)>7 else '', 'exact_missing_recipes':[{'id':x['id'],'title':x['title']} for x in missing if x['title']==r[2]]} for r in review if not r[3] or '保留・未使用' in r[5]]
+          # Verify each PNG's actual bytes: signature, all chunk CRCs, dimensions, IEND.
+          def check_png(file):
+           data=file.read_bytes();assert data[:8]==b'\x89PNG\r\n\x1a\n','PNG signature'
+           offset=8;dims=None;ended=False
+           while offset<len(data):
+            assert offset+12<=len(data),'truncated chunk'
+            n,typ=struct.unpack('>I4s',data[offset:offset+8]);end=offset+12+n;assert end<=len(data),'truncated chunk data'
+            payload=data[offset+8:offset+8+n];crc=struct.unpack('>I',data[offset+8+n:end])[0]
+            assert zlib.crc32(typ+payload)&0xffffffff==crc,'invalid CRC'
+            if typ==b'IHDR':dims=struct.unpack('>II',payload[:8]);assert all(dims)
+            offset=end
+            if typ==b'IEND':ended=True;break
+           assert ended and dims and offset==len(data),'invalid ending'
+           return dims
+          files=sorted((root/'recipe-art').glob('*/*.png'))
+          bad=[];dims=collections.Counter()
+          for file in files:
+           try:dims['x'.join(map(str,check_png(file)))]+=1
+           except Exception as e:bad.append({'file':str(file.relative_to(root)),'error':str(e)})
+          report={'recipes':len(art['rows']),'linked':len(art['rows'])-len(missing),'missing':len(missing),'missing_ids_identical_to_previous_audit':set(x['id'] for x in missing)==set(x['レシピID'] for x in previous),'offline_pack_paths':len(art['paths']),'pngs_checked':len(files),'png_errors':bad,'png_dimensions':dict(dims),'held':held,'auto_adopted':0}
+          report['status']='passed' if report['recipes']==1254 and report['linked']==855 and report['missing']==399 and report['missing_ids_identical_to_previous_audit'] and len(files)==865 and len(art['paths'])==865 and not bad and len(held)==9 else 'failed'
+          (outdir/'artwork-integrity.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+          print('ARTWORK',json.dumps(report,ensure_ascii=False),flush=True)
+          
+          # Browser regression across all 18 suites, with selected most relevant cross-engine repeat runs.
+          webkit_names={'187-ingredients','188-shopping','189-cooking-stock','191-backup','195-games','196-report','197-chefmi-protection','198-offline','200-art-retry','200-art-pack','204-notifications','204-timers','211-grouped-shopping','217-ai','218-art-ledger','219-inventory'}
+          runs=[['chrome',*x] for x in specs]
+          if os.environ.get('BROWSER_SETUP')=='success':runs += [['webkit',*x] for x in specs if x[0] in webkit_names]
+          with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:results=list(pool.map(run,runs))
+          summary={'tested_stage':219,'index_sha256':sha,'status':'passed' if report['status']=='passed' and all(r['status']=='passed' for r in results) and os.environ.get('BROWSER_SETUP')=='success' else 'failed','browser_setup':os.environ.get('BROWSER_SETUP'),'suites':len(results),'passed_suites':sum(r['status']=='passed' for r in results),'completed_tests':sum(len(r['tests']) for r in results),'results':results,'artwork_integrity':report['status'],'limitations':'Isolated Chromium and Linux WebKit iPhone 13 emulation. AI and notification mocks do not prove live model inference or real iPhone background delivery. No user records or production app changes.'}
+          (outdir/'summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n')
+          print('SUMMARY',json.dumps({k:v for k,v in summary.items() if k!='results'},ensure_ascii=False),flush=True)
+          PYTHON
+          python3 /tmp/release-v42.py
+          git diff --exit-code -- index.html ouchi-offline-sw.js recipe-art
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add development/release-v42
+          git commit -m "Record final cross-browser and artwork integrity checks of V42"
+          git push origin HEAD:main
+          python3 -c 'import json,sys;r=json.load(open("development/release-v42/summary.json"));sys.exit(0 if r["status"]=="passed" else 1)'
