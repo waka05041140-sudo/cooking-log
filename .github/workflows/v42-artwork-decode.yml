@@ -1,0 +1,74 @@
+name: Validate all V42 artwork files by actual decoded format
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/v42-artwork-decode.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode all actual offline pack paths and reconcile report
+        run: |
+          set -e
+          python3 -m venv /tmp/ouchi-artwork-decode
+          /tmp/ouchi-artwork-decode/bin/python -m pip install Pillow
+          cat >/tmp/ouchi-artwork-decode.py <<'PYTHON'
+          from pathlib import Path
+          from PIL import Image,ImageFile
+          from urllib.parse import urlsplit,unquote
+          from collections import Counter
+          import csv,hashlib,json,re,subprocess
+          root=Path.cwd();sha='b5e709330b779ed6f93dc344d21fe1e00feebf3d9418e12f17b425f2889d8386'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==sha
+          previous=json.loads((root/'development/release-v42/summary.json').read_text())
+          assert previous['index_sha256']==sha and previous['suites']==34 and previous['passed_suites']==34 and previous['completed_tests']==208
+          w=(root/'.github/workflows/stage219-inventory-usability.yml').read_text()
+          m=re.search(r"(?m)^ {10}cat >/tmp/stage219-data.cjs <<'DATA219'\n([\s\S]*?)\n {10}DATA219$",w);assert m
+          script='\n'.join(l[10:] for l in m.group(1).splitlines())+'\nfs.writeFileSync("/tmp/release-v42-art.json",JSON.stringify({rows:artRows,paths:vm.runInContext("app.offline199Paths()",ctx)}));\n'
+          Path('/tmp/release-v42-art.cjs').write_text(script)
+          subprocess.run(['node','/tmp/release-v42-art.cjs','index.html'],check=True)
+          art=json.loads(Path('/tmp/release-v42-art.json').read_text())
+          errors=[];formats=Counter();extensions=Counter();mismatched=[];seen=set();dimensions=Counter();records=[]
+          ImageFile.LOAD_TRUNCATED_IMAGES=False
+          for url in art['paths']:
+           try:
+            assert isinstance(url,str),repr(url)[:100]
+            u=urlsplit(url);assert not u.netloc and not u.query and not u.fragment,repr(url)
+            rel=unquote(u.path).removeprefix('./').lstrip('/')
+            file=(root/rel).resolve();assert file.is_relative_to((root/'recipe-art').resolve()),rel
+            assert file not in seen,rel;seen.add(file)
+            with Image.open(file) as im:
+             typ=im.format;dims=im.size;im.verify()
+            with Image.open(file) as im:
+             im.load();assert im.size==dims and im.format==typ and all(dims)
+            formats[typ]+=1;ext=file.suffix.lower();extensions[ext]+=1
+            dimensions[f'{dims[0]}x{dims[1]}']+=1
+            correct={'PNG':{'.png'},'JPEG':{'.jpeg','.jpg'},'WEBP':{'.webp'}}
+            if ext not in correct.get(typ,set()):mismatched.append({'path':rel,'extension':ext,'actual_format':typ})
+            records.append({'path':rel,'format':typ,'width':dims[0],'height':dims[1],'sha256':hashlib.sha256(file.read_bytes()).hexdigest()})
+           except Exception as e:errors.append({'path':url,'error':str(e)})
+          missing=[r for r in art['rows'] if not r['candidates']]
+          prior=list(csv.DictReader((root/'development/stage182-missing-priority.csv').open(encoding='utf-8-sig')))
+          same=set(x['id'] for x in missing)==set(x['レシピID'] for x in prior)
+          report={'status':'passed' if len(art['paths'])==865 and len(records)==865 and not errors and len(art['rows'])==1254 and len(missing)==399 and same else 'failed','index_sha256':sha,'paths':len(art['paths']),'decoded':len(records),'errors':errors,'actual_formats':dict(formats),'extensions':dict(extensions),'extension_format_mismatches':mismatched,'dimensions':dict(dimensions),'recipes':len(art['rows']),'linked':len(art['rows'])-len(missing),'missing':len(missing),'missing_ids_identical_to_previous_audit':same,'records':records,'note':'First artwork audit checked only *.png and incorrectly assumed all PNG-named files contain PNG bytes. This test verifies and fully decodes the actual offline paths by actual format. No image was changed or adopted.'}
+          out=root/'development/release-v42'
+          (out/'artwork-decoded.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+          previous['artwork_integrity_corrected']=report['status']
+          previous['corrected_status']='passed' if report['status']=='passed' else 'failed'
+          previous['correction']='Initial browser results were all passed. The initial artwork audit used a PNG-only filename/format assumption. Separate artwork-decoded.json verifies real formats for all 865 paths. Original status remains retained for traceability.'
+          (out/'corrected-summary.json').write_text(json.dumps(previous,ensure_ascii=False,indent=2)+'\n')
+          print('ARTWORK',json.dumps({k:v for k,v in report.items() if k!='records'},ensure_ascii=False),flush=True)
+          PYTHON
+          /tmp/ouchi-artwork-decode/bin/python /tmp/ouchi-artwork-decode.py
+          git diff --exit-code -- index.html ouchi-offline-sw.js recipe-art
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add development/release-v42/artwork-decoded.json development/release-v42/corrected-summary.json
+          git commit -m "Correct V42 artwork validation using actual decoder for all offline paths"
+          git push origin HEAD:main
+          python3 -c 'import json,sys;r=json.load(open("development/release-v42/artwork-decoded.json"));sys.exit(0 if r["status"]=="passed" else 1)'
