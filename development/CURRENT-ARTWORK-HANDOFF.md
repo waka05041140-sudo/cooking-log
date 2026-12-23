@@ -23,6 +23,8 @@
 
 - 第232段階: シート34〜44の88品を受領、87品採用・1品保留。全352画像のプレビュー・レシピ割当・次の8品・16枚の保留/未使用画像・オフラインパスを検証。既存のレシピ・材料・画像割当は不変。1493×640の3枚は4×2等分後、余白を加えて352×352に統一。画像パック 95410533 bytes、署名 829403852。詳細: stage232-artwork-import.json、stage232-artwork-browser.json、stage232-pack-metadata.json。V52公開反映は別途確認。
 
+- 第233段階（制作準備、本体V52のまま）: 47新規・7再制作の54枠を実際の登録済み352枠および保留IDと照合済み。既存制作順を維持。`artwork_precut.py` を保存。ImageMagick/Pillow/numpyがある環境で `python development/artwork_precut.py MANIFEST.json SOURCES.json OUTPUT_DIR`。SOURCESは `[{"sheet":45,"path":"sheet45.jpeg","sha256":"..."}]`、出力先は新規ディレクトリ。シート34〜44の88枠を再処理し、登録済みWebPと88件すべてのSHA-256一致を確認。最終シートの7・8番に絵がある場合は警告し、登録対象には含めないことも確認。画像生成の再開を待たずに準備済み。
+
 ## 次の作業
 - **シート45から続ける。** シート45〜51の既存順は変更しない。
 - 制作リスト（シート45〜50の固定順は維持）: `stage223-gemini-production-list.txt`。
