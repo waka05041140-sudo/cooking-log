@@ -1,0 +1,105 @@
+name: Stage 235 audit actual recipe and ingredient data
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage235-catalog-audit.yml']
+permissions:
+  contents: write
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect all 1254 recipes without modifying app data
+        run: |
+          set -euo pipefail
+          cat >/tmp/stage235.cjs <<'AUDIT235'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').map(x=>x.length>350?x.slice(0,350)+'…':x).slice(0,7).join('\n'));process.exit(1)}
+          }
+          const result=vm.runInContext(`(()=>{
+           const rows=app.catalog278Entries();
+           const count=(xs,fn)=>{const o={};for(const x of xs){const k=String(fn(x));o[k]=(o[k]||0)+1;}return o;};
+           const norm=x=>String(x??'').normalize('NFKC').trim().replace(/\\s+/g,'');
+           const text=x=>typeof x==='string'?x.trim():typeof x==='object'&&x!==null?String(x.text??x.instruction??x.description??x.body??x.content??x.step??'').trim():'';
+           const keySet=xs=>Object.fromEntries(Object.entries(count(xs,x=>Object.keys(x??{}).sort().join(','))).sort((a,b)=>b[1]-a[1]));
+           const uniq=new Map(),titles=new Map(),ids=new Map(),issue={},units={};
+           const add=(kind,r,detail)=>{(issue[kind]??=[]).push({id:r.id,title:r.title,...detail});};
+           const addMap=(map,k,r)=>{if(!map.has(k))map.set(k,[]);map.get(k).push({id:r.id,title:r.title});};
+           const categories=count(rows,r=>r.category??'(missing)');
+           const stepFields=count(rows,r=>['steps','instructions','directions','method','howTo'].filter(k=>r[k]!=null).join(','));
+           const timeFields=count(rows,r=>Object.keys(r).filter(k=>/time|minute|duration/i.test(k)).join(','));
+           const stepRows=[];
+           for(const r of rows){
+            addMap(ids,String(r.id??''),r);addMap(titles,norm(r.title),r);
+            if(!norm(r.title))add('empty_title',r,{});
+            if(!(Number(r.servings)>0))add('invalid_servings',r,{value:r.servings??null});
+            if(!norm(r.category))add('empty_category',r,{});
+            const material=Array.isArray(r.ingredients)?r.ingredients:[];
+            if(!material.length)add('empty_ingredients',r,{});
+            const duplicates=new Map();
+            for(let i=0;i<material.length;i++){
+             const m=material[i], name=String(m?.name??'').trim(), a=m?.amount,u=m?.unit;
+             if(!name){add('empty_ingredient_name',r,{index:i});continue;}
+             const k=norm(name);if(!uniq.has(k))uniq.set(k,{name,uses:0,recipes:new Set(),examples:[]});
+             const e=uniq.get(k);e.uses++;if(!e.recipes.has(r.id)&&e.examples.length<3)e.examples.push({id:r.id,title:r.title});e.recipes.add(r.id);
+             if(!duplicates.has(k))duplicates.set(k,[]);duplicates.get(k).push({index:i,amount:a??null,unit:u??null,group:m.group??m.section??null});
+             if(a===undefined||a===null||String(a).trim()==='')add('blank_ingredient_amount',r,{index:i,name,unit:u??null});
+             else if(typeof a==='number'&&(!Number.isFinite(a)||a<0)||/^[-−]\\s*\\d/.test(String(a)))add('invalid_ingredient_amount',r,{index:i,name,amount:a,unit:u??null});
+             else if(/^0(?:\\.0+)?$/.test(String(a).trim()))add('zero_ingredient_amount',r,{index:i,name,unit:u??null});
+             units[String(u??'')]=(units[String(u??'')]||0)+1;
+            }
+            for(const [name,items] of duplicates)if(items.length>1)add('repeated_ingredient_name_review',r,{name,items});
+            const field=['steps','instructions','directions','method','howTo'].find(k=>Array.isArray(r[k]));
+            if(!field||!r[field].length)add('missing_step_array_review',r,{available:Object.keys(r).filter(k=>/step|instruction|direction|method/i.test(k))});
+            else{
+             stepRows.push(...r[field]);
+             const seen=new Map();
+             for(let i=0;i<r[field].length;i++){
+              const s=r[field][i], t=text(s);
+              if(!t)add('empty_or_unrecognized_step_review',r,{index:i,keys:Object.keys(s??{})});
+              else if(seen.has(norm(t)))add('repeated_step_text_review',r,{first:seen.get(norm(t)),second:i,text:t.slice(0,180)});
+              else seen.set(norm(t),i);
+             }
+            }
+           }
+           const unresolved=[];let resolved=0;
+           for(const e of uniq.values()){
+            const f=app.foodFacts(e.name);
+            if(!f?.name)unresolved.push({name:e.name,uses:e.uses,recipe_count:e.recipes.size,examples:e.examples});
+            else resolved++;
+           }
+           unresolved.sort((a,b)=>b.recipe_count-a.recipe_count||a.name.localeCompare(b.name,'ja'));
+           return {recipe_count:rows.length,unique_ids:ids.size,unique_normalized_titles:titles.size,categories,
+            recipe_field_shapes:keySet(rows),ingredient_field_shapes:keySet(rows.flatMap(r=>Array.isArray(r.ingredients)?r.ingredients:[])),
+            step_fields:stepFields,step_field_shapes:keySet(stepRows.filter(x=>x&&typeof x==='object')),step_types:count(stepRows,x=>typeof x),time_fields:timeFields,
+            ingredient_occurrences:rows.reduce((n,r)=>n+(Array.isArray(r.ingredients)?r.ingredients.length:0),0),units,
+            unique_ingredient_labels:uniq.size,ingredient_labels_with_food_fact:resolved,ingredient_labels_without_food_fact:unresolved.length,
+            unresolved_food_fact_labels:unresolved,duplicates:{ids:[...ids].filter(([k,v])=>v.length>1||!k),titles:[...titles].filter(([k,v])=>v.length>1||!k)},
+            issue_counts:Object.fromEntries(Object.entries(issue).map(([k,v])=>[k,v.length])),issues:issue};
+          })()`,ctx);
+          result.stage=235;result.base_stage=232;result.index_sha256=crypto.createHash('sha256').update(source).digest('hex');
+          if(result.recipe_count!==1254||result.index_sha256!=='d33f067b211d6698452d5032bcb6f53336cc121fd9b75c74ebcf7414748aac44')throw Error('Unexpected baseline');
+          result.scope='Mechanical data review, not a judgment of culinary quality or missing nutrition. Repeated names can be deliberate groups; food fact absence is a review candidate only. No source recipes changed.';
+          fs.writeFileSync(process.argv[3]||'development/stage235-catalog-audit.json',JSON.stringify(result,null,2)+'\n');
+          console.log(JSON.stringify({...result,issues:undefined,unresolved_food_fact_labels:result.unresolved_food_fact_labels.slice(0,12)},null,2));
+          
+          AUDIT235
+          node /tmp/stage235.cjs index.html development/stage235-catalog-audit.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add development/stage235-catalog-audit.json
+          git commit -m "Stage 235: audit all 1254 built-in recipes and ingredient master coverage"
+          git push origin HEAD:main
