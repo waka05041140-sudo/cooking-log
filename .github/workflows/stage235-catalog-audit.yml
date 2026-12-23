@@ -38,15 +38,16 @@ jobs:
            const uniq=new Map(),titles=new Map(),ids=new Map(),issue={},units={};
            const add=(kind,r,detail)=>{(issue[kind]??=[]).push({id:r.id,title:r.title,...detail});};
            const addMap=(map,k,r)=>{if(!map.has(k))map.set(k,[]);map.get(k).push({id:r.id,title:r.title});};
-           const categories=count(rows,r=>r.category??'(missing)');
+           const categories=count(rows,r=>r.dishCategory??'(missing)');
            const stepFields=count(rows,r=>['steps','instructions','directions','method','howTo'].filter(k=>r[k]!=null).join(','));
            const timeFields=count(rows,r=>Object.keys(r).filter(k=>/time|minute|duration/i.test(k)).join(','));
            const stepRows=[];
+           const masterNames=[...new Set(app.builtinFoodFacts.map(f=>f.name).filter(Boolean))].sort();
            for(const r of rows){
             addMap(ids,String(r.id??''),r);addMap(titles,norm(r.title),r);
             if(!norm(r.title))add('empty_title',r,{});
             if(!(Number(r.servings)>0))add('invalid_servings',r,{value:r.servings??null});
-            if(!norm(r.category))add('empty_category',r,{});
+            if(!norm(r.dishCategory))add('empty_category',r,{});
             const material=Array.isArray(r.ingredients)?r.ingredients:[];
             if(!material.length)add('empty_ingredients',r,{});
             const duplicates=new Map();
@@ -61,7 +62,10 @@ jobs:
              else if(/^0(?:\\.0+)?$/.test(String(a).trim()))add('zero_ingredient_amount',r,{index:i,name,unit:u??null});
              units[String(u??'')]=(units[String(u??'')]||0)+1;
             }
-            for(const [name,items] of duplicates)if(items.length>1)add('repeated_ingredient_name_review',r,{name,items});
+            for(const [name,items] of duplicates)if(items.length>1){
+             const groups=items.map(m=>m.group??'');
+             add(new Set(groups).size<groups.length?'same_group_repeated_ingredient_review':'different_group_repeated_ingredient_expected',r,{name,items});
+            }
             const field=['steps','instructions','directions','method','howTo'].find(k=>Array.isArray(r[k]));
             if(!field||!r[field].length)add('missing_step_array_review',r,{available:Object.keys(r).filter(k=>/step|instruction|direction|method/i.test(k))});
             else{
@@ -81,8 +85,10 @@ jobs:
             if(!f?.name)unresolved.push({name:e.name,uses:e.uses,recipe_count:e.recipes.size,examples:e.examples});
             else resolved++;
            }
+           const simplified=x=>norm(x).replace(/[（(][^）)]*[）)]/g,'').replace(/海苔/g,'のり').replace(/柚子/g,'ゆず').replace(/唐辛子/g,'とうがらし').replace(/胡椒/g,'こしょう').replace(/葱/g,'ねぎ').replace(/豚肉/g,'豚').replace(/鶏肉/g,'鶏');
+           for(const e of unresolved){const k=simplified(e.name);e.candidates=masterNames.filter(n=>n!==e.name&&(simplified(n)===k||(k.length>=2&&(simplified(n).includes(k)||k.includes(simplified(n))&&simplified(n).length>=2)))).slice(0,12);}
            unresolved.sort((a,b)=>b.recipe_count-a.recipe_count||a.name.localeCompare(b.name,'ja'));
-           return {recipe_count:rows.length,unique_ids:ids.size,unique_normalized_titles:titles.size,categories,
+           return {recipe_count:rows.length,master_food_fact_names:masterNames,lookup_source:app.foodFacts.toString().slice(0,3500),time_summary:{types:count(rows,r=>typeof r.time),invalid:rows.filter(r=>!Number.isFinite(Number(r.time))||Number(r.time)<=0).map(r=>({id:r.id,title:r.title,time:r.time})).slice(0,60)},cost_summary:{types:count(rows,r=>typeof r.estimatedCost),negative:rows.filter(r=>Number(r.estimatedCost)<0).map(r=>({id:r.id,title:r.title,cost:r.estimatedCost}))},unique_ids:ids.size,unique_normalized_titles:titles.size,categories,
             recipe_field_shapes:keySet(rows),ingredient_field_shapes:keySet(rows.flatMap(r=>Array.isArray(r.ingredients)?r.ingredients:[])),
             step_fields:stepFields,step_field_shapes:keySet(stepRows.filter(x=>x&&typeof x==='object')),step_types:count(stepRows,x=>typeof x),time_fields:timeFields,
             ingredient_occurrences:rows.reduce((n,r)=>n+(Array.isArray(r.ingredients)?r.ingredients.length:0),0),units,
@@ -94,12 +100,12 @@ jobs:
           if(result.recipe_count!==1254||result.index_sha256!=='d33f067b211d6698452d5032bcb6f53336cc121fd9b75c74ebcf7414748aac44')throw Error('Unexpected baseline');
           result.scope='Mechanical data review, not a judgment of culinary quality or missing nutrition. Repeated names can be deliberate groups; food fact absence is a review candidate only. No source recipes changed.';
           fs.writeFileSync(process.argv[3]||'development/stage235-catalog-audit.json',JSON.stringify(result,null,2)+'\n');
-          console.log(JSON.stringify({...result,issues:undefined,unresolved_food_fact_labels:result.unresolved_food_fact_labels.slice(0,12)},null,2));
+          console.log(JSON.stringify({...result,issues:undefined,master_food_fact_names:undefined,unresolved_food_fact_labels:result.unresolved_food_fact_labels.slice(0,12)},null,2));
           
           AUDIT235
           node /tmp/stage235.cjs index.html development/stage235-catalog-audit.json
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add development/stage235-catalog-audit.json
-          git commit -m "Stage 235: audit all 1254 built-in recipes and ingredient master coverage"
+          git commit -m "Stage 235: refine category field and ingredient lookup audit"
           git push origin HEAD:main
