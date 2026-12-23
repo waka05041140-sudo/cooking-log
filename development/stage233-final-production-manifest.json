@@ -1,8 +1,8 @@
 {
-  "status": "prepared_for_stage232_approval",
+  "status": "verified_against_stage232",
   "base_stage": 232,
   "source_manifest": "stage223-remaining-artwork-manifest.json",
-  "source_queue": "stage229-correction-queue.json plus stage232 review",
+  "source_queue": "stage232-correction-queue.json",
   "expected_unchanged_prefix": 49,
   "received_through_sheet": 44,
   "total": 54,
@@ -1059,5 +1059,18 @@
         "key": "261:6"
       }
     }
-  ]
+  ],
+  "base_index_sha256": "d33f067b211d6698452d5032bcb6f53336cc121fd9b75c74ebcf7414748aac44",
+  "expected_completion": {
+    "recipes": 1254,
+    "linked_if_all_approved": 1254,
+    "missing_if_all_approved": 0,
+    "old_held_images_replaced": 7
+  },
+  "verified_original_slots": 49,
+  "validation": {
+    "new_ids_not_previously_received": 47,
+    "remakes_match_actual_held_key_and_id": 7,
+    "existing_slot_order_preserved": true
+  }
 }
