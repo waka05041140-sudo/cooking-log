@@ -1,0 +1,73 @@
+{
+  "stage": 236,
+  "status": "passed",
+  "done": [
+    {
+      "name": "catalog_and_version",
+      "ms": 16,
+      "detail": {
+        "recipes": 1254,
+        "paths": 1217
+      }
+    },
+    {
+      "name": "exact_fallback_and_unknown_unchanged",
+      "ms": 2821,
+      "detail": {
+        "aliases": 4,
+        "ambiguousOrUnknown": 2
+      }
+    },
+    {
+      "name": "custom_food_fact_precedence",
+      "ms": 1369,
+      "detail": {
+        "direct": 4,
+        "canonical": 4
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2231:2256:1223/124028.520214:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2231:2231:1223/124028.520222:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2231:2256:1223/124028.520261:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2231:2231:1223/124028.521112:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2231:2231:1223/124028.553233:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2231:2231:1223/124028.695362:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2231:2231:1223/124028.809955:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2231:2256:1223/124028.810280:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2231:2231:1223/124028.862555:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2231:2231:1223/124028.862604:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[2231:2256:1223/124028.862624:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2231:2231:1223/124029.010733:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[2231:2256:1223/124029.010809:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[2231:2231:1223/124029.103888:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "base_stage": 232,
+  "index_sha256": "bb3c062a4a3c896cd41470fb6dedfa791b2a336dc4fb8f4af4bf7b11417486df",
+  "viewport": "390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state",
+  "events": [
+    {
+      "stage": "start:catalog_and_version"
+    },
+    {
+      "stage": "pass:catalog_and_version",
+      "name": "catalog_and_version",
+      "ms": 16,
+      "detail": {
+        "recipes": 1254,
+        "paths": 1217
+      }
+    },
+    {
+      "stage": "start:exact_fallback_and_unknown_unchanged"
+    },
+    {
+      "stage": "pass:exact_fallback_and_unknown_unchanged",
+      "name": "exact_fallback_and_unknown_unchanged",
+      "ms": 2821,
+      "detail": {
+        "aliases": 4,
+        "ambiguousOrUnknown": 2
+      }
+    },
+    {
+      "stage": "start:custom_food_fact_precedence"
+    },
+    {
+      "stage": "pass:custom_food_fact_precedence",
+      "name": "custom_food_fact_precedence",
+      "ms": 1369,
+      "detail": {
+        "direct": 4,
+        "canonical": 4
+      }
+    }
+  ]
+}

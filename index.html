@@ -4422,7 +4422,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
       productCodeMatches(name,query){const code=this.normalizeProductCode(query);return !!code&&code===this.normalizeProductCode(this.productCodeFor(name));},
       productSearchMatches(name,query){if(this.productCodeInput(query))return this.productCodeMatches(name,query);const q=this.ingredientCategoryKey(query||'');return !q||this.uiMaterialAliases(name).some(n=>this.ingredientCategoryKey(n).includes(q));},
       productCodeMessage(query){if(!this.productCodeInput(query))return '該当する材料がありません';const raw=String(query).normalize('NFKC').replace(/[\s-]/g,'');if(![8,12,13,14].includes(raw.length))return 'バーコードの数字をすべて入力してください（8・12・13・14桁）';return this.normalizeProductCode(query)?'この商品コードは未登録です。商品名で検索するか、材料設定でコードを登録してください。':'バーコードの数字が正しいか確認してください。';},
-      foodFacts(name) {return (this.data.settings.foodFacts||[]).find(r=>this.sameIngredient(r.name,name))||this.builtinFoodFacts.find(r=>this.sameIngredient(r.name,name))||this.nutritionFacts169().find(r=>this.sameIngredient(r.name,name))||{};},
+      foodFacts(name) {const lookup=n=>(this.data.settings.foodFacts||[]).find(r=>this.sameIngredient(r.name,n))||this.builtinFoodFacts.find(r=>this.sameIngredient(r.name,n))||this.nutritionFacts169().find(r=>this.sameIngredient(r.name,n));const direct=lookup(name);if(direct)return direct;const normalized=String(name??'').normalize('NFKC').trim();const equivalent=[["塩こうじ","塩麹"],["たけのこ（水煮）","たけのこ水煮"],["無糖ヨーグルト","プレーンヨーグルト"],["切り干し大根（乾燥）","切り干し大根"]].find(([alias])=>alias.normalize('NFKC')===normalized)?.[1];return equivalent?(lookup(equivalent)||{}):{};},
       // Stage184: batch startup additions; retain the exact same ingredient equivalence and first-match precedence.
       // This index is local to a synchronous batch; user aliases and food facts are never persistently cached.
       stage184AddFoodFacts(rows,added) {
@@ -13277,7 +13277,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 
         return `
           <div class="space-y-4 text-xs min-w-0 max-w-full">
-            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第232段階 / V52</span></h2>
+            <h2 class="font-bold text-base text-slate-800 px-1"><span class=ui-pixel data-ui-pixel=nav_settings aria-hidden=true></span> 設定・管理 <span class="text-[10px] text-slate-400">第236段階 / V53</span></h2>
             ${!isLocked?`<details id="trial162-guide" class="settings-group bg-white border border-slate-200 rounded-2xl p-3 space-y-2"><summary class="font-bold text-sm cursor-pointer">実機テストの確認手順（試験版）</summary>
               <p class="text-xs text-slate-600">この版は個人用の検証段階です。AI・OCR・JANの実認識、iPhoneの永続保存は未確認です。基本機能はAIなしでも使えます。</p>
               <ol class="list-decimal pl-5 space-y-2 text-xs text-slate-700">
