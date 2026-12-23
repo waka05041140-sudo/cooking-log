@@ -1,0 +1,229 @@
+name: Stage 236 safe ingredient metadata spelling fallbacks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage236-food-fact-aliases.yml']
+permissions:
+  contents: write
+jobs:
+  apply-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch and verify four exact equivalents without merging stock
+        run: |
+          set -euo pipefail
+          cat >/tmp/stage236-patch.py <<'PATCH236'
+          from pathlib import Path
+          import hashlib,json
+          p=Path('index.html'); raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=="d33f067b211d6698452d5032bcb6f53336cc121fd9b75c74ebcf7414748aac44"
+          Path('/tmp/stage236-base.html').write_bytes(raw)
+          s=raw.decode('utf-8')
+          pairs=json.loads("[[\"foodFacts(name) {return (this.data.settings.foodFacts||[]).find(r=>this.sameIngredient(r.name,name))||this.builtinFoodFacts.find(r=>this.sameIngredient(r.name,name))||this.nutritionFacts169().find(r=>this.sameIngredient(r.name,name))||{};}\",\"foodFacts(name) {const lookup=n=>(this.data.settings.foodFacts||[]).find(r=>this.sameIngredient(r.name,n))||this.builtinFoodFacts.find(r=>this.sameIngredient(r.name,n))||this.nutritionFacts169().find(r=>this.sameIngredient(r.name,n));const direct=lookup(name);if(direct)return direct;const normalized=String(name??'').normalize('NFKC').trim();const equivalent=[[\\\"塩こうじ\\\",\\\"塩麹\\\"],[\\\"たけのこ（水煮）\\\",\\\"たけのこ水煮\\\"],[\\\"無糖ヨーグルト\\\",\\\"プレーンヨーグルト\\\"],[\\\"切り干し大根（乾燥）\\\",\\\"切り干し大根\\\"]].find(([alias])=>alias.normalize('NFKC')===normalized)?.[1];return equivalent?(lookup(equivalent)||{}):{};}\"],[\"第232段階 / V52\",\"第236段階 / V53\"]]")
+          for old,new in pairs:
+           assert s.count(old)==1,old[:100]
+           s=s.replace(old,new,1)
+          p.write_bytes(s.encode('utf-8'))
+          for old,new in reversed(pairs):
+           assert s.count(new)==1
+           s=s.replace(new,old,1)
+          assert s.encode('utf-8')==raw
+          print(hashlib.sha256(p.read_bytes()).hexdigest())
+          
+          PATCH236
+          cat >/tmp/stage236-data.cjs <<'DATA236'
+          const fs=require('fs'),vm=require('vm'),{performance}=require('perf_hooks'),crypto=require('crypto');
+          const source=fs.readFileSync(process.argv[2]||'test183/index.html','utf8');
+          const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]);
+          const el=()=>({addEventListener(){},removeEventListener(){},append(){},appendChild(){},prepend(){},remove(){},setAttribute(){},getAttribute(){return null},querySelector(){return el()},querySelectorAll(){return []},add(){},showModal(){},close(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{setProperty(){},removeProperty(){}},dataset:{},children:[],textContent:'',innerHTML:'',hidden:false,replaceChildren(){},closest(){return null}});
+          const els=new Map(),doc={addEventListener(){},removeEventListener(){},getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelector(){return null},querySelectorAll(){return []},createElement:el,head:el(),body:el(),documentElement:el(),hidden:false};
+          const sandbox={console,performance,document:doc,localStorage:{getItem(){return null},setItem(){},removeItem(){}},navigator:{},location:{href:'http://localhost/',protocol:'http:',origin:'http://localhost'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},MutationObserver:class{observe(){}disconnect(){}},Image:class{},Option:class{},URL,TextEncoder,TextDecoder,Blob,atob,btoa};
+          sandbox.window=sandbox;
+          const ctx=vm.createContext(sandbox);
+          for(let i=0;i<scripts.length;i++){
+           const t=performance.now();
+           try{vm.runInContext(scripts[i],ctx,{filename:'script'+i+'.js'});console.log(i,Math.round(performance.now()-t))}
+           catch(e){console.error('ERROR',i,String(e),e.stack.split('\n').map(x=>x.length>350?x.slice(0,350)+'…':x).slice(0,7).join('\n'));process.exit(1)}
+          }
+          const aliases=[["塩こうじ","塩麹"],["たけのこ（水煮）","たけのこ水煮"],["無糖ヨーグルト","プレーンヨーグルト"],["切り干し大根（乾燥）","切り干し大根"]];
+          const out=vm.runInContext(`(()=>{
+           const aliases=${JSON.stringify(aliases)};
+           const recipes=app.catalog278Entries();
+           const names=[...new Set(recipes.flatMap(r=>r.ingredients.map(m=>m.name)))].sort();
+           const facts=Object.fromEntries(names.map(n=>[n,app.foodFacts(n)]));
+           const equivalents=aliases.map(([name,target])=>({name,target,source:app.foodFacts(name),master:app.foodFacts(target),sameIngredient:app.sameIngredient(name,target)}));
+           const keep=app.data.settings;
+           const custom=aliases.map(([name,target])=>{
+            try{
+             app.data.settings={...keep,foodFacts:[{name,marker:'stage236-direct'}]};
+             const direct=app.foodFacts(name);
+             app.data.settings={...keep,foodFacts:[{name:target,marker:'stage236-canonical'}]};
+             const canonical=app.foodFacts(name);
+             return {name,direct:direct.marker??null,canonical:canonical.marker??null};
+            } finally {app.data.settings=keep;}
+           });
+           const timeReview={parsed:0,unparsed:[]};
+           for(const r of recipes){
+            const t=String(r.time??'').normalize('NFKC').trim(), m=t.match(/^(?:(\\d+)時間)?(?:(\\d+)(?:[〜~–-](\\d+))?分)?$/);
+            if(m&&(Number(m[1]||0)*60+Number(m[2]||0))>0&&(!m[3]||Number(m[3])>=Number(m[2])))timeReview.parsed++;
+            else timeReview.unparsed.push({id:r.id,title:r.title,time:r.time});
+           }
+           return {recipes,foodFacts:app.builtinFoodFacts,nutritionFacts:app.nutritionFacts169(),equipment:app.catalogEquipmentMap44(),settings:app.data.settings,facts,equivalents,custom,timeReview,paths:app.offline199Paths(),imageRows:recipes.map(r=>({id:r.id,title:r.title,candidates:app.dishAudit270(r.title).map(x=>x.key)}))};
+          })()`,ctx);
+          fs.writeFileSync(process.argv[3],JSON.stringify(out));
+          
+          DATA236
+          cat >/tmp/stage236-verify.py <<'VERIFY236'
+          from pathlib import Path
+          import json,hashlib,sys
+          b=json.loads(Path('/tmp/stage236-before.json').read_text());a=json.loads(Path('/tmp/stage236-after.json').read_text())
+          for k in ('recipes','foodFacts','nutritionFacts','equipment','settings','paths','imageRows','timeReview'):
+           assert a[k]==b[k],k
+          assert len(a['recipes'])==1254 and len(a['paths'])==1217
+          aliases={x['name']:x['target'] for x in a['equivalents']}
+          changed=[n for n in a['facts'] if a['facts'][n]!=b['facts'][n]]
+          assert set(changed)==set(aliases),(changed,aliases)
+          for x,y in zip(a['equivalents'],b['equivalents']):
+           assert not y['source'].get('name') and y['master'].get('name'),y
+           assert x['source']==y['master'] and x['master']==y['master'],x
+           assert x['sameIngredient']==y['sameIngredient'],x
+          for x,y in zip(a['custom'],b['custom']):
+           assert x['direct']==y['direct']=='stage236-direct'
+           assert x['canonical']=='stage236-canonical' and y['canonical'] is None
+          report={'stage':236,'base_stage':232,'status':'passed','index_sha256':sys.argv[1],'recipes':1254,'material_labels':len(a['facts']),'coverage_before':sum(bool(x.get('name')) for x in b['facts'].values()),'coverage_after':sum(bool(x.get('name')) for x in a['facts'].values()),'aliases':aliases,'material_lookup_changed_only':changed,'custom_fact_precedence':True,'inventory_matching_unchanged':True,'all_recipes_food_facts_settings_and_image_allocations_unchanged':True,'offline_paths':1217,'time_format_audit':a['timeReview'],'limitations':'Food metadata lookup fallback only; no new nutrition, expiry dates, recipes, or ingredient equivalence added. Ambiguous forms and preparations remain unresolved.'}
+          Path('development/stage236-food-fact-aliases.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+          # Correct the old time-format audit: time strings include Japanese minutes and ranges.
+          p=Path('development/stage235-catalog-audit.json'); data=json.loads(p.read_text())
+          data['time_summary']={'types':{'string':1254},'parsed':b['timeReview']['parsed'],'unparsed_review':b['timeReview']['unparsed'],'note':'Japanese time strings and ranges parsed as durations; unparsed patterns are review items, not invalid numbers.'}
+          p.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
+          print(json.dumps(report,ensure_ascii=False))
+          
+          VERIFY236
+          cat >/tmp/stage236-browser.py <<'BROWSER236'
+          """Run the app in a fresh, isolated headless Chrome profile, with real DOM events.
+          Only the temporary served copy of index.html contains test instrumentation.
+          """
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import os,sys,threading,time,subprocess,tempfile,shutil,json,hashlib,signal
+          root=Path.cwd()
+          source=(root/'index.html').read_text(encoding='utf-8')
+          expected=sys.argv[1]
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          script=r'''
+          
+          <script id="stage219-test-only">
+          (async()=>{
+           const done=[],errors=[];
+           addEventListener('error',e=>{if(e.message)errors.push(String(e.message).slice(0,200));});
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const post=async(stage,extra={})=>{await fetch('/__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})});};
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,desc,timeout=20000)=>{const start=performance.now();while(performance.now()-start<timeout){const v=fn();if(v)return v;await sleep(40);}throw Error('Timed out: '+desc);};
+           const assert=(value,desc)=>{if(!value)throw Error(desc);};
+           const eq=(a,b,d)=>assert(a===b,d+': '+JSON.stringify({actual:a,expected:b}));
+           const record=async(name,fn)=>{await post('start:'+name);const t=performance.now(),detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);await post('pass:'+name,row);};
+          
+          
+           const aliases=[["塩こうじ","塩麹"],["たけのこ（水煮）","たけのこ水煮"],["無糖ヨーグルト","プレーンヨーグルト"],["切り干し大根（乾燥）","切り干し大根"]];
+           try{
+           await wait(()=>typeof app!=='undefined'&&app._storageReady===true,'ready',30000);
+           await record('catalog_and_version',async()=>{
+             eq(app.catalog278Entries().length,1254,'recipe count');
+             eq(app.offline199Paths().length,1217,'path count');
+             assert(app.renderSettingsTab().includes('第236段階'),'new displayed version');
+             return {recipes:1254,paths:1217};
+           });
+           await record('exact_fallback_and_unknown_unchanged',async()=>{
+             for(const [name,target] of aliases){const a=app.foodFacts(name),b=app.foodFacts(target);assert(b.name,'canonical found');eq(JSON.stringify(a),JSON.stringify(b),name);}
+             assert(!app.foodFacts('揚げ油').name,'ambiguous oil left unresolved');
+             assert(!app.foodFacts('架空食材テスト236').name,'unknown still unresolved');
+             return {aliases:aliases.length,ambiguousOrUnknown:2};
+           });
+           await record('custom_food_fact_precedence',async()=>{
+             const saved=app.data.settings;
+             try{for(const [name,target] of aliases){app.data.settings={...saved,foodFacts:[{name,marker:'exact'}]};eq(app.foodFacts(name).marker,'exact','custom alias precedence');app.data.settings={...saved,foodFacts:[{name:target,marker:'canonical'}]};eq(app.foodFacts(name).marker,'canonical','custom equivalent precedence');}}
+             finally{app.data.settings=saved;}
+             return {direct:aliases.length,canonical:aliases.length};
+           });
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',done,errors,error:String(e),stack:String(e.stack||'').slice(0,500)});}
+          })();
+          </script>
+          '''
+          assert source.count('</body>')==1
+          instrumented=source.replace('</body>',script+'</body>')
+          events=[]; finished=threading.Event(); out={}
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**k): super().__init__(*a,directory=str(root),**k)
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path.split('?')[0]=='/__stage188.html':
+                      b=instrumented.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+                  else: super().do_GET()
+              def do_POST(self):
+                  if self.path!='/__test_event': self.send_error(404);return
+                  event=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  events.append(event)
+                  print('BROWSER',json.dumps(event,ensure_ascii=False),flush=True)
+                  self.send_response(200);self.end_headers();self.wfile.write(b'OK')
+                  if event.get('stage')=='done': out.update(event);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          if not chrome: raise RuntimeError('No Chrome executable')
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage188-chrome-',ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as stderr:
+              cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/__stage188.html']
+              proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+              deadline=time.monotonic()+220
+              try:
+                  while not finished.wait(.5):
+                      if proc.poll() is not None or time.monotonic()>deadline: break
+                  if not out: out.update(status='failed',error='Chrome fixture did not complete before timeout or browser exited',last_event=events[-1] if events else None)
+              finally:
+                  try: os.killpg(proc.pid,signal.SIGTERM)
+                  except ProcessLookupError: pass
+                  try: proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired: pass
+                  # Chrome subprocesses can outlive the top-level PID briefly; stop this isolated test group only.
+                  try: os.killpg(proc.pid,signal.SIGKILL)
+                  except ProcessLookupError: pass
+                  proc.wait(timeout=5)
+              stderr.seek(0); out['chrome_log_tail']=stderr.read()[-2800:].decode(errors='replace')
+          server.shutdown()
+          out['stage']=236;out['base_stage']=232;out['index_sha256']=expected
+          out['viewport']='390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state'
+          out['events']=events[:-1] if events and events[-1].get('stage')=='done' else events
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage236-food-fact-browser.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          
+          BROWSER236
+          cat >/tmp/stage236-handoff.py <<'HANDOFF236'
+          from pathlib import Path
+          import json,sys
+          p=Path('development/CURRENT-ARTWORK-HANDOFF.md');s=p.read_text()
+          assert '第232段階 V52' in s and 'シート45から続ける' in s
+          s=s.replace('2026-12-23 / 第232段階 V52','2026-12-23 / 第236段階 V53',1)
+          s=s.replace('最新の index.html SHA-256: `d33f067b211d6698452d5032bcb6f53336cc121fd9b75c74ebcf7414748aac44`','最新の index.html SHA-256: `'+sys.argv[1]+'`',1)
+          r=json.loads(Path('development/stage236-food-fact-aliases.json').read_text())
+          a=json.loads(Path('development/stage235-catalog-audit.json').read_text())
+          note='- 第235段階: 全1,254品・9,218材料行・4,182手順をデータ検査。ID・料理名の重複、分量の空欄、手順欠落・同一手順重複は0。材料名449種類中90種類でメタデータ未対応。用途別の同名材料51件と同一グループ内14件は利用意図を尊重して削除しない。詳細 stage235-catalog-audit.json。\n- 第236段階: 食材メタデータの明確な別表記4種類だけ既存マスターを参照（独自登録優先）。対応'+str(r['coverage_before'])+'→'+str(r['coverage_after'])+'種類、在庫・買い物の食材同一判定、全レシピと元マスター、画像割当・オフラインパスは不変。実Chrome3項目合格。詳細 stage236-food-fact-aliases.json、stage236-food-fact-browser.json。画像制作リストは第232段階で照合したまま変更不要、次の本体パッチはV53を基準にする。V53公開ページ・iPhone実機は未確認。\n\n'
+          p.write_text(s.replace('## 次の作業',note+'## 次の作業',1))
+          
+          HANDOFF236
+          SHA=$(python3 /tmp/stage236-patch.py)
+          node /tmp/stage236-data.cjs /tmp/stage236-base.html /tmp/stage236-before.json
+          node /tmp/stage236-data.cjs index.html /tmp/stage236-after.json
+          python3 /tmp/stage236-verify.py "$SHA"
+          python3 /tmp/stage236-browser.py "$SHA"
+          python3 -c 'import json; r=json.load(open("development/stage236-food-fact-browser.json")); assert r["status"]=="passed" and not r["errors"] and len(r["done"])==3,r'
+          python3 /tmp/stage236-handoff.py "$SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html development/stage235-catalog-audit.json development/stage236-food-fact-aliases.json development/stage236-food-fact-browser.json development/CURRENT-ARTWORK-HANDOFF.md
+          git commit -m "Stage 236: resolve four exact ingredient metadata spelling variants without stock changes"
+          git push origin HEAD:main
