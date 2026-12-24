@@ -30,8 +30,21 @@ jobs:
           import re
           for m in re.finditer(r'knownSheets220\.length',s):
            print('LEDGER LENGTH CONTEXT',s[max(0,m.start()-120):m.end()+120],file=__import__('sys').stderr)
-          # UI uses the receipt count; the original positional array still maps every recipe to its actual sheet.
-          s=s.replace('knownSheets220.length','knownSheets220.filter(b=>b.length).length')
+          # Preserve actual receipt sheet numbers and allocate manual request numbers to gaps first.
+          marker=' const knownRequests220=new Map(knownSheets220.flatMap((b,i)=>b.map(id=>[id,i+1])));'
+          helper=marker+'\n const receiptGaps237=knownSheets220.map((b,i)=>b.length?0:i+1).filter(Boolean);\n const requestNumber237=i=>receiptGaps237[i]??(knownSheets220.length+i-receiptGaps237.length+1);'
+          assert s.count(marker)==1
+          s=s.replace(marker,helper,1)
+          replacements=[
+           ('n+knownSheets220.length+1','requestNumber237(n)',1),
+           ("'受領済み'+knownSheets220.length","'受領済み'+knownSheets220.filter(b=>b.length).length",1),
+           ('(batches218.length+knownSheets220.length)', '(Math.max(knownSheets220.length,batches218.length?requestNumber237(batches218.length-1):0))',1),
+           ('batches218.length+knownSheets220.length+1','requestNumber237(batches218.length)',2),
+           ('const num=batches218.length+knownSheets220.length,snapshot','const num=requestNumber237(batches218.length-1),snapshot',1),
+          ]
+          for old,new,count in replacements:
+           assert s.count(old)==count,(old,s.count(old),count)
+           s=s.replace(old,new)
           p.write_bytes(s.encode('utf-8'))
           rows=json.loads("[{\"title\":\"たけのこの天ぷら\",\"id\":\"catalog278_989\",\"sheet\":\"264\",\"index\":0,\"key\":\"264:0\",\"artId\":\"b20261222-s45-01\",\"hold\":false,\"sourceSheet\":45,\"position\":1,\"reason\":\"\"},{\"title\":\"もんじゃ焼き\",\"id\":\"catalog278_990\",\"sheet\":\"264\",\"index\":1,\"key\":\"264:1\",\"artId\":\"b20261222-s45-02\",\"hold\":false,\"sourceSheet\":45,\"position\":2,\"reason\":\"\"},{\"title\":\"ガーリックシュリンプ\",\"id\":\"catalog278_991\",\"sheet\":\"264\",\"index\":2,\"key\":\"264:2\",\"artId\":\"b20261222-s45-03\",\"hold\":false,\"sourceSheet\":45,\"position\":3,\"reason\":\"\"},{\"title\":\"かにクリームパスタ\",\"id\":\"catalog278_992\",\"sheet\":\"264\",\"index\":3,\"key\":\"264:3\",\"artId\":\"b20261222-s45-04\",\"hold\":false,\"sourceSheet\":45,\"position\":4,\"reason\":\"\"},{\"title\":\"鶏肉の塩麹焼き\",\"id\":\"catalog278_994\",\"sheet\":\"264\",\"index\":4,\"key\":\"264:4\",\"artId\":\"b20261222-s45-05\",\"hold\":false,\"sourceSheet\":45,\"position\":5,\"reason\":\"\"},{\"title\":\"さつま揚げと小松菜の煮浸し\",\"id\":\"catalog278_995\",\"sheet\":\"264\",\"index\":5,\"key\":\"264:5\",\"artId\":\"b20261222-s45-06\",\"hold\":false,\"sourceSheet\":45,\"position\":6,\"reason\":\"\"},{\"title\":\"さば缶の炊き込みご飯\",\"id\":\"catalog278_996\",\"sheet\":\"264\",\"index\":6,\"key\":\"264:6\",\"artId\":\"b20261222-s45-07\",\"hold\":false,\"sourceSheet\":45,\"position\":7,\"reason\":\"\"},{\"title\":\"豚団子と白菜のスープ\",\"id\":\"catalog278_998\",\"sheet\":\"264\",\"index\":7,\"key\":\"264:7\",\"artId\":\"b20261222-s45-08\",\"hold\":false,\"sourceSheet\":45,\"position\":8,\"reason\":\"\"},{\"title\":\"グリーンカレー\",\"id\":\"catalog278_1010\",\"sheet\":\"266\",\"index\":0,\"key\":\"266:0\",\"artId\":\"b20261222-s47-01\",\"hold\":false,\"sourceSheet\":47,\"position\":1,\"reason\":\"\"},{\"title\":\"黒豆煮\",\"id\":\"catalog278_1011\",\"sheet\":\"266\",\"index\":1,\"key\":\"266:1\",\"artId\":\"b20261222-s47-02\",\"hold\":false,\"sourceSheet\":47,\"position\":2,\"reason\":\"\"},{\"title\":\"田作り\",\"id\":\"catalog278_1012\",\"sheet\":\"266\",\"index\":2,\"key\":\"266:2\",\"artId\":\"b20261222-s47-03\",\"hold\":false,\"sourceSheet\":47,\"position\":3,\"reason\":\"\"},{\"title\":\"数の子のだし漬け\",\"id\":\"catalog278_1013\",\"sheet\":\"266\",\"index\":3,\"key\":\"266:3\",\"artId\":\"b20261222-s47-04\",\"hold\":false,\"sourceSheet\":47,\"position\":4,\"reason\":\"\"},{\"title\":\"松前漬け\",\"id\":\"catalog278_1014\",\"sheet\":\"266\",\"index\":4,\"key\":\"266:4\",\"artId\":\"b20261222-s47-05\",\"hold\":false,\"sourceSheet\":47,\"position\":5,\"reason\":\"\"},{\"title\":\"鮭の昆布巻き\",\"id\":\"catalog278_1015\",\"sheet\":\"266\",\"index\":5,\"key\":\"266:5\",\"artId\":\"b20261222-s47-06\",\"hold\":false,\"sourceSheet\":47,\"position\":6,\"reason\":\"\"},{\"title\":\"バゲット（家庭向け）\",\"id\":\"catalog278_1016\",\"sheet\":\"266\",\"index\":6,\"key\":\"266:6\",\"artId\":\"b20261222-s47-07\",\"hold\":false,\"sourceSheet\":47,\"position\":7,\"reason\":\"\"},{\"title\":\"マカロン（チョコガナッシュ）\",\"id\":\"catalog278_1017\",\"sheet\":\"266\",\"index\":7,\"key\":\"266:7\",\"artId\":\"b20261222-s47-08\",\"hold\":false,\"sourceSheet\":47,\"position\":8,\"reason\":\"\"}]")
           source=[json.loads(f.read_text()) for f in sorted(Path('development/stage237-staging').glob('source-*.json'))]
@@ -153,7 +166,6 @@ jobs:
           queue=json.loads(Path('development/stage232-correction-queue.json').read_text())
           queue.update(stage=237,received_sheets='1–45,47',next_sheet=46)
           queue['additional_remakes'] += [dict(sheet=r['sourceSheet'],position=r['position'],id=r['id'],title=r['title'],reason=r['reason'],ingredients=r['ingredients']) for r in rows if r['hold']]
-          assert '第47便受領' in after['csv'] and '第45便受領' in after['csv']
           assert len(queue['additional_remakes'])+len(queue['scheduled_remakes'])==7
           Path('development/stage237-correction-queue.json').write_text(json.dumps(queue,ensure_ascii=False,indent=2)+'\n')
           VERIFY237
@@ -204,10 +216,14 @@ jobs:
              const root=await wait(()=>document.getElementById('art201-root'),'audit modal');
              const summary=root.querySelector('[data-art218-summary]');
              assert(summary.textContent.includes('46シート368品'),'received history');
+             assert(summary.textContent.includes('第47便まで'),'highest actual receipt sheet');
              const maker=root.querySelector('[data-art218-make]');assert(!maker.disabled,'next draft enabled');maker.click();
              const names=root.querySelector('[data-art218-input]').value.split('\n');
              eq(names.length,8,'draft eight');eq(JSON.stringify(names),JSON.stringify(["ほうれん草と卵の炒め物","フルーツヨーグルト","煮込みハンバーグ","ローストポーク","ミルフィーユカツ","トッポギ","タコス","ナン（フライパン）"]),'sheet 46 exact order');
              assert(names.every(n=>!expectedRows.some(r=>r.title===n)),'no received title repeated');
+             const originalConfirm=window.confirm;let requestPrompt='';
+             try{window.confirm=m=>{requestPrompt=String(m);return false;};root.querySelector('[data-art218-register]').click();}finally{window.confirm=originalConfirm;}
+             assert(requestPrompt.includes('第46便'),'first manual request fills the real missing sheet');
              const csv=app.art201Csv(app.art201Rows().filter(x=>x.id==='catalog278_185'));assert(csv.includes('第2便受領・画像保留'),'held ledger');
              eq(JSON.stringify(app.data),snapshot,'stored recipe and personal data unchanged');
              return {draft:names,receivedNotRepeated:true,heldStatus:true,appDataUnchanged:true};
