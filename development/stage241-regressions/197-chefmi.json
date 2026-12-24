@@ -1,0 +1,157 @@
+{
+  "stage": 197,
+  "status": "passed",
+  "done": [
+    {
+      "name": "scoped_context_and_private_records",
+      "ms": 2398,
+      "detail": {
+        "boundedCandidates": 80,
+        "financeProtected": true,
+        "personProtected": true,
+        "privateRecipeExcluded": true,
+        "unknownNotZero": true,
+        "expiredAndZeroExcluded": true,
+        "readOnly": true,
+        "greetingNoRecordScope": true
+      }
+    },
+    {
+      "name": "local_adapter_context_and_stale_response",
+      "ms": 199,
+      "detail": {
+        "mockAdapterCalls": 2,
+        "scopedPayload": true,
+        "unrelatedNoRecordScope": true,
+        "staleProtectedResponseRejected": true,
+        "cancelPropagates": true,
+        "realModelTested": false
+      }
+    },
+    {
+      "name": "recipe_proposal_validation_and_unsaved_form",
+      "ms": 426,
+      "detail": {
+        "validProposal": true,
+        "invalidServingsRejected": true,
+        "invalidAmountRejected": true,
+        "invalidUnitRejected": true,
+        "excludedFoodRejected": true,
+        "unexpectedFieldRejected": true,
+        "unsavedDraft": true
+      }
+    },
+    {
+      "name": "explicit_shopping_and_plan_confirmation",
+      "ms": 3644,
+      "detail": {
+        "shoppingCancelled": true,
+        "confirmedShoppingQuantity": 6,
+        "duplicateRejected": true,
+        "confirmedPlanServings": 4,
+        "scaledGrams": 400,
+        "coreUnchanged": true
+      }
+    },
+    {
+      "name": "record_reply_history_without_live_stock",
+      "ms": 542,
+      "detail": {
+        "liveRecordDisplayed": true,
+        "genericHistoryOnly": true,
+        "privateDataAbsent": true,
+        "reopenNoStaleStock": true,
+        "coreUnchanged": true
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3942:3965:1224/155236.542255:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3942:3942:1224/155236.542845:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3942:3965:1224/155236.542915:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3942:3942:1224/155236.543161:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3942:3942:1224/155236.543466:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3942:3942:1224/155236.558856:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3942:3942:1224/155236.569648:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3942:3965:1224/155236.571523:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3942:3942:1224/155236.575825:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[3942:3942:1224/155236.581148:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3942:3965:1224/155236.581198:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3942:3942:1224/155236.585207:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[3942:3965:1224/155236.585778:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[3942:3942:1224/155236.594725:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "base_stage": 196,
+  "index_sha256": "253498888b5df1a7cb573da0fe0f22c2c46600a70f2e29ac562f47bf57cdd55d",
+  "viewport": "390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state",
+  "events": [
+    {
+      "stage": "start:scoped_context_and_private_records"
+    },
+    {
+      "stage": "pass:scoped_context_and_private_records",
+      "name": "scoped_context_and_private_records",
+      "ms": 2398,
+      "detail": {
+        "boundedCandidates": 80,
+        "financeProtected": true,
+        "personProtected": true,
+        "privateRecipeExcluded": true,
+        "unknownNotZero": true,
+        "expiredAndZeroExcluded": true,
+        "readOnly": true,
+        "greetingNoRecordScope": true
+      }
+    },
+    {
+      "stage": "start:local_adapter_context_and_stale_response"
+    },
+    {
+      "stage": "pass:local_adapter_context_and_stale_response",
+      "name": "local_adapter_context_and_stale_response",
+      "ms": 199,
+      "detail": {
+        "mockAdapterCalls": 2,
+        "scopedPayload": true,
+        "unrelatedNoRecordScope": true,
+        "staleProtectedResponseRejected": true,
+        "cancelPropagates": true,
+        "realModelTested": false
+      }
+    },
+    {
+      "stage": "start:recipe_proposal_validation_and_unsaved_form"
+    },
+    {
+      "stage": "pass:recipe_proposal_validation_and_unsaved_form",
+      "name": "recipe_proposal_validation_and_unsaved_form",
+      "ms": 426,
+      "detail": {
+        "validProposal": true,
+        "invalidServingsRejected": true,
+        "invalidAmountRejected": true,
+        "invalidUnitRejected": true,
+        "excludedFoodRejected": true,
+        "unexpectedFieldRejected": true,
+        "unsavedDraft": true
+      }
+    },
+    {
+      "stage": "start:explicit_shopping_and_plan_confirmation"
+    },
+    {
+      "stage": "pass:explicit_shopping_and_plan_confirmation",
+      "name": "explicit_shopping_and_plan_confirmation",
+      "ms": 3644,
+      "detail": {
+        "shoppingCancelled": true,
+        "confirmedShoppingQuantity": 6,
+        "duplicateRejected": true,
+        "confirmedPlanServings": 4,
+        "scaledGrams": 400,
+        "coreUnchanged": true
+      }
+    },
+    {
+      "stage": "start:record_reply_history_without_live_stock"
+    },
+    {
+      "stage": "pass:record_reply_history_without_live_stock",
+      "name": "record_reply_history_without_live_stock",
+      "ms": 542,
+      "detail": {
+        "liveRecordDisplayed": true,
+        "genericHistoryOnly": true,
+        "privateDataAbsent": true,
+        "reopenNoStaleStock": true,
+        "coreUnchanged": true
+      }
+    }
+  ]
+}

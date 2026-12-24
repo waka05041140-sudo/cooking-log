@@ -1,0 +1,123 @@
+{
+  "stage": 219,
+  "status": "passed",
+  "done": [
+    {
+      "name": "individual_empty_lots_first_and_expiry_order",
+      "ms": 0,
+      "detail": {
+        "zeroLots": 2,
+        "nonzeroLotsPreserved": 6,
+        "expiryOrder": true,
+        "unknownDistinct": true
+      }
+    },
+    {
+      "name": "search_normalized_aliases_and_partial_names",
+      "ms": 9339,
+      "detail": {
+        "aliasMatches": 4,
+        "halfwidthMatches": 4,
+        "partialMatches": 1
+      }
+    },
+    {
+      "name": "my_recipe_filter_uses_same_ingredient_rules",
+      "ms": 18082,
+      "detail": {
+        "myRecipeMatches": 4,
+        "zeroFilter": 2,
+        "positiveFilter": 5,
+        "unknownSeparate": true
+      }
+    },
+    {
+      "name": "quoted_inventory_id_selection",
+      "ms": 9305,
+      "detail": {
+        "specialIdHandled": true,
+        "selectionReRendered": true
+      }
+    },
+    {
+      "name": "quoted_food_name_and_action_arguments",
+      "ms": 3,
+      "detail": {
+        "allFiveButtonArgumentsCorrect": true,
+        "storedDataUnchanged": true
+      }
+    }
+  ],
+  "errors": [],
+  "chrome_log_tail": "_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[9453:9476:1224/155408.446155:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[9453:9453:1224/155408.447012:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[9453:9476:1224/155408.447376:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[9453:9453:1224/155408.447930:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[9453:9453:1224/155408.449955:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[9453:9453:1224/155408.470554:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[9453:9453:1224/155408.482944:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[9453:9476:1224/155408.483310:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[9453:9453:1224/155408.491718:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.UPower was not provided by any .service files\n[9453:9453:1224/155408.502206:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[9453:9476:1224/155408.502283:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[9453:9453:1224/155408.521210:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[9453:9476:1224/155408.521290:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[9453:9453:1224/155408.528721:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n",
+  "base_stage": 218,
+  "index_sha256": "253498888b5df1a7cb573da0fe0f22c2c46600a70f2e29ac562f47bf57cdd55d",
+  "viewport": "390x844 headless Chrome fresh profile, local fixture; not physical iPhone or live user state",
+  "events": [
+    {
+      "stage": "start:individual_empty_lots_first_and_expiry_order"
+    },
+    {
+      "stage": "pass:individual_empty_lots_first_and_expiry_order",
+      "name": "individual_empty_lots_first_and_expiry_order",
+      "ms": 0,
+      "detail": {
+        "zeroLots": 2,
+        "nonzeroLotsPreserved": 6,
+        "expiryOrder": true,
+        "unknownDistinct": true
+      }
+    },
+    {
+      "stage": "start:search_normalized_aliases_and_partial_names"
+    },
+    {
+      "stage": "pass:search_normalized_aliases_and_partial_names",
+      "name": "search_normalized_aliases_and_partial_names",
+      "ms": 9339,
+      "detail": {
+        "aliasMatches": 4,
+        "halfwidthMatches": 4,
+        "partialMatches": 1
+      }
+    },
+    {
+      "stage": "start:my_recipe_filter_uses_same_ingredient_rules"
+    },
+    {
+      "stage": "pass:my_recipe_filter_uses_same_ingredient_rules",
+      "name": "my_recipe_filter_uses_same_ingredient_rules",
+      "ms": 18082,
+      "detail": {
+        "myRecipeMatches": 4,
+        "zeroFilter": 2,
+        "positiveFilter": 5,
+        "unknownSeparate": true
+      }
+    },
+    {
+      "stage": "start:quoted_inventory_id_selection"
+    },
+    {
+      "stage": "pass:quoted_inventory_id_selection",
+      "name": "quoted_inventory_id_selection",
+      "ms": 9305,
+      "detail": {
+        "specialIdHandled": true,
+        "selectionReRendered": true
+      }
+    },
+    {
+      "stage": "start:quoted_food_name_and_action_arguments"
+    },
+    {
+      "stage": "pass:quoted_food_name_and_action_arguments",
+      "name": "quoted_food_name_and_action_arguments",
+      "ms": 3,
+      "detail": {
+        "allFiveButtonArgumentsCorrect": true,
+        "storedDataUnchanged": true
+      }
+    }
+  ]
+}
