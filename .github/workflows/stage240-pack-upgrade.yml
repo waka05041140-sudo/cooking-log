@@ -1,0 +1,196 @@
+name: Stage 240 migrate saved artwork into V56
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage240-pack-upgrade.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test real V52 to V56 offline-pack upgrade with preserved personal data
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin e3052f2285bafc3cad0953fcec116f6891ab09dd
+          git show e3052f2285bafc3cad0953fcec116f6891ab09dd:index.html >/tmp/stage240-old.html
+          cat >/tmp/stage240-test.py <<'UPGRADE240'
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          import sys,os,threading,time,subprocess,tempfile,shutil,json,hashlib,signal,socket,re,collections
+          root=Path.cwd();old_source=Path('/tmp/stage240-old.html').read_text();new_source=(root/'index.html').read_text()
+          expected='253498888b5df1a7cb573da0fe0f22c2c46600a70f2e29ac562f47bf57cdd55d'
+          old_sha='d33f067b211d6698452d5032bcb6f53336cc121fd9b75c74ebcf7414748aac44'
+          assert hashlib.sha256((root/'index.html').read_bytes()).hexdigest()==expected
+          assert hashlib.sha256(Path('/tmp/stage240-old.html').read_bytes()).hexdigest()==old_sha
+          def paths(s):return sorted(set(re.findall(r'\./(recipe-art/(?:approved|remake)/[\w-]+\.(?:png|webp|jpg))',s)))
+          old_paths=paths(old_source);new_paths=paths(new_source)
+          assert len(old_paths)==1217 and len(new_paths)==1271 and set(old_paths)<set(new_paths)
+          added=sorted(set(new_paths)-set(old_paths));assert len(added)==54
+          digests={p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in new_paths}
+          old_bytes=sum((root/p).stat().st_size for p in old_paths)
+          new_bytes=sum((root/p).stat().st_size for p in new_paths)
+          assert old_bytes==95410533 and new_bytes==98518199
+          script=r'''
+          <script id="stage240-test-only">
+          (async()=>{
+           const done=JSON.parse(sessionStorage.getItem('stage240_done')||'[]'),errors=[];
+           addEventListener('error',e=>errors.push(String(e.message||'resource error').slice(0,200)));
+           addEventListener('unhandledrejection',e=>errors.push(String(e.reason).slice(0,200)));
+           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+           const wait=async(fn,d,t=45000)=>{const start=performance.now();while(performance.now()-start<t){const v=await fn();if(v)return v;await sleep(60);}throw Error('timeout '+d);};
+           const assert=(v,d)=>{if(!v)throw Error(d);};
+           const equal=(a,b,d)=>assert(a===b,d+': '+JSON.stringify({a,b}));
+           const post=async(stage,extra={})=>(await fetch('./__test_event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,...extra})})).json();
+           const record=async(name,fn)=>{await post('start:'+name);const t=performance.now(),detail=await fn();const row={name,ms:Math.round(performance.now()-t),detail};done.push(row);sessionStorage.setItem('stage240_done',JSON.stringify(done));await post('pass:'+name,row);};
+           const digest=async r=>{assert(r?.ok,'existing successful image response');return [...new Uint8Array(await crypto.subtle.digest('SHA-256',await r.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');};
+           const all=__DIGESTS__,oldPaths=__OLD_PATHS__,added=__ADDED__,newPaths=Object.keys(all),failed=added.at(-1),oldBytes=__OLD_BYTES__,newBytes=__NEW_BYTES__;
+           const modal=()=>document.querySelector('#offline199-root');
+           const phase=sessionStorage.getItem('stage240_phase')||'old';
+           const prefix='ouchi-recipe-offline:'+new URL('./',location.href).href+':',cacheName=prefix+'pack-v1';
+           const ownData=()=>({
+            inventory:app.data.inventory.filter(x=>x.id==='stage240-inventory').map(x=>({id:x.id,name:x.name,amount:Number(x.amount),unit:x.unit})),
+            shopping:app.data.shoppingList.filter(x=>x.id==='stage240-shopping').map(x=>({id:x.id,name:x.name,amount:Number(x.amount),unit:x.unit})),
+            recipes:app.data.recipes.filter(x=>x.id==='stage240-recipe').map(x=>({id:x.id,title:x.title,servings:Number(x.servings),ingredients:x.ingredients.map(y=>({name:y.name,amount:Number(y.amount),unit:y.unit}))}))
+           });
+           const checkRecords=()=>{const v=ownData();equal(v.inventory.length,1,'inventory fixture');equal(v.shopping.length,1,'shopping fixture');equal(v.recipes.length,1,'recipe fixture');equal(JSON.stringify(v),sessionStorage.getItem('stage240_personal'),'personal records unchanged');};
+           const exactPaths=(actual,expected,desc)=>equal(JSON.stringify([...new Set(actual)].sort()),JSON.stringify([...expected].sort()),desc);
+           const verifyHashes=async(cache,paths)=>{let count=0;for(let i=0;i<paths.length;i+=24){const batch=paths.slice(i,i+24);const checks=await Promise.all(batch.map(async p=>{const res=await cache.match(new URL(p,location.href).href);return !!res&&await digest(res)===all[p];}));count+=checks.filter(Boolean).length;}equal(count,paths.length,'all cached bytes match');return count;};
+           const download=async()=>{app.offline199Open();await wait(()=>modal()?.querySelector('[data-pack-start]')?.disabled===false,'download start enabled');await app.offline199Download();await wait(()=>modal()?.querySelector('[data-pack-stop]')?.disabled,'download completed',90000);};
+           try{
+            await wait(()=>typeof app!=='undefined'&&app._storageReady===true,'app startup');
+            await navigator.serviceWorker.ready;await wait(()=>navigator.serviceWorker.controller,'service worker controller');
+            equal(app.catalog278Entries().length,1254,'catalog unchanged');
+            const cache=await caches.open(cacheName);
+            if(phase==='old'){
+             await record('v52_download_and_persist_personal_data',async()=>{
+              assert(app.renderSettingsTab().includes('第232段階'),'old version V52 loaded');
+              equal(app.offline199PackMeta228().bytes,oldBytes,'old capacity');
+              equal((await app.offline199Status()).saved,0,'clean pack');
+              app.data.inventory.push({id:'stage240-inventory',name:'豆腐',amount:300,unit:'g',expiry:app.localDay()});
+              app.data.shoppingList.push({id:'stage240-shopping',name:'卵',amount:4,unit:'個',checked:false});
+              app.data.recipes.push({...JSON.parse(JSON.stringify(app.catalog278Entries()[0])),id:'stage240-recipe',title:'テスト用マイレシピ',servings:2,ingredients:[{name:'豆腐',amount:'300',unit:'g'}]});
+              await app.saveState(true);sessionStorage.setItem('stage240_personal',JSON.stringify(ownData()));checkRecords();
+              await download();equal((await app.offline199Status()).saved,1217,'old pack complete');equal((await cache.keys()).length,1217,'old keys exact');
+              const oldRequests=(await post('requests',{version:'old'})).paths;equal(oldRequests.length,1217,'old pack fetched once');exactPaths(oldRequests,oldPaths,'old network paths');
+              const verified=await verifyHashes(cache,oldPaths);checkRecords();
+              return {oldPack:1217,verified,oldBytes,personalRecords:3};
+             });
+             app.closeGenericModal();sessionStorage.setItem('stage240_phase','new');await post('switch-version');location.reload();return;
+            }
+            if(phase==='new'){
+             await record('v56_update_retains_existing_pack_and_personal_data',async()=>{
+              assert(app.renderSettingsTab().includes('第239段階'),'new version V56 loaded');
+              const status=await app.offline199Status();
+              equal(status.total,1271,'new pack total');equal(status.saved,1217,'old saved pack retained');
+              equal(app.offline199PackMeta228().bytes,newBytes,'new capacity');checkRecords();
+              const oldCached=await verifyHashes(cache,oldPaths);
+              return {oldCached,newTotal:status.total,remaining:status.total-status.saved,personalRecords:3};
+             });
+             await record('download_only_new_paths_and_retry_one_failure',async()=>{
+              await post('fail-path',{path:failed});await download();
+              equal((await app.offline199Status()).saved,1270,'only one new file failed');
+              const beforeRetry=(await post('requests',{version:'new'})).paths;equal(beforeRetry.length,54,'only 54 added images requested');exactPaths(beforeRetry,added,'no old pack download requests');
+              assert(modal().querySelector('[data-pack-message]').textContent.includes('1枚'),'one failure shown');
+              await post('fail-path',{path:null});await app.offline199Download();await wait(()=>modal()?.querySelector('[data-pack-stop]')?.disabled,'retry finished');
+              equal((await app.offline199Status()).saved,1271,'new pack complete');
+              const requests=(await post('requests',{version:'new'})).paths;equal(requests.length,55,'only one extra retry');exactPaths(requests,added,'only new files requested');
+              equal(requests.filter(p=>p===failed).length,2,'one failed path retried');equal(requests.filter(p=>oldPaths.includes(p)).length,0,'zero old pack requests');
+              const verified=await verifyHashes(cache,newPaths);equal((await cache.keys()).length,1271,'exact keys');checkRecords();
+              return {oldFilesRedownloaded:0,newFilesDownloaded:54,retries:1,verified,addedBytes:newBytes-oldBytes};
+             });
+             app.closeGenericModal();sessionStorage.setItem('stage240_phase','offline');await post('network-mode',{offline:true});location.reload();return;
+            }
+            await record('v56_offline_reload_keeps_new_images_and_personal_data',async()=>{
+             assert(app.renderSettingsTab().includes('第239段階'),'new shell cached');
+             equal((await app.offline199Status()).saved,1271,'pack survives offline reload');checkRecords();
+             for(const p of [oldPaths[0],oldPaths.at(-1),added[0],added.at(-1)])equal(await digest(await fetch('./'+p)),all[p],'old and new actual image offline');
+             const remakes=['シュウマイ','かきたま汁','豚バラ大根','ミートソースグラタン','たらのフライ','ペスカトーレ','タンドリーチキン'];
+             for(const title of remakes){const hits=app.dishAudit270(title);equal(hits.length,1,'one current remake '+title);assert(/^26[9]:7$|^270:[0-5]$/.test(hits[0].key),'new remake key '+title);const url=await app.art201PreviewKey(hits[0].key,hits[0].name);assert(url,'offline remake '+title);const im=new Image();im.src=url;await im.decode();assert(im.naturalWidth>0,'decoded remake '+title);}
+             let blocked=false;try{await fetch('./api/chef-session');}catch(_){blocked=true;}assert(blocked,'private API not cached');
+             return {offlinePack:1271,oldAndNewImages:4,remadeImagesDecoded:7,privateApiExcluded:true,personalRecords:3};
+            });
+            await post('network-mode',{offline:false});
+            await post('done',{status:'passed',done,errors});
+           }catch(e){await post('done',{status:'failed',error:String(e),stack:String(e.stack||'').slice(0,700),done,errors});}
+          })();
+          </script>'''.replace('__DIGESTS__',json.dumps(digests)).replace('__OLD_PATHS__',json.dumps(old_paths)).replace('__ADDED__',json.dumps(added)).replace('__OLD_BYTES__',str(old_bytes)).replace('__NEW_BYTES__',str(new_bytes))
+          network={'offline':False,'fail':None,'version':'old'};events=[];finished=threading.Event();out={};requests={'old':[],'new':[]};lock=threading.Lock()
+          class Handler(SimpleHTTPRequestHandler):
+           def __init__(self,*a,**k):super().__init__(*a,directory=str(root),**k)
+           def log_message(self,*a):pass
+           def do_GET(self):
+            path=self.path.split('?')[0]
+            if not path.startswith('/cooking-log/'):self.send_error(404);return
+            if network['offline']:
+             try:self.connection.shutdown(socket.SHUT_RDWR)
+             except OSError:pass
+             self.connection.close();return
+            rel=path[len('/cooking-log/'):]
+            if self.headers.get('X-Ouchi-Offline-Pack')=='1':
+             with lock:requests[network['version']].append(rel)
+            if rel==network['fail']:self.send_error(503);return
+            if rel in ('','index.html'):
+             source=old_source if network['version']=='old' else new_source
+             b=source.replace('</body>',script+'</body>').encode()
+             self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(b);return
+            if rel=='api/chef-session':
+             b=b'{"privateFixture":true}';self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(b);return
+            self.path='/'+rel;super().do_GET()
+           def do_POST(self):
+            if self.path!='/cooking-log/__test_event':self.send_error(404);return
+            e=json.loads(self.rfile.read(int(self.headers['Content-Length'])));events.append(e);result={}
+            print('BROWSER',json.dumps(e,ensure_ascii=False),flush=True)
+            if e.get('stage')=='fail-path':network['fail']=e['path']
+            if e.get('stage')=='switch-version':network['version']='new'
+            if e.get('stage')=='network-mode':network['offline']=e['offline']
+            if e.get('stage')=='requests':
+             with lock:result={'paths':list(requests[e['version']])}
+            b=json.dumps(result).encode();self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+            if e.get('stage')=='done':out.update(e);finished.set()
+          chrome=next((p for n in ('google-chrome','google-chrome-stable','chromium','chromium-browser') if (p:=shutil.which(n))),None)
+          assert chrome
+          server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
+          with tempfile.TemporaryDirectory(prefix='stage199-chrome-',ignore_cleanup_errors=True) as profile,tempfile.TemporaryFile() as stderr:
+           cmd=[chrome,'--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/cooking-log/index.html']
+           proc=subprocess.Popen(cmd,stdout=stderr,stderr=stderr,start_new_session=True)
+           deadline=time.monotonic()+250
+           try:
+            while not finished.wait(.5):
+             if proc.poll() is not None or time.monotonic()>deadline:break
+            if not out:out.update(status='failed',error='timeout or browser exited',last_event=events[-1] if events else None)
+           finally:
+            try:os.killpg(proc.pid,signal.SIGTERM)
+            except ProcessLookupError:pass
+            try:proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:pass
+            try:os.killpg(proc.pid,signal.SIGKILL)
+            except ProcessLookupError:pass
+            proc.wait(timeout=5)
+           stderr.seek(0);out['chrome_log_tail']=stderr.read()[-1800:].decode(errors='replace')
+          server.shutdown()
+          out.update(stage=240,tested_stage=239,old_stage=232,index_sha256=expected,old_index_sha256=old_sha,viewport='390x844 headless Chromium disposable profile; old and new app on one origin',limitations='Simulated offline and upgrade; no physical iPhone or live user records')
+          (root/'development').mkdir(exist_ok=True)
+          (root/'development/stage240-pack-upgrade.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n')
+          print('TEST RESULT',out['status'],out.get('error',''),flush=True)
+          raise SystemExit(0 if out['status']=='passed' and not out.get('errors') else 1)
+          UPGRADE240
+          python3 /tmp/stage240-test.py
+          python3 -c 'import json; r=json.load(open("development/stage240-pack-upgrade.json")); assert r["status"]=="passed" and not r["errors"] and len(r["done"])==4,r'
+          git diff --exit-code -- index.html ouchi-offline-sw.js recipe-art
+          python3 - <<'HANDOFF240'
+          from pathlib import Path
+          p=Path('development/CURRENT-ARTWORK-HANDOFF.md');s=p.read_text()
+          assert '第239段階 V56' in s and '画像対応 1,254品（100%）' in s
+          note='- 第240段階（検証のみ、本体V56のまま）: V52の保存済み1,217画像からV56へ直接更新し、追加54枚のみ取得、失敗1枚のみ再試行、全1,271画像のSHA-256一致、オフライン再起動と旧・新画像の取得、在庫・買い物・マイレシピ3件の保存内容の維持、私的APIキャッシュ除外を確認。独立Chromium試験であり実機・実サービスの確認ではない。詳細: stage240-pack-upgrade.json。\n\n'
+          assert s.count('## 次の作業')==1
+          p.write_text(s.replace('## 次の作業',note+'## 次の作業',1))
+          HANDOFF240
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add development/stage240-pack-upgrade.json development/CURRENT-ARTWORK-HANDOFF.md
+          git commit -m "Stage 240: verify V52 to V56 direct upgrade and data retention"
+          git push origin HEAD:main
