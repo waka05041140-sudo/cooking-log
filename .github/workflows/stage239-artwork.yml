@@ -253,7 +253,7 @@ jobs:
                 const catalog=app.art201Rows();eq(catalog.length,1254,'catalog size');
                 assert(catalog.every(r=>r.candidates.length>0),'every recipe has at least one art candidate');
                 const byKey=new Map();
-                for(const r of catalog)for(const c of r.candidates){if(!byKey.has(c.key))byKey.set(c.key,r.title);}
+                for(const r of catalog)for(const c of r.candidates){if(!byKey.has(c.key))byKey.set(c.key,c.name);}
                 const items=[...byKey];let cursor=0,decoded=0;
                 await Promise.all(Array.from({length:4},async()=>{while(cursor<items.length){
                   const [key,title]=items[cursor++];
